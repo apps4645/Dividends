@@ -11,15 +11,30 @@ const trHinweis = (art, ohne, id) => {
       : '',
     art === 'j'
       ? 'Gerechnet mit deinen heutigen Stückzahlen und Wechselkursen.'
-      : ungefaehr(id)
-        ? `Dividenden zählen erst ab ${J0}. Solange die echten Kauftage fehlen, ist der Wert nur ungefähr.`
+      : vorJ0(id)
+        ? `Dividenden zählen hier erst ab ${J0}. Mit denen aus früheren Jahren ist dein echter Total Return höher.`
         : '',
   ].filter(Boolean);
   return t.length ? `<p class="mu" style="margin-top:12px">${t.join(' ')}</p>` : '';
 };
+const verkauftTeil = () => {
+  const l = verkauft().map((id) => ({
+    id,
+    w: holeWert(id),
+    e: ertrag(id, 'k'),
+    d: K.filter((k) => k.w === id && k.art === 'v')
+      .map((k) => k.d)
+      .sort()
+      .at(-1),
+  }));
+  l.sort((a, b) => (a.d < b.d ? 1 : -1));
+  return l.length
+    ? `<section class="ganz"><h2>Verkauft</h2>${l.map((q) => `<button class="zeile" data-a="wert" data-v="${esc(q.id)}"><span><b>${pkt(q.id)}${esc(q.w.n)}</b><br><span class="mu">verkauft am ${dat(q.d, 1)}</span></span><span style="text-align:right"><b>${q.e ? VE(q.e.ges) : 'offen'}</b><br><span class="mu">${q.e ? VZ(q.e.pz) : 'Kaufkurs fehlt'}</span></span></button>`).join('')}<p class="mu">Kursgewinn und Dividenden seit ${J0} zusammen, vor Steuern. Sie zählen nicht zum Depotwert.</p></section>`
+    : '';
+};
 function depotAna() {
   const nj = naechstesJahr();
-  const P = ids()
+  const P = aktiv()
     .map((id) => {
       const p = pos(id),
         w = p.w,
@@ -47,6 +62,7 @@ function depotAna() {
     plus = sum(ma, 'v') - alt,
     div = sum(P, 'div');
   const tk = ertraege('k'),
+    tv = ertraege('v'),
     ta = S.tr === 'j' ? 'j' : 'k',
     tr = ta === 'j' ? ertraege('j') : tk,
     tm = Math.max(0.001, ...tr.l.map((e) => Math.abs(e.pz)));
@@ -110,7 +126,7 @@ function depotAna() {
     )
     .join('')}`
       : ''
-  }${trHinweis(ta, tr.ohne)}</section>
+  }${ta === 'k' && verkauft().length ? `<button class="zeile" data-a="det" data-v="trv|" style="margin-top:12px"><span>Dazu verkaufte Aktien</span><b>${tv.pz == null ? 'ansehen' : VE(tv.ges)}</b></button>` : ''}${trHinweis(ta, tr.ohne)}</section>
   <section><h2>Worin steckt dein Geld?</h2><p class="les">${
     P.length > 3
       ? `${g3

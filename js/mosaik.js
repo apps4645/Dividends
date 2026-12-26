@@ -24,6 +24,8 @@ const FARB = [
   '#BFE3F2',
   '#C9BE94',
   '#F7D3EA',
+  '#8FE0E8',
+  '#CDB4A6',
 ];
 const farbe = (id) => FARB[(E.farben?.[id] ?? 0) % FARB.length],
   fb = (id) => (MO() ? `;background-color:${farbe(id)}` : '');
@@ -169,12 +171,12 @@ const VM = {
   <section class="feld"><div class="fl"><h2 style="margin:0;font-size:22px">${M[S.mon - 1]}</h2><b style="font-size:22px">${eur(sum(l))}</b></div>${l.map((z) => zz(z)).join('') || '<p class="mu">In diesem Monat zahlt keiner deiner Werte.</p>'}${X.length ? `<h2 style="margin:18px 0 6px">Ex-Tage</h2>${X.map((z) => `<div class="zeile"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">Zahlung am ${dat(z.pay, 1)}</span></span><b>${dat(z.ex)}</b></div>`).join('')}<p class="mu">Wer am Tag vor dem Ex-Tag Aktien besitzt, bekommt die Dividende.</p>` : ''}</section>`;
   },
   depot(A) {
-    const P = ids()
+    const P = aktiv()
         .map((id) => ({ id, ...pos(id), div: sum(A.filter((z) => z.id === id && z.pay.startsWith(S.jahr))) }))
         .sort((a, b) => b.div - a.div),
       v = sum(P, 'v'),
       c = sum(P, 'c');
     return `<section class="ganz"><div class="fl"><div><h2 style="font-weight:500;font-size:16px;margin:0">${P.length} Werte im Depot</h2><div class="gross">${eur(v, 0)}</div></div>${bn()}</div><p style="margin-top:6px">${P.some((p) => p.ohne) ? 'Kaufkurse fehlen noch' : eur(c, 0) + ' eingesetzt, ' + (v >= c ? 'plus ' : 'minus ') + eur(Math.abs(v - c), 0)}</p><p class="mu">${kursText()}, umgerechnet in Euro.</p><button class="b" data-a="zuana" style="margin-top:12px">Depot auswerten</button></section>
-  <section class="ganz"><h2 style="margin-bottom:10px">Dividende ${S.jahr}</h2><div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${de(p.ohne ? (p.v ? (p.div / p.v) * 100 : 0) : (p.div / p.c) * 100, 1)} %</strong>${eur(p.div, 0)} im Jahr<br>${de(p.s, p.s % 1 ? 2 : 0)} Stück${p.ohne ? '' : ' zu ' + eur(p.s ? p.c / p.s : 0)}<br>Wert ${eur(p.v, 0)}</span></button>`).join('')}</div><p class="mu" style="margin-top:10px">Prozent: Dividende im Jahr, gemessen am ${P.some((p) => p.ohne) ? 'heutigen Kurs, solange der Kaufkurs fehlt' : 'Kaufpreis'}.</p></section>`;
+  <section class="ganz"><h2 style="margin-bottom:10px">Dividende ${S.jahr}</h2><div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${de(p.ohne ? (p.v ? (p.div / p.v) * 100 : 0) : (p.div / p.c) * 100, 1)} %</strong>${eur(p.div, 0)} im Jahr<br>${de(p.s, p.s % 1 ? 2 : 0)} Stück${p.ohne ? '' : ' zu ' + eur(p.s ? p.o / p.s : 0)}<br>Wert ${eur(p.v, 0)}</span></button>`).join('')}</div><p class="mu" style="margin-top:10px">Prozent: Dividende im Jahr, gemessen am ${P.some((p) => p.ohne) ? 'heutigen Kurs, solange der Kaufkurs fehlt' : 'Kaufpreis'}.</p></section>${verkauftTeil()}`;
   },
 };

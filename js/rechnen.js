@@ -11,6 +11,9 @@ const holeWert = (id) =>
   })();
 const ids = () => [...new Set(K.map((k) => k.w))].filter(holeWert);
 const fehlt = () => new Set(K.map((k) => k.w)).size - ids().length;
+// Werte, von denen heute noch Aktien im Depot liegen, und solche, die ganz verkauft sind
+const aktiv = () => ids().filter((id) => bestand(id) > 0);
+const verkauft = () => ids().filter((id) => !(bestand(id) > 0));
 function termine(id) {
   const w = holeWert(id);
   if (!w) return [];
@@ -62,19 +65,25 @@ function alle() {
 }
 const sum = (l, q = 'v') => l.reduce((a, x) => a + x[q], 0);
 function pos(id) {
+  // s Stück, c Kaufpreis mit Gebühren, o ohne Gebühren (so rechnet auch die Bank den Durchschnittskurs)
   let s = 0,
-    c = 0;
-  for (const k of K.filter((x) => x.w === id).sort((a, b) => (a.d < b.d ? -1 : 1))) {
+    c = 0,
+    o = 0;
+  const reihe = (k) => k.d + (k.art === 'v' ? 1 : 0);
+  for (const k of K.filter((x) => x.w === id).sort((a, b) => reihe(a).localeCompare(reihe(b)))) {
     if (k.art === 'v') {
-      c -= s ? (c / s) * k.s : 0;
+      const rest = s > 0 ? Math.max(0, 1 - k.s / s) : 0;
+      c *= rest;
+      o *= rest;
       s -= k.s;
     } else {
       s += k.s;
+      o += k.s * k.k;
       c += k.s * k.k + (k.g || 0);
     }
   }
   const w = holeWert(id);
-  return { s, c, v: s * w.kurs, w, ohne: K.some((k) => k.w === id && !(k.k > 0)) };
+  return { s, c, o, v: s * w.kurs, w, ohne: K.some((k) => k.w === id && !(k.k > 0)) };
 }
 
 // Total Return vor Steuern: Kursgewinn plus gezahlte Dividenden, seit Kauf ('k') oder in einem Jahr ('j').
@@ -107,21 +116,22 @@ function ertrag(id, art, A = alle()) {
   }
   return { id, w, v: p.v, ein, erloes, kurs, div, ges: kurs + div, pz: (kurs + div) / ein };
 }
+// Summe über das Depot ('k', 'j') oder über die ganz verkauften Werte ('v')
 function ertraege(art) {
   const A = alle(),
     l = [],
     ohne = [];
-  for (const id of ids()) {
+  for (const id of art === 'v' ? verkauft() : aktiv()) {
     const e = ertrag(id, art, A);
     if (e) l.push(e);
-    else if (pos(id).s > 0) ohne.push(holeWert(id).n);
+    else ohne.push(holeWert(id).n);
   }
   l.sort((a, b) => b.ges - a.ges);
   const g = { v: sum(l, 'v'), ein: sum(l, 'ein'), kurs: sum(l, 'kurs'), div: sum(l, 'div'), ges: sum(l, 'ges') };
   g.erloes = l.reduce((a, e) => a + (e.erloes || 0), 0);
   return { ...g, pz: g.ein ? g.ges / g.ein : null, l, ohne };
 }
-const ungefaehr = (id) => K.some((k) => (!id || k.w === id) && (k.an || k.d < J0 + ''));
+const vorJ0 = (id) => K.some((k) => (!id || k.w === id) && k.d < J0 + '');
 
 const gruppe = (w, art) =>
   art === 'n'

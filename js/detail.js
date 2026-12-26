@@ -98,7 +98,7 @@ function detail(v, zurueck) {
       ['Wert', eur(p.v), 1],
       w.alt && ['Kursänderung in einem Jahr', `${VE(p.s * (w.kurs - w.alt))} (${VZ(w.kurs / w.alt - 1)})`],
       [`Dividende ${nj}, brutto`, eur(p.s * p.dn)],
-      ['Kaufpreis', p.ohne ? 'fehlt noch' : eur(p.c)],
+      ['Kaufpreis mit Gebühren', p.ohne ? 'fehlt noch' : eur(p.c)],
       !p.ohne && ['Gewinn oder Verlust', VE(p.v - p.c, 2), 1],
     ]);
     fuss = x;
@@ -163,21 +163,22 @@ function detail(v, zurueck) {
         )
         .join('');
     fuss = x;
-  } else if (art === 'trk' || art === 'trj') {
+  } else if (['trk', 'trj', 'trv'].includes(art)) {
     const j = art === 'trj',
-      e = x ? ertrag(x, j ? 'j' : 'k', A) : ertraege(j ? 'j' : 'k');
+      ve = art === 'trv',
+      e = x ? ertrag(x, j ? 'j' : 'k', A) : ertraege(j ? 'j' : ve ? 'v' : 'k');
     if (!e || e.pz == null) {
-      t = p ? esc(p.w.n) : 'Total Return';
+      t = p ? esc(p.w.n) : ve ? 'Verkaufte Aktien' : 'Total Return';
       k = 'offen';
       u = `Es fehlt noch der ${j ? 'Vorjahreskurs' : 'Kaufkurs'}.`;
     } else {
-      t = p ? esc(p.w.n) : 'Total Return';
+      t = p ? esc(p.w.n) : ve ? 'Verkaufte Aktien' : 'Total Return';
       k = VZ(e.pz);
       u = `Total Return ${j ? 'in einem Jahr' : 'seit Kauf'}, vor Steuern`;
       h =
         zeilen([
-          [j ? 'Wert vor einem Jahr' : 'Kaufpreis', eur(e.ein)],
-          ['Wert heute', eur(e.v)],
+          [j ? 'Wert vor einem Jahr' : 'Kaufpreis mit Gebühren', eur(e.ein)],
+          e.v > 0 && ['Wert heute', eur(e.v)],
           e.erloes > 0 && ['Erlös aus Verkäufen', eur(e.erloes)],
           [
             `${e.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'}<br><span class="mu">${VZ(e.kurs / e.ein)}</span>`,
@@ -193,14 +194,15 @@ function detail(v, zurueck) {
           ? ''
           : '<h2 style="margin:0">Beitrag der Aktien</h2>' +
             balken(
-              e.l.map((q) => [q.w.n, VZ(q.pz), q.ges, q.id, `data-a="det" data-v="${art}|${esc(q.id)}"`]),
+              e.l.map((q) => [q.w.n, VZ(q.pz), q.ges, q.id, `data-a="det" data-v="${j ? 'trj' : 'trk'}|${esc(q.id)}"`]),
               (b) => VE(b),
             )) +
         trHinweis(j ? 'j' : 'k', e.ohne || [], x);
     }
     fuss = x;
   } else if (['kgv', 'renk', 'aus', 'ver'].includes(art)) {
-    const mit = P.filter((q) => (art === 'renk' ? 1 : art === 'ver' ? q.w.alt : q.w.gw)),
+    const D0 = P.filter((q) => q.s > 0),
+      mit = D0.filter((q) => (art === 'renk' ? 1 : art === 'ver' ? q.w.alt : q.w.gw)),
       W = sum(mit, 'v'),
       G = mit.reduce((a, q) => a + q.s * (q.w.gw || 0), 0),
       D = mit.reduce((a, q) => a + q.s * q.dn, 0),
@@ -253,7 +255,9 @@ function detail(v, zurueck) {
     } else {
       t = N;
       u =
-        mit.length < P.length ? `Dein Depot, gerechnet mit ${mit.length} von ${P.length} Aktien` : 'Dein ganzes Depot';
+        mit.length < D0.length
+          ? `Dein Depot, gerechnet mit ${mit.length} von ${D0.length} Aktien`
+          : 'Dein ganzes Depot';
       k = {
         kgv: () => (G ? de(W / G, 1) : '–'),
         renk: () => PZ(D / (W || 1)),

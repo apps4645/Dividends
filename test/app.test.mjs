@@ -160,3 +160,22 @@ test('Total Return in einem Jahr rechnet mit Vorjahreskurs und den letzten 12 Mo
   assert.equal(x("ertrag('GB3','j')"), null);
   nah(mitDepot('2026-05-05')("ertrag('DE1','j').div"), 0);
 });
+
+test('Ganz verkaufte Werte zählen nicht zum Depot, behalten aber Dividenden und Ergebnis', () => {
+  const x = mitDepot('2026-08-01');
+  x("K.push({id:'v',w:'DE1',s:100,k:60,g:20,d:'2026-06-01',art:'v'})");
+  assert.equal(x('aktiv().join()'), 'XX2,GB3');
+  assert.equal(x('verkauft().join()'), 'DE1');
+  const e = x("ertraege('v')");
+  nah(e.ein, 3010);
+  nah(e.kurs, 6000 - 20 - 3010);
+  nah(e.div, 2000);
+  assert.ok(!x("ertraege('k').l.some((q)=>q.id==='DE1')"));
+  nah(x("pos('DE1').c"), 0);
+});
+
+test('Durchschnittskurs ohne, Kaufpreis mit Gebühren', () => {
+  const x = mitDepot();
+  nah(x("pos('DE1').o"), 3000);
+  nah(x("pos('DE1').c"), 3010);
+});

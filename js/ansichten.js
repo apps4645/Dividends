@@ -17,7 +17,7 @@ const legende = () =>
 const steuerTeil = (L) =>
   `<section><h2>Steuern ${S.jahr}</h2>${[['Dividenden brutto', 'brutto', 1], ['davon steuerfrei durch Pauschbetrag', 'frei', 1], ...(sum(L, 'teil') ? [['davon steuerfrei bei Fonds (Teilfreistellung)', 'teil', 1]] : []), ...(sum(L, 'quelle') ? [['Quellensteuer im Ausland, 15 %', 'quelle', -1]] : []), [sum(L, 'quelle') ? 'Kapitalertragsteuer, Rest auf 25 %' : 'Kapitalertragsteuer, 25 %', 'kest', -1], ['Solidaritätszuschlag, 5,5 % davon', 'soli', -1], ...(E.ki ? [['Kirchensteuer, ' + de(E.ki * 100, 0) + ' %', 'kirche', -1]] : [])].map(([n, q, f]) => `<div class="zeile"><span>${n}</span><span>${f < 0 && sum(L, q) ? '− ' : ''}${eur(sum(L, q))}</span></div>`).join('')}<div class="zeile"><b>Netto</b><b>${eur(sum(L, 'netto'))}</b></div><button class="b" data-a="ein">Steuern einstellen</button></section>`;
 const rechenTeil = () =>
-  `<section><h2>Womit gerechnet wird</h2><p class="mu">Alle Jahre sind mit den heutigen EZB-Kursen umgerechnet: ${KURSINFO}. Deine Bank hat früher andere Kurse genommen.${K.some((k) => k.an) ? ' Kauftage fehlen noch. Die App tut so, als hättest du alle Aktien seit Dezember 2023. Tippe im Depot auf einen Wert, um das zu ändern.' : ''}</p></section>`;
+  `<section><h2>Womit gerechnet wird</h2><p class="mu">Alle Jahre sind mit den heutigen EZB-Kursen umgerechnet: ${KURSINFO}. Deine Bank hat früher andere Kurse genommen.${K.some((k) => k.an) ? ' Bei einigen Käufen ist der Kauftag angenommen. Tippe im Depot auf einen Wert, um das zu ändern.' : ''}</p></section>`;
 const V = {
   start(A) {
     const L = A.filter((z) => z.pay.startsWith(S.jahr)),
@@ -51,13 +51,13 @@ const V = {
   <section><h2>Zahlungen</h2>${L.map((z) => zz(z)).join('') || '<p class="mu">In diesem Monat zahlt keiner deiner Werte.</p>'}${X.length ? `<h2 style="margin-top:22px">Ex-Tage</h2>${X.map((z) => `<div class="zeile"><span>${esc(holeWert(z.id).n)}<br><span class="mu">Zahlung am ${dat(z.pay, 1)}</span></span><b>${dat(z.ex)}</b></div>`).join('')}<p class="mu">Wer am Tag vor dem Ex-Tag Aktien besitzt, bekommt die Dividende.</p>` : ''}</section>`;
   },
   depot(A) {
-    const P = ids()
+    const P = aktiv()
         .map((id) => ({ id, ...pos(id), div: sum(A.filter((z) => z.id === id && z.pay.startsWith(S.jahr))) }))
         .sort((a, b) => b.div - a.div),
       v = sum(P, 'v'),
       c = sum(P, 'c');
     return `<section><div class="fl"><div><h1>${eur(v, 0)}</h1><p>${P.some((p) => p.ohne) ? P.length + ' Werte, Kaufkurse fehlen noch' : eur(c, 0) + ' eingesetzt, ' + (v >= c ? 'plus ' : 'minus ') + eur(Math.abs(v - c), 0)}</p></div>${bn()}</div><p class="mu" style="margin-top:12px">${kursText()}, umgerechnet in Euro.</p><button class="b" data-a="zuana" style="margin-top:12px">Depot auswerten</button></section>
-  <section><h2>Dividende ${S.jahr}</h2>${P.map((p) => `<button class="zeile" data-a="wert" data-v="${esc(p.id)}"><span><b>${esc(p.w.n)}</b><br><span class="mu">${de(p.s, p.s % 1 ? 2 : 0)} Stück${p.ohne ? '' : ' zu ' + eur(p.s ? p.c / p.s : 0)}, Wert ${eur(p.v, 0)}</span></span><span style="text-align:right"><b>${eur(p.div, 0)}</b><br><span class="mu">${de(p.ohne ? (p.v ? (p.div / p.v) * 100 : 0) : (p.div / p.c) * 100, 1)} %</span></span></button>`).join('')}<p class="mu">Prozent: Dividende im Jahr, gemessen am ${P.some((p) => p.ohne) ? 'heutigen Kurs, solange der Kaufkurs fehlt' : 'Kaufpreis'}.</p></section>`;
+  <section><h2>Dividende ${S.jahr}</h2>${P.map((p) => `<button class="zeile" data-a="wert" data-v="${esc(p.id)}"><span><b>${esc(p.w.n)}</b><br><span class="mu">${de(p.s, p.s % 1 ? 2 : 0)} Stück${p.ohne ? '' : ' zu ' + eur(p.s ? p.o / p.s : 0)}, Wert ${eur(p.v, 0)}</span></span><span style="text-align:right"><b>${eur(p.div, 0)}</b><br><span class="mu">${de(p.ohne ? (p.v ? (p.div / p.v) * 100 : 0) : (p.div / p.c) * 100, 1)} %</span></span></button>`).join('')}<p class="mu">Prozent: Dividende im Jahr, gemessen am ${P.some((p) => p.ohne) ? 'heutigen Kurs, solange der Kaufkurs fehlt' : 'Kaufpreis'}.</p></section>${verkauftTeil()}`;
   },
   ausblick(A) {
     const Y = [0, 1, 2, 3, 4].map((i) => J0 + i),
@@ -81,6 +81,7 @@ const V = {
       }</button>`,
   ).join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}</span>`).join('')}</div>${legende()}</div></section>
   <section><h2>Je Wert</h2>${ids()
+    .filter((id) => A.some((z) => z.id === id))
     .map(
       (id) =>
         `<div class="zeile" style="display:block"><b>${pkt(id)}${esc(holeWert(id).n)}</b><div class="sbx">${G.map((l) => `<span>${eur(sum(l.filter((z) => z.id === id)), 0)}</span>`).join('')}</div></div>`,
@@ -184,7 +185,7 @@ const V = {
   }</section>
   <section><h2>Wer erhöht, wer kürzt?</h2><p class="les">Dividende je Aktie ${wj} gegenüber ${wj - 1}, ohne Währungseffekt: ${auf} höher, ${ab} niedriger, ${W.length - auf - ab} gleich.</p>
   ${W.map((x) => `<button class="dv" data-a="det" data-v="je|${esc(x.id)}"><span>${esc(x.n)}${HIN[x.id + wj] ? `<br><span class="mu">${esc(HIN[x.id + wj])}</span>` : ''}</span><div style="border:0"><i style="left:${(neg / sp) * 100}%;width:1.5px;background:var(--rand);border-radius:0;top:-5px;bottom:-5px"></i><i style="${x.v < 0 ? 'right' : 'left'}:${((x.v < 0 ? po : neg) / sp) * 100}%;width:${(Math.abs(x.v) / sp) * 100}%;background:var(${x.v < 0 ? '--ann' : '--akz'})${fb(x.id)}"></i></div><b>${Math.abs(x.v) < 0.0005 ? '0 %' : VZ(x.v)}</b></button>`).join('')}</section>
-  ${K.some((k) => k.an) ? '<section class="ganz"><p class="mu">Vergleiche mit früheren Jahren nehmen an, dass du alle Aktien schon seit Dezember 2023 hast. Die Kauftage fehlen noch.</p></section>' : ''}`;
+  ${K.some((k) => k.an && k.d >= J0 - 1 + '-12') ? '<section class="ganz"><p class="mu">Bei einigen Aktien ist der Kauftag nur angenommen. Vergleiche mit früheren Jahren können deshalb abweichen.</p></section>' : ''}`;
   },
   wert(A) {
     const id = S.wert,
@@ -201,12 +202,12 @@ const V = {
       h = (l) => l.reduce((a, t) => a + t.dps, 0),
       mx = Math.max(0.01, ...js.map(h));
     const vor = js[S.jahr - J0] ? h(js[S.jahr - J0]) : 0;
-    return `<section class="ganz ${MO() ? 'kopf' : ''}" style="${fb(id).slice(1)}"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${js[2].length ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[js[2].length] || js[2].length + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
-  <section><div class="kachel"><div>Bestand<b>${de(p.s, p.s % 1 ? 2 : 0)} Stück</b></div><div>Ø Kaufkurs<b>${p.ohne ? 'fehlt' : eur(p.s ? p.c / p.s : 0)}</b></div><div>Rendite auf Kaufpreis ${S.jahr}<b>${p.ohne ? 'offen' : de(((vor * p.s) / p.c) * 100, 1) + ' %'}</b></div><div>Rendite auf Kurs ${S.jahr}<b>${de((vor / w.kurs) * 100, 1)} %</b></div></div></section>
+    return `<section class="ganz ${MO() ? 'kopf' : ''}" style="${fb(id).slice(1)}"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${!(p.s > 0) ? 'verkauft' : js[2].length ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[js[2].length] || js[2].length + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
+  ${p.s > 0 ? `<section><div class="kachel"><div>Bestand<b>${de(p.s, p.s % 1 ? 2 : 0)} Stück</b></div><div>Ø Kaufkurs<b>${p.ohne ? 'fehlt' : eur(p.s ? p.o / p.s : 0)}</b></div><div>Rendite auf Kaufpreis ${S.jahr}<b>${p.ohne ? 'offen' : de(((vor * p.s) / p.c) * 100, 1) + ' %'}</b></div><div>Rendite auf Kurs ${S.jahr}<b>${de((vor / w.kurs) * 100, 1)} %</b></div></div></section>` : `<section><p>Du hast alle Aktien verkauft. Was sie dir gebracht haben, steht hier drunter.</p></section>`}
   ${(() => {
     const k = ertrag(id, 'k', A),
       j = ertrag(id, 'j', A);
-    return `<section><h2>Total Return</h2><div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button><button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button></div>${k ? `<div class="zeile" style="margin-top:12px"><span>${k.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'} seit Kauf</span><span>${VE(k.kurs, 2)}</span></div><div class="zeile"><span>Gezahlte Dividenden</span><span>${VE(k.div, 2)}</span></div><div class="zeile"><b>Zusammen, vor Steuern</b><b>${VE(k.ges, 2)}</b></div>${trHinweis('k', [], id)}` : '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'}</section>`;
+    return `<section><h2>Total Return</h2><div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button>${p.s > 0 ? `<button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button>` : ''}</div>${k ? `<div class="zeile" style="margin-top:12px"><span>${k.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'} seit Kauf</span><span>${VE(k.kurs, 2)}</span></div><div class="zeile"><span>Gezahlte Dividenden</span><span>${VE(k.div, 2)}</span></div><div class="zeile"><b>Zusammen, vor Steuern</b><b>${VE(k.ges, 2)}</b></div>${trHinweis('k', [], id)}` : '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'}</section>`;
   })()}
   <section><h2>Dividende je Aktie in €</h2><div class="sb">${js
     .map(
@@ -224,13 +225,17 @@ const V = {
       '',
     )}</div><div class="sbx">${Y.map((y) => `<span>${y}</span>`).join('')}</div>${legende()}</div>${w.info ? `<p class="mu" style="margin-top:12px">${esc(w.info)}</p>` : ''}</section>
   ${WERTE[id]?.gtext ? `<section>${ueb(WERTE[id])}</section>` : ''}
-  <section><h2>Käufe</h2>${K.filter((k) => k.w === id)
-    .sort((a, b) => (a.d < b.d ? 1 : -1))
-    .map(
-      (k) =>
-        `<button class="zeile" data-a="edit" data-v="${esc(k.id)}"><span>${dat(k.d, 1)}${k.an ? ' (angenommen)' : ''}<br><span class="mu">${k.art === 'v' ? 'Verkauf, ' : ''}${de(k.s, k.s % 1 ? 2 : 0)} Stück${k.k > 0 ? ' zu ' + eur(k.k) : ', Kaufkurs fehlt'}</span></span><b>Ändern</b></button>`,
-    )
-    .join('')}</section>
+  <section><h2>Käufe und Verkäufe</h2>${((l) =>
+    l.length > 4
+      ? `<details><summary style="min-height:44px;padding:10px 0;font-weight:700;border-top:1px solid var(--ln)">${l.length} Einträge ansehen</summary>${l.join('')}</details>`
+      : l.join(''))(
+    K.filter((k) => k.w === id)
+      .sort((a, b) => b.d.localeCompare(a.d))
+      .map(
+        (k) =>
+          `<button class="zeile" data-a="edit" data-v="${esc(k.id)}"><span>${dat(k.d, 1)}${k.an ? ' (angenommen)' : ''}<br><span class="mu">${k.art === 'v' ? 'Verkauf, ' : ''}${de(k.s, k.s % 1 ? 2 : 0)} Stück${k.k > 0 ? ' zu ' + eur(k.k, k.k < 10 ? 3 : 2) : ', Kaufkurs fehlt'}</span></span><b>Ändern</b></button>`,
+      ),
+  )}</section>
   <section><h2>Alle Zahlungen</h2>${Y.slice()
     .reverse()
     .map(
