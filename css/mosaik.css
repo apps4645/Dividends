@@ -342,3 +342,15 @@ label.f select {
 .det .text p {
   line-height: 1.5;
 }
+.tilgung {
+  height: 16px;
+  margin: 12px 0;
+  border-radius: 8px;
+  background: var(--card);
+  overflow: hidden;
+}
+.tilgung i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+}

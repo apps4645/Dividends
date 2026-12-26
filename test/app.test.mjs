@@ -481,8 +481,21 @@ test('Gesamt: alle gezahlten Dividenden, bei verkauften Aktien bis zum Verkauf',
   assert.ok(x('V.start(alle())').includes('Wer dir bisher wie viel gezahlt hat'));
   // 2.100 Euro auf 3.300 Euro Kaufgeld, XX2 zählt ohne Kaufkurs nicht mit
   x("S.tab='depot'");
-  assert.match(x('V.depot(alle())'), /<b>63,6\u00a0%<\/b> deines Kaufgelds/);
+  assert.match(x('V.depot(alle())'), /<b>63,6\u00a0%<\/b> deines Kaufwerts/);
   // Kalender und Aktienseite zeigen weiter das gewählte Jahr
   x("S.tab='kalender';S.jahr=2027");
   nah(x('sum(imZeitraum(alle()))'), 0);
+});
+
+test('Tilgung: gezahlte Dividenden gemessen am Kaufwert, brutto und netto', () => {
+  const x = mitDepot();
+  // 2.000 Euro Dividende auf 3.000 Euro Kaufwert, die Gebühr zählt nicht
+  assert.match(
+    x("S.netto=false;tilgungTeil('DE1',true)"),
+    /66,7\u00a0%.*2\.000\u00a0€ von 3\.000\u00a0€.*brutto.*noch 1\.000\u00a0€/s,
+  );
+  // 1.000 Euro sind frei, auf den Rest gehen 26,375 % Steuern ab
+  assert.match(x("S.netto=true;tilgungTeil('DE1',true)"), /57,9\u00a0%.*1\.736\u00a0€.*netto/s);
+  assert.match(x("K[0].k=10;tilgungTeil('DE1',true)"), /width:100%.*ganz bezahlt/s);
+  assert.match(x("tilgungTeil('XX2',true)"), /fehlt der Kaufkurs/);
 });

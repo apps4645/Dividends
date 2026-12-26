@@ -243,8 +243,8 @@ function renditeGesamt() {
     mit = P.filter((p) => p.e).map((p) => p.e),
     ohne = P.filter((p) => !p.e).map((p) => p.w.n);
   const kachel = (p) =>
-    `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.e ? PZ(p.div / p.e.ein) : '–'}</strong>${eur(p.div, 0)} bisher<br>${p.e ? `Gekauft für ${eur(p.e.ein, 0)}` : 'Kaufkurs fehlt'}<br>${p.s > 0 ? stk(p) : 'verkauft'}</span></button>`;
+    `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.e ? PZ(p.div / p.e.ein) : '–'}</strong>${p.e ? 'getilgt<br>' : ''}${eur(p.div, 0)} Dividenden<br>${p.e ? `Gekauft für ${eur(p.e.ein, 0)}` : 'Kaufkurs fehlt'}<br>${p.s > 0 ? stk(p) : 'verkauft'}</span></button>`;
   return `<section class="ganz"><div class="fl" style="margin-bottom:12px"><h2 style="margin:0;font-size:22px">Dividendenrendite gesamt</h2>${bn()}</div>${jahre()}
-  <p class="les" style="margin-top:12px">${eur(sum(P, 'div'), 0)} Dividenden ${bnWort()} hast du bisher bekommen. ${mit.length ? `Damit sind <b>${PZ(sum(mit, 'div') / sum(mit, 'ein'))}</b> deines Kaufgelds schon zurück.` : ''} ${seitKauf()}${ohne.length ? ` In der Prozentzahl fehlen ${ohne.map(esc).join(', ')}, weil der Kaufkurs fehlt.` : ''}</p>
+  <p class="les" style="margin-top:12px">${eur(sum(P, 'div'), 0)} Dividenden ${bnWort()} hast du bisher bekommen. ${mit.length ? `Damit sind <b>${PZ(sum(mit, 'div') / sum(mit, 'ein'))}</b> deines Kaufwerts durch Dividenden getilgt.` : ''} ${seitKauf()}${ohne.length ? ` In der Prozentzahl fehlen ${ohne.map(esc).join(', ')}, weil der Kaufkurs fehlt.` : ''}</p>
   <div class="dk">${P.map(kachel).join('')}</div></section>`;
 }

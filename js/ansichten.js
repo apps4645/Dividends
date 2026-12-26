@@ -99,6 +99,7 @@ Object.assign(V, {
       vor = (js[S.jahr - J0] ? h(js[S.jahr - J0]) : 0) * teilNetto(nJ(Z), nJ(A));
     return `<section class="ganz kopf" style="${fb(id).slice(1)}"><div class="fl"><button class="b" data-a="tab" data-v="depot">‹ Depot</button>${w.profil ? `<button class="b info" data-a="det" data-v="firma|${esc(id)}" aria-label="Über ${esc(w.n)}">i</button>` : ''}</div><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${!(p.s > 0) ? 'verkauft' : oft ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[oft] || oft + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
   ${p.s > 0 ? bestandTeil(p, vor, jahrKomplett(id, S.jahr)) : verkauftKopf(id)}
+  ${tilgungTeil(id, p.s > 0)}
   ${renditeTeil(id, p.s > 0)}
   <section><h2>Dividende je Aktie in €, brutto</h2>${jahrSaeulen(
     js.map(
@@ -244,6 +245,17 @@ function erhoehtTeil(P) {
   ${W.map(zeile).join('')}</section>`;
 }
 // ---- Seite einer Aktie, ein Abschnitt je Funktion ----
+// Wie viel vom Geld für alle Käufe schon als Dividende zurückgekommen ist
+function tilgungTeil(id, imDepot) {
+  const e = ertrag(id, 'k'),
+    teil = e ? e.div / e.ein : 0,
+    offen = e ? e.ein - e.div : 0;
+  return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Durch Dividenden getilgt</h2>${bn()}</div>${
+    e
+      ? `<div class="gross">${PZ(teil)}</div><div class="tilgung"><i style="width:${Math.min(100, teil * 100)}%${fb(id)}"></i></div><p>${eur(e.div, 0)} von ${eur(e.ein, 0)} Kaufwert sind ${bnWort()} schon als Dividende zurück. ${offen <= 0 ? 'Der Kauf ist damit ganz bezahlt.' : imDepot ? `Es fehlen noch ${eur(offen, 0)}.` : 'Weitere Dividenden kommen nach dem Verkauf nicht dazu.'}</p>${imDepot && K.some((k) => k.w === id && k.art === 'v') ? '<p class="mu">Gezählt sind alle Käufe, auch die inzwischen verkauften Aktien.</p>' : ''}`
+      : '<p class="mu">Dafür fehlt der Kaufkurs.</p>'
+  }</section>`;
+}
 function renditeTeil(id, imDepot) {
   const G = grundlage(),
     k = ertrag(id, 'k', G),
