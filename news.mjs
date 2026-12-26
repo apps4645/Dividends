@@ -24,9 +24,9 @@ const FUELLER = [
   /\b(LLC|LLP|Ltd|Advisors?|Wealth|Capital|Asset Management)\b.*\b(shares|stake|position|holdings?)\b|\b(shares|stake|position|holdings?)\b.*\b(LLC|LLP|Ltd|Advisors?|Wealth|Capital|Asset Management)\b/i,
   // Dauerseiten der Börsenportale, erkennbar an ISIN, WKN oder festen Überschriften
   /\b[A-Z]{2}[A-Z\d]{9}\d\b|\|\s*[A-Z\d]{6}\s*$|\bAKTIE\b.*[|:]/,
-  /realtime|orderbuch|konsensus|aktienkurs,|stock (forecast|price)|prognose[,\d ]*(&|chance)|prognosen &|porträt:|\betf kurs\b|AI analysen|(buy|sell|hold)( rating)? on/i,
+  /realtime|orderbuch|konsensus|aktienkurs,|stock (forecast|price)|prognose[,\d ]*(&|chance)|prognosen &|porträt:|\betf kurs\b|alle aktuellen kurse|market cap\b|AI analysen|(buy|sell|hold)( rating)? on/i,
   // Charttechnik und Tageszeiten
-  /-linie\b|chartanalyse|-(jahres|wochen|monats)-?\s?(hoch|tief)|aktie news:|\b(vormittag|nachmittag|mittag|abend)s?\b|botsi|stück gehandelt|handel aktuell/i,
+  /-linie\b|chartanalyse|-(jahres|wochen|monats)-?\s?(hoch|tief)|aktie news:|\b(vormittag|nachmittag|mittag|abend)s?\b|botsi|stück gehandelt|prozent (niedriger|höher)|handel aktuell/i,
 ];
 // Reine Kursbewegungen, zählen nur mit Thema
 const KURS =
