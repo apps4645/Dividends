@@ -355,7 +355,7 @@ test('Texte aus Airtable können keinen Code einschleusen', () => {
     for (const k of ['kgv','ren','aus','ver']) { S.ana = 'w'; S.kz = k; o.push(V.analyse(alle())); }
     for (const w of ids()) { S.wert = w; o.push(V.wert(alle())); }
     RESTE = [{ n: 'Weitere', v: 1, f: eur, klein: ids().map((i) => ({ n: WERTE[i].n, v: 1, c: farbe(i), z: 'data-a="det"' })) }];
-    for (const f of Object.keys(FENSTER)) for (const w of ['mo','bis','yr','wy','mon'].includes(f) ? ['5'] : f === 'dg' || f === 'pg' ? ids().map((i) => WERTE[i].b) : f === 'rest' ? ['0'] : ['trv','trg','trp','vgl','ren','vj','top'].includes(f) ? [''] : ids()) { detail(f + '|' + w); o.push(el.innerHTML); }
+    for (const f of Object.keys(FENSTER)) for (const w of ['mo','bis','yr','wy','mon'].includes(f) ? ['5'] : f === 'dg' || f === 'pg' ? ids().map((i) => WERTE[i].b) : f === 'rest' ? ['0'] : ['trg','trp','vgl','ren','vj','top'].includes(f) ? [''] : ids()) { detail(f + '|' + w); o.push(el.innerHTML); }
     return o.join('');
   })()`);
   assert.ok(html.length > 20000);
@@ -547,5 +547,18 @@ test('Abspaltung: Kaufpreis 0, der Gewinn zählt bei der ursprünglichen Aktie',
   // die 500 Euro sind steuerpflichtig, der Verlust von 200 zählt dagegen: 300 × 26,375 %
   nah(x("S.netto=true;ertrag('DE1','k').st"), 79.125);
   assert.match(x("S.wert='GB3';V.wert(alle())"), /durch eine Abspaltung ohne Kaufpreis.*Muster AG/s);
-  assert.match(x("S.wert='DE1';V.wert(alle())"), /davon Abspaltung Probe plc/);
+  assert.match(
+    x("S.wert='DE1';V.wert(alle())"),
+    /Kursverlust bis zum Verkauf.*200,00.*Abspaltung Probe plc<\/span><span>\+500,00/s,
+  );
+});
+
+test('Verkaufte Aktien haben in der Auswertung einen eigenen Abschnitt, nur seit Kauf', () => {
+  const x = mitDepot();
+  x("K.push({id:'v',w:'DE1',s:100,k:40,g:0,d:'2026-06-01',art:'v'});S.tab='analyse';S.ana='w'");
+  const teil = () => x('S.tr=S.tr;V.analyse(alle())').split('Total Return je verkaufte Aktie')[1];
+  // 1.000 Kursgewinn und 2.000 Dividende auf 3.000 Kaufwert
+  assert.match(teil(), /\+100,0\u00a0%.*Muster AG/s);
+  x("S.tr='j'");
+  assert.equal(teil(), undefined);
 });

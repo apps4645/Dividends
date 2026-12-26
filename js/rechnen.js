@@ -20,6 +20,15 @@ const herkunft = (id) => {
 };
 const abspaltungen = (id) => ids().filter((i) => herkunft(i) === id);
 const mitAbspaltungen = (l) => l.flatMap((id) => [id, ...abspaltungen(id)]);
+// Kursgewinn einer Rendite aufgeteilt: die Aktie selbst und jede Abspaltung mit ihrem Erlös
+const kursTeile = (e) => {
+  const ab = abspaltungen(e.id).map((id) => ({
+    id,
+    n: holeWert(id).n,
+    kurs: bilanz([id], { A: [], steuern: [] }).kurs,
+  }));
+  return { selbst: e.kurs - sum(ab, 'kurs'), ab };
+};
 function termine(id) {
   const w = holeWert(id);
   if (!w) return [];

@@ -26,7 +26,6 @@ Object.assign(FENSTER, {
   },
   trk: (x, c) => renditeFenster(x, c.p, 'k', 'Total Return'),
   trj: (x, c) => renditeFenster(x, c.p, 'j', 'Total Return'),
-  trv: (x, c) => renditeFenster(x, c.p, 'v', 'Verkaufte Aktien'),
   trg: (x, c) => renditeFenster(x, c.p, 'g', 'Gesamtrendite'),
   // Rendite pro Jahr, je Aktie
   trp() {
@@ -107,6 +106,7 @@ function renditeFenster(x, p, art, name) {
       inhalt: '',
       aktie: x,
     };
+  const kt = x && !j ? kursTeile(e) : { selbst: e.kurs, ab: [] };
   const pa = j ? null : x ? proJahr([x], G) : e.pa,
     anteil = (b) => `<br><span class="mu">${VZ(b / e.ein)}</span>`;
   return {
@@ -118,11 +118,11 @@ function renditeFenster(x, p, art, name) {
         [j ? 'Wert vor einem Jahr' : 'Kaufwert', eur(e.ein)],
         e.v > 0 && ['Wert heute', eur(e.v)],
         e.erloes > 0 && ['Erlös aus Verkäufen', eur(e.erloes)],
-        [(e.kurs < 0 ? 'Kursverlust' : 'Kursgewinn') + anteil(e.kurs), VE(e.kurs, 2)],
+        [(kt.selbst < 0 ? 'Kursverlust' : 'Kursgewinn') + anteil(kt.selbst), VE(kt.selbst, 2)],
+        ...kt.ab.map((a) => [`Abspaltung ${esc(a.n)}${anteil(a.kurs)}`, VE(a.kurs, 2)]),
         [`${j ? 'Dividenden, 12 Monate,' : 'Gezahlte Dividenden'} ${bnWort()}${anteil(e.div)}`, VE(e.div, 2)],
         Math.abs(e.st) >= 0.005 && [stWort(e.st), VE(-e.st, 2)],
         ['Zusammen', VE(e.ges, 2), 1],
-        ...(x && !j ? abspaltZeilen(x, G) : []),
         pa != null && ['Pro Jahr', VZ(pa)],
       ]) +
       (x

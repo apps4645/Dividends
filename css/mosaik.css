@@ -383,3 +383,9 @@ label.f select {
   font-style: normal;
   font-weight: 600;
 }
+/* Abschnitt mit eigener Fläche, hebt sich vom Rest der Seite ab */
+.abgesetzt {
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--card);
+}

@@ -134,17 +134,27 @@ function gesamtTeil(tk, tv, tg) {
   const start = ersterKauf(tg.l.map((e) => e.id));
   return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Gesamtrendite</h2>${bn()}</div><p class="les">Alles seit dem ersten Kauf im ${M[start.slice(5, 7) - 1]} ${start.slice(0, 4)}, auch die verkauften Aktien.</p><div class="kz"><button data-a="det" data-v="trg|">Insgesamt<b>${VZ(tg.pz)}</b></button><button data-a="det" data-v="trp|">Pro Jahr<b>${tg.pa == null ? '–' : VZ(tg.pa)}</b></button></div><div class="zeile" style="margin-top:12px"><span>Kursgewinne im Depot</span><span>${VE(tk.kurs)}</span></div>${tv.l.length ? `<div class="zeile"><span>Kursgewinne aus Verkäufen</span><span>${VE(tv.kurs)}</span></div>` : ''}<div class="zeile"><span>Gezahlte Dividenden ${bnWort()}</span><span>${VE(tg.div)}</span></div>${stZeile(tg.st)}<div class="zeile"><b>Zusammen</b><b>${VE(tg.ges)}</b></div>${trHinweis('k', tg.ohne)}</section>`;
 }
+// Total Return einer Gruppe: Summe und ein Balken je Aktie. ta ist 'k' (seit Kauf) oder 'j' (ein Jahr), mx der größte Wert aller Balken
+function renditeListe(tr, ta, mx) {
+  const zeile = (e) => {
+    const kt = ta === 'k' ? kursTeile(e) : { selbst: e.kurs, ab: [] },
+      abspaltung = kt.ab.map((a) => `<br>Abspaltung ${esc(a.n)} ${VE(a.kurs)}`).join(''),
+      steuer = Math.abs(e.st) < 0.5 ? '' : `<br>Steuern auf Verkäufe ${VE(-e.st)}`;
+    return `<button class="bz" data-a="det" data-v="tr${ta}|${esc(e.id)}"><span>${esc(e.w.n)}<small>Kurs ${VE(kt.selbst)}${abspaltung}<br>Dividenden ${VE(e.div)}${steuer}</small></span><b>${VZ(e.pz)}</b><i style="width:${(Math.abs(e.pz) / mx) * 100}%${fb(e.id)}${e.pz < 0 ? ';background:var(--ann)' : ''}"></i></button>`;
+  };
+  return `<div class="gross">${VZ(tr.pz)}</div>
+  <div class="drei"><div><b>${VE(tr.kurs)}</b><br>Kurs</div><div><b>${VE(tr.div)}</b><br>Dividenden ${bnWort()}</div><div><b>${VE(tr.ges)}</b><br>zusammen</div></div>
+  ${stZeile(tr.st)}
+  ${[...tr.l]
+    .sort((a, b) => b.pz - a.pz)
+    .map(zeile)
+    .join('')}`;
+}
 function renditenTeil(tk, tv, G) {
   const ta = S.tr === 'j' ? 'j' : 'k',
     tr = ta === 'j' ? ertraege('j', G) : tk,
-    tm = Math.max(0.001, ...tr.l.map((e) => Math.abs(e.pz)));
-  const summe = `<div class="gross">${VZ(tr.pz)}</div>
-  <div class="drei"><div><b>${VE(tr.kurs)}</b><br>Kurs</div><div><b>${VE(tr.div)}</b><br>Dividenden ${bnWort()}</div><div><b>${VE(tr.ges)}</b><br>zusammen</div></div>
-  ${stZeile(tr.st)}`;
-  const zeile = (e) => {
-    const steuer = Math.abs(e.st) < 0.5 ? '' : `<br>Steuern auf Verkäufe ${VE(-e.st)}`;
-    return `<button class="bz" data-a="det" data-v="tr${ta}|${esc(e.id)}"><span>${esc(e.w.n)}<small>Kurs ${VE(e.kurs)}<br>Dividenden ${VE(e.div)}${steuer}</small></span><b>${VZ(e.pz)}</b><i style="width:${(Math.abs(e.pz) / tm) * 100}%${fb(e.id)}${e.pz < 0 ? ';background:var(--ann)' : ''}"></i></button>`;
-  };
+    verk = ta === 'k' && tv.l.length ? tv : { l: [], ohne: [] },
+    mx = Math.max(0.001, ...[...tr.l, ...verk.l].map((e) => Math.abs(e.pz)));
   return `<section><h2>Total Return je Aktie im Depot</h2><p class="les">Kursgewinn und gezahlte Dividenden ${bnWort()} zusammen${S.netto && ta === 'k' ? ', abzüglich Steuern auf Verkäufe' : ''}.</p>${wahl(
     'tr',
     'Zeitraum',
@@ -154,15 +164,8 @@ function renditenTeil(tk, tv, G) {
       ['j', 'Ein Jahr'],
     ],
     'margin:8px 0 12px',
-  )}${
-    tr.l.length
-      ? summe +
-        [...tr.l]
-          .sort((a, b) => b.pz - a.pz)
-          .map(zeile)
-          .join('')
-      : ''
-  }${ta === 'k' && verkauft().length ? `<button class="zeile" data-a="det" data-v="trv|" style="margin-top:12px"><span>Dazu verkaufte Aktien</span><b>${tv.pz == null ? 'ansehen' : VE(tv.ges)}</b></button>` : ''}${trHinweis(ta, tr.ohne)}</section>`;
+  )}${tr.l.length ? renditeListe(tr, ta, mx) : ''}${trHinweis(ta, tr.ohne)}</section>
+  ${verk.l.length ? `<section class="abgesetzt"><h2>Total Return je verkaufte Aktie</h2><p class="les">Vom Kauf bis zum Verkauf, Kursgewinn und gezahlte Dividenden ${bnWort()} zusammen.</p>${renditeListe(verk, 'k', mx)}${verk.ohne.length ? `<p class="mu" style="margin-top:12px">Nicht dabei: ${verk.ohne.map(esc).join(', ')}. Dort fehlt der Kaufkurs.</p>` : ''}</section>` : ''}`;
 }
 function aufteilungTeil({ P, wert }) {
   const art = S.dauf || 'n',

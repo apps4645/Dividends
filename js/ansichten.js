@@ -258,9 +258,6 @@ function tilgungTeil(id, imDepot) {
       : '<p class="mu">Dafür fehlt der Kaufkurs.</p>'
   }</section>`;
 }
-// Was die Abspaltungen einer Aktie zu ihrem Ergebnis beitragen, als Zeilen [Name, Betrag]
-const abspaltZeilen = (id, G) =>
-  abspaltungen(id).map((i) => [`davon Abspaltung ${esc(holeWert(i).n)}`, VE(bilanz([i], G).ges, 2)]);
 // Seite einer abgespaltenen Aktie: ihr eigenes Ergebnis und wo es mitzählt
 function abspaltTeil(id, von) {
   const b = bilanz([id], grundlage()),
@@ -275,14 +272,15 @@ function renditeTeil(id, imDepot) {
     j = ertrag(id, 'j', G),
     pa = k ? proJahr([id], G) : null,
     zeile = (n, v) => `<div class="zeile"><span>${n}</span><span>${v}</span></div>`;
+  const kt = k && kursTeile(k);
   const teile = !k
     ? '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'
     : [
-        `<div class="zeile" style="margin-top:12px"><span>${k.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'} ${imDepot ? 'seit Kauf' : 'bis zum Verkauf'}</span><span>${VE(k.kurs, 2)}</span></div>`,
+        `<div class="zeile" style="margin-top:12px"><span>${kt.selbst < 0 ? 'Kursverlust' : 'Kursgewinn'} ${imDepot ? 'seit Kauf' : 'bis zum Verkauf'}</span><span>${VE(kt.selbst, 2)}</span></div>`,
+        ...kt.ab.map((a) => zeile(`Abspaltung ${esc(a.n)}`, VE(a.kurs, 2))),
         zeile(`Gezahlte Dividenden ${bnWort()}`, VE(k.div, 2)),
         stZeile(k.st, 2),
         `<div class="zeile"><b>Zusammen</b><b>${VE(k.ges, 2)}</b></div>`,
-        ...abspaltZeilen(id, G).map(([n, v]) => zeile(n, v)),
         pa == null ? '' : zeile('Rendite pro Jahr', VZ(pa)),
         trHinweis('k', [], id),
       ].join('');
