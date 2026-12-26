@@ -73,6 +73,26 @@ async function jahresenden(z) {
   });
   return l.join('\n');
 }
+async function wochen(symbol) {
+  await warte(PAUSE);
+  const a = await fetch(YF + encodeURIComponent(symbol) + '?range=10y&interval=1d', {
+    headers: { 'User-Agent': 'Mozilla/5.0' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!a.ok) throw new Info('HTTP ' + a.status);
+  const e = (await a.json()).chart?.result?.[0],
+    c = e?.indicators?.quote?.[0]?.close || [],
+    w = new Map();
+  if (e?.meta?.currency !== 'EUR') throw new Info('Währung passt nicht');
+  (e.timestamp || []).forEach((t, i) => {
+    const tag = new Date(t * 1000).toISOString().slice(0, 10);
+    // Tag 4 nach 1970 war ein Montag, so beginnt jede Woche am Montag
+    if (tag >= '2018-12-24' && c[i] > 0) w.set(Math.floor((t / 86400 - 4) / 7), [tag, rund(c[i])]);
+  });
+  const l = [...w.values()];
+  if (l.length < 100 || l.at(-1)[0] < vor(10)) throw new Info('kein aktueller Kurs');
+  return { Kurse: l.map((x) => x.join(': ')).join('\n'), Kurstag: l.at(-1)[0] };
+}
 try {
   const zeilen = [];
   let off = '';
@@ -100,6 +120,21 @@ try {
   for (let i = 0; i < neu.length; i += 10)
     await at('Aktien', { method: 'PATCH', body: JSON.stringify({ records: neu.slice(i, i + 10) }) });
   console.log(`${neu.length} von ${n} Kursen eingetragen`);
+  // Indizes zum Vergleich: ein Schlusskurs je Woche seit 2019
+  try {
+    const l = (await at('Vergleich?pageSize=100')).records.filter((z) => z.fields.Symbol);
+    const v = [];
+    for (const [i, z] of l.entries())
+      try {
+        v.push({ id: z.id, fields: await wochen(z.fields.Symbol) });
+      } catch (e) {
+        console.log(`! Vergleich ${i + 1}: ${kurz(e)}`);
+      }
+    if (v.length) await at('Vergleich', { method: 'PATCH', body: JSON.stringify({ records: v }) });
+    console.log(`${v.length} von ${l.length} Vergleichen eingetragen`);
+  } catch (e) {
+    console.log('! Vergleich: ' + kurz(e));
+  }
   try {
     const x = await (await fetch(EZB, { signal: AbortSignal.timeout(20000) })).text(),
       r = (c) => +(x.match(new RegExp(`currency=['"]${c}['"] rate=['"]([\\d.]+)`)) || [])[1],
