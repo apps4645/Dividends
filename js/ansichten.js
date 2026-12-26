@@ -372,17 +372,28 @@ function bestandTeil(p, je, ganz) {
   ]);
 }
 function verkauftKopf(id) {
-  const l = K.filter((k) => k.w === id),
-    schnitt = (art) => {
-      const q = l.filter((k) => (k.art === 'v') === (art === 'v'));
-      return q.every((k) => k.k > 0) || herkunft(id)
-        ? eur(q.reduce((a, k) => a + k.s * k.k, 0) / q.reduce((a, k) => a + k.s, 0))
-        : 'fehlt';
-    };
+  // Käufe oder Verkäufe zusammen: Stück und Wert, null wenn ein Kurs fehlt
+  const seite = (verkauf) => {
+    const l = K.filter((k) => k.w === id && (k.art === 'v') === verkauf);
+    return l.every((k) => k.k > 0) || herkunft(id)
+      ? { s: sum(l, 's'), wert: l.reduce((a, k) => a + k.s * k.k, 0) }
+      : null;
+  };
+  const kauf = seite(false),
+    verkauf = seite(true),
+    kurs = (q) => (q ? eur(q.wert / q.s) : 'fehlt'),
+    wert = (q) => (q ? eur(q.wert) : 'fehlt'),
+    stueck = (q) => q && stk(q);
   return (
     kennKacheln([
-      ['Ø Kaufkurs', schnitt('k')],
-      ['Ø Verkaufskurs', schnitt('v')],
+      ['Ø Kaufkurs', kurs(kauf)],
+      ['Ø Verkaufskurs', kurs(verkauf)],
+      ['Kaufwert', wert(kauf), stueck(kauf)],
+      [
+        'Verkaufswert',
+        wert(verkauf),
+        verkauf && (kauf?.wert > 0 ? `${VZ(verkauf.wert / kauf.wert - 1)} gegenüber Kaufwert` : stueck(verkauf)),
+      ],
     ]) +
     '<section><p>Du hast alle Aktien verkauft. Der Total Return rechnet mit deinem Verkaufserlös, der heutige Kurs spielt keine Rolle mehr.</p></section>'
   );

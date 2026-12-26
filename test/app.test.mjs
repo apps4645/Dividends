@@ -371,6 +371,8 @@ test('Aktienseite: aktueller Kurs im Depot, Verkaufskurs nach dem Verkauf', () =
     "K.push({id:'v1',w:'DE1',s:50,k:60,g:0,d:'2026-06-01',art:'v'},{id:'v2',w:'DE1',s:50,k:40,g:0,d:'2026-06-02',art:'v'})",
   );
   assert.match(seite(), /Ø Verkaufskurs<b>50,00\u00a0€/);
+  assert.match(seite(), /Kaufwert<b>3\.000,00\u00a0€<\/b><span class="mu">100 Stück/);
+  assert.match(seite(), /Verkaufswert<b>5\.000,00\u00a0€<\/b><span class="mu">\+66,7\u00a0% gegenüber/);
   assert.ok(!seite().includes('Aktueller Kurs'));
   // ein anderer heutiger Kurs ändert am Ergebnis nichts mehr
   const vorher = x("ertrag('DE1','k').ges");
