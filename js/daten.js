@@ -78,14 +78,14 @@ function profil(a) {
   if (!Object.values(p).some((l) => l.length)) return null;
   return { ...p, quelle: /^https:\/\//.test(a.Profilquelle || '') ? a.Profilquelle : '' };
 }
-// Zeilen „Tag, Thema, Quelle, Titel, Adresse“ mit Tabulatoren dazwischen, neueste zuerst
+// Zeilen „Tag, Thema, Quelle, Titel, Adresse“ mit Tabulatoren dazwischen, neueste zuerst, höchstens 30 Tage alt
 const schlagzeilen = (l) =>
   l
     .flatMap((z) =>
       String(z.Meldungen || '')
         .split('\n')
         .map((x) => x.split('\t'))
-        .filter((x) => istTag(x[0]) && x[3] && /^https:\/\//.test(x[4]))
+        .filter((x) => istTag(x[0]) && TAG(heute) - TAG(x[0]) < 30 && x[3] && /^https:\/\//.test(x[4]))
         .map(([tag, thema, quelle, titel, url]) => ({ id: z.ISIN, tag, thema, quelle, titel, url })),
     )
     .sort((a, b) => (a.tag < b.tag ? 1 : a.tag > b.tag ? -1 : 0));
@@ -218,7 +218,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.9';
+const VERSION = '2.9.1';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

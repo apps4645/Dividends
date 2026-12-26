@@ -6,7 +6,7 @@ const GN = process.env.NEWS_URL || 'https://news.google.com/rss/search',
   DEUTSCH = ['hl=de&gl=DE&ceid=DE:de', 'Aktie OR Dividende OR Quartal OR Umsatz OR Übernahme OR Konzern'],
   ENGLISCH = ['hl=en-US&gl=US&ceid=US:en', 'shares OR dividend OR earnings OR revenue OR merger'],
   TAGE = 21,
-  HOECHSTENS = 12;
+  HOECHSTENS = 15;
 
 // Das erste passende Thema zählt
 const THEMEN = [
@@ -16,12 +16,21 @@ const THEMEN = [
   ['Zahlen', /quartal|bilanz|umsatz|ergebnis|\bgewinn\b|jahreszahlen|earnings|results|revenue|profit/i],
   ['Analysten', /kursziel|analyst|price target|upgrade|downgrade/i],
 ];
-// Rückblicke der Art „So viel hättest du verdient“ und Meldungen über einzelne Fondskäufe
-const WERBUNG =
-    /hätte|so viel .*(verdien|verlor|gewonn)|\b(LLC|LLP|Ltd|Advisors?|Wealth|Capital|Asset Management)\b.*\b(shares|stake|position|holdings?)\b|\b(shares|stake|position|holdings?)\b.*\b(LLC|LLP|Ltd|Advisors?|Wealth|Capital|Asset Management)\b/i,
-  // reine Kursbewegungen
-  KURS =
-    /(aktie|kurs|papier|anteil|shares?|stock|index|börse).*(steig|stieg|fällt|fiel|verlier|verlust|gewinnt|zulegen|legt|gibt nach|leichter|fester|aktuell|plus|minus|rot|grün|rise|fall|gain|drop|slip|jump)/i;
+// Kein Neuigkeitswert, auch wenn ein Thema passt
+const FUELLER = [
+  // Rückblicke und Rechenspiele: „So viel hättest du verdient“, „A $300,000 Portfolio in …“
+  /hätte|so viel .*(verdien|verlor|gewonn)|\$[\d,]+ (portfolio|in |from )|decade ago|year-old|which .*dividend/i,
+  // Meldungen über einzelne Fondskäufe
+  /\b(LLC|LLP|Ltd|Advisors?|Wealth|Capital|Asset Management)\b.*\b(shares|stake|position|holdings?)\b|\b(shares|stake|position|holdings?)\b.*\b(LLC|LLP|Ltd|Advisors?|Wealth|Capital|Asset Management)\b/i,
+  // Dauerseiten der Börsenportale, erkennbar an ISIN, WKN oder festen Überschriften
+  /\b[A-Z]{2}[A-Z\d]{9}\d\b|\|\s*[A-Z\d]{6}\s*$|\bAKTIE\b.*[|:]/,
+  /realtime|orderbuch|konsensus|aktienkurs,|stock (forecast|price)|prognose[,\d ]*(&|chance)|prognosen &|porträt:|\betf kurs\b|AI analysen|(buy|sell|hold)( rating)? on/i,
+  // Charttechnik und Tageszeiten
+  /-linie\b|chartanalyse|-(jahres|wochen|monats)-?\s?(hoch|tief)|aktie news:|\b(vormittag|nachmittag|mittag|abend)s?\b|botsi|stück gehandelt|handel aktuell/i,
+];
+// Reine Kursbewegungen, zählen nur mit Thema
+const KURS =
+  /(aktie|kurs|papier|anteil|shares?|stock|index|börse).*(steig|stieg|fällt|fiel|verlier|verlust|gewinnt|zulegen|legt|gibt nach|leichter|fester|aktuell|plus|minus|rot|grün|rise|fall|gain|drop|slip|jump)/i;
 
 const klartext = (t) =>
   t
@@ -77,7 +86,7 @@ function auswahl(l, begriffe) {
       m.tag >= vorTagen(TAGE) &&
       m.url.startsWith('https://') &&
       nenntFirma.test(m.titel) &&
-      !WERBUNG.test(m.titel) &&
+      !FUELLER.some((r) => r.test(m.titel)) &&
       (m.thema || !KURS.test(m.titel)) &&
       !gut.some((g) => gleich(g.titel, m.titel))
     )
