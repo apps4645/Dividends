@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dividenden</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.airtable.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0F2E35">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#E9EFEE,#0C1D21);--card:light-dark(#F8FBFA,#143037);--ink:light-dark(#0F2E35,#E6F0EF);--mu:light-dark(#465D63,#A3B9BC);--ln:light-dark(#B9C8C7,#2C474D);--rand:light-dark(#0F2E35,#64898F);--btn:light-dark(#0F2E35,#DCEBE9);--onbtn:light-dark(#F8FBFA,#0C1D21);--paid:light-dark(#17505C,#2A7482);--ann:#E0682F;--auf:#0C1D21;--akz:light-dark(#17505C,#6FBDCA);--grau:light-dark(#8FA3A6,#6A8287)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root.hell.hell{color-scheme:light}:root.dunkel.dunkel{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{margin:0;font-size:32px;line-height:1.1;font-stretch:112%;letter-spacing:-.01em}h2{margin:0 0 6px;font-size:18px}p{margin:0}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+.b{min-height:44px;padding:0 16px;border:1.5px solid var(--rand);border-radius:10px;background:var(--card);font-weight:600}
+.b.v{background:var(--btn);border-color:var(--btn);color:var(--onbtn)}
+.b[aria-pressed=true]{background:var(--btn);color:var(--onbtn)}
+:focus-visible{outline:3px solid #E0682F;outline-offset:2px}
+.mu{color:var(--mu);font-size:14px}.zeile{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--ln);background:none;text-align:left}
+.zeile>b,.zeile>span+span{flex:none}.zeile b{white-space:nowrap}.fl{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1000px;margin:auto;padding:14px 20px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#ein{border:0;background:none;width:44px;padding:0}
+main{max-width:1000px;margin:auto;padding:16px 20px 100px;display:grid;gap:26px}
+@media(min-width:860px){main{grid-template-columns:1fr 1fr;gap:34px 48px}main>.ganz{grid-column:1/-1}}
+nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1.5px solid var(--rand);display:flex;justify-content:center}
+nav button{flex:0 1 180px;height:60px;padding:0;border:0;background:none;font-size:13.5px}
+nav button[aria-current=page]{font-weight:700;box-shadow:inset 0 4px 0 var(--ink)}
+.jahre{display:flex;border:1.5px solid var(--rand);border-radius:10px;overflow:hidden}
+.jahre button{flex:1;height:44px;border:0;background:var(--card);font-weight:600;padding:0 10px}.jahre button[aria-pressed=true]{background:var(--btn);color:var(--onbtn)}
+.gross{font-size:46px;line-height:1.05;font-weight:700;font-stretch:112%;letter-spacing:-.02em}
+.teil{display:flex;gap:3px;height:14px;margin:12px 0 10px}.teil i{border-radius:3px}
+.paid{background:var(--paid);color:#fff}.ann{background:var(--ann);color:var(--auf)}.est{background:var(--card);border:1.5px dashed var(--rand)}
+.drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:14px;line-height:1.35}.drei b{font-size:17px}
+.bogen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1.5px solid var(--rand);border-radius:6px;overflow:hidden;background:var(--card)}
+.bogen button{height:84px;padding:10px;border:0;border-right:1.5px dashed var(--rand);border-bottom:1.5px dashed var(--rand);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font-size:14px;background:var(--card)}
+.bogen button.paid{background:var(--paid)}.bogen button.ann{background:var(--ann)}
+.bogen button:nth-child(4n){border-right:0}.bogen button:nth-child(n+9){border-bottom:0}.bogen b{font-size:16px;white-space:nowrap}.bogen button{padding:10px 6px 10px 9px}
+.kal{background:var(--card);border:1.5px solid var(--rand);border-radius:6px;padding:12px 10px}
+.kal div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.kal span{height:44px;border-radius:6px;display:grid;place-items:center;border:0 solid}.kal small{font-size:14px;color:var(--mu)}
+.kal .est{border:1.5px dashed var(--rand)}.kal .ex{border:2px solid var(--rand);font-weight:700}
+.leg{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;margin-top:10px}.leg span{display:flex;gap:7px;align-items:center}.leg i{width:16px;height:16px;border-radius:4px}
+.sb,.sbx{white-space:nowrap}.sb{display:flex;align-items:flex-end;gap:5px;height:210px;border-bottom:1.5px solid var(--rand)}
+.sb>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;height:100%;font-size:13.5px;font-weight:600}
+.sb i{width:100%;max-width:58px;border-radius:4px}.sbx{display:flex;gap:5px;padding-top:6px;font-size:13.5px;text-align:center}.sbx span{flex:1}
+.kachel{display:grid;grid-template-columns:1fr 1fr;gap:1.5px;background:var(--ln);border:1.5px solid var(--rand);border-radius:6px;overflow:hidden}.kachel div{background:var(--card);padding:12px;font-size:14px}.kachel b{display:block;font-size:20px}
+.warn{background:var(--ann);color:var(--auf);border-radius:6px;padding:16px;display:grid;gap:10px}
+.sch{display:flex;gap:12px;align-items:center;min-height:44px}.sch input{width:22px;height:22px;flex:none;accent-color:var(--paid)}
+.kz{display:grid;grid-template-columns:1fr 1fr;gap:1.5px;background:var(--ln);border:1.5px solid var(--rand);border-radius:6px;overflow:hidden}.kz div{background:var(--card);padding:12px;font-size:14px;line-height:1.35}.kz b{display:block;font-size:24px;line-height:1.2}
+@media(min-width:860px){.kz{grid-template-columns:repeat(4,1fr)}}
+.bz{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-top:1px solid var(--ln);font-size:15px}.bz i{grid-column:1/-1;height:9px;border-radius:0 4px 4px 0;background:var(--akz);min-width:2px}.bz i.g{height:5px;background:var(--grau)}
+.ms{position:relative;display:flex;align-items:flex-end;gap:3px;height:190px;border-bottom:1.5px solid var(--rand)}.ms button{flex:1;height:100%;padding:0;border:0;background:none;display:flex;flex-direction:column;justify-content:flex-end}.ms i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--akz)}.ms u{position:absolute;left:0;right:0;border-top:2px dashed var(--ann);pointer-events:none}
+.mx{display:flex;gap:3px;padding-top:6px;font-size:13px;text-align:center}.mx span{flex:1}
+.dv{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 72px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--ln);font-size:15px;line-height:1.25}.dv div{position:relative;height:14px;border-left:1.5px solid var(--rand)}.dv i{position:absolute;top:0;bottom:0;border-radius:3px}.dv b{text-align:right;white-space:nowrap}
+.les{font-size:15px;margin-bottom:12px}svg.ku{display:block;width:100%;height:auto;overflow:visible}svg.ku text{font-size:13px;fill:var(--mu)}
+dialog{width:min(440px,100vw);max-height:96dvh;margin:auto;padding:20px;border:1.5px solid var(--rand);border-radius:14px;background:var(--bg);color:var(--ink);overflow:auto}dialog::backdrop{background:#0009}
+form{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}form>*{grid-column:1/-1}form>.h{grid-column:auto}
+label.f[hidden]{display:none!important}label.f{display:grid;gap:5px;font-weight:600;font-size:15px}label.f input,label.f select{height:50px;width:100%;padding:0 12px;border:1.5px solid var(--rand);border-radius:10px;background:var(--card);font-size:17px;font-weight:400}
+.erg{background:var(--paid);color:#fff;border-radius:6px;padding:14px 16px}.erg b{display:block;font-size:26px;font-stretch:112%}
+.mon{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.mon button{padding:0;font-size:14px}
+</style>
+<header><b>Dividenden</b><span style="display:flex;gap:4px"><button id="ein" class="b" aria-label="Einstellungen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button><button id="neu" class="b v" style="border-radius:22px">Kauf eintragen</button></span></header>
+<main id="m"></main>
+<nav id="n"></nav>
+<dialog id="d"></dialog>
+<script>
+{
+// Alle Aktien, Dividenden und Kurse kommen aus einer privaten Airtable-Base, Käufe und Verkäufe ebenso (Tabelle „Transaktionen“). Hier steht keine einzige Aktie.
+const BASIS='appM0aYNN0tbdqS6Y', LS='dividenden-v1', EINH={USD:'$',EUR:'€',Pence:'Pence'};
+let FX={'€':1,'$':1,'Pence':1}, WERTE={}, HIN={}, KURSE={tag:'',alt:0}, KURSINFO='', TOKEN='', DATEN=null, laden=0;
+const tagLang=(d)=>new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
+const kursText=()=>KURSE.tag?`Schlusskurse vom ${tagLang(KURSE.tag)}${KURSE.alt?`, einzelne noch vom ${tagLang(KURSE.alt)}`:''}`:'Noch keine Kurse';
+const istTag=(x)=>/^\d{4}-\d\d-\d\d$/.test(x||'');
+function uebernimm(d){
+  const fx={'€':1};for(const z of d.fx){if(z['Währung']==='USD'&&z['Kurs je Euro']>0)fx.$=1/z['Kurs je Euro'];if(z['Währung']==='GBP'&&z['Kurs je Euro']>0)fx.Pence=1/z['Kurs je Euro']/100}
+  if(!fx.$||!fx.Pence)throw Error('In der Tabelle „Wechselkurse“ fehlen USD oder GBP.');
+  const W={},H={},name={},T=[];
+  for(const a of d.aktien){const id=String(a.ISIN||'').trim(), u=EINH[a['Kurswährung']];if(!id||!a.Aktie||!u)continue;const f=fx[u], zeilen=String(a['Auffällig']||'').split('\n').map((x)=>x.trim()).filter(Boolean);
+    for(const x of zeilen){const m=x.match(/^(20\d\d): *(.+)/);if(m)H[id+m[1]]=m[2]}
+    W[id]={n:a.Aktie,isin:id,wkn:a.WKN||'',b:a.Branche||'',u,kurs:(a.Kurs||0)*f,alt:a.Vorjahreskurs>0?a.Vorjahreskurs*f:0,gw:a['Gewinn erwartet']>0?a['Gewinn erwartet']*f:0,art:a.Gewinnart&&a.Gewinnart!=='Gewinn'?a.Gewinnart:'',q:+a.Quellensteuer||0,info:a.Hinweis||'',merk:zeilen.filter((x)=>!/^20\d\d:/.test(x)),gebot:(a.Angebotspreis||0)*f,gtext:a.Angebotstext||'',ab:a['Dividende entfällt ab']||'',z:[]};
+    name[a.Aktie.trim().toLowerCase()]=id;if(a.Kurs>0&&istTag(a.Kurstag))T.push(a.Kurstag)}
+  for(const z of d.div){const w=W[z.ISIN]||W[name[String(z.Aktie||'').trim().toLowerCase()]];if(!w||!istTag(z['Ex-Tag'])||!istTag(z.Zahltag)||!(z.Betrag>0))continue;const u=EINH[z['Währung']]||w.u;w.z.push([z['Ex-Tag'],z.Zahltag,z.Betrag,z.Status==='geschätzt'?'s':'',u])}
+  for(const w of Object.values(W))w.z.sort((a,b)=>a[1]<b[1]?-1:1);
+  if(!Object.keys(W).length)throw Error('In der Tabelle „Aktien“ steht noch nichts.');
+  FX=fx;WERTE=W;HIN=H;T.sort();KURSE={tag:T.at(-1)||'',alt:T.length&&T[0]<T.at(-1)?T[0]:0};KURSINFO=`1 € = ${de(1/fx.Pence/100,5)} £ und ${de(1/fx.$,4)} $`;DATEN=d;
+}
+const M=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const $=(q)=>document.querySelector(q), esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>'&#'+c.charCodeAt(0)+';');
+const de=(v,n=2)=>v.toLocaleString('de-DE',{minimumFractionDigits:n,maximumFractionDigits:n}), eur=(v,n=2)=>de(v,n)+' €';
+const num=(x)=>{x=String(x).trim();if(x.includes(','))x=x.replace(/\./g,'').replace(',','.');const v=parseFloat(x);return isFinite(v)?v:0};
+const jetzt=new Date(), heute=[jetzt.getFullYear(),String(jetzt.getMonth()+1).padStart(2,'0'),String(jetzt.getDate()).padStart(2,'0')].join('-');
+const dat=(s,l)=>{const[a,b,c]=s.split('-');return +c+'. '+(l?M[b-1]+' '+a:M[b-1].slice(0,3))};
+const WORT={paid:'gezahlt',ann:'angekündigt',est:'geschätzt'};
+const J0=2024,J1=2028;
+let S={tab:'start',jahr:Math.min(J1,Math.max(J0,+heute.slice(0,4))),mon:+heute.slice(5,7),wert:null,netto:false};
+let E={modus:'auto',frei:1000,ki:0,ueb:false,weg:[]}, K=[], OFFEN=[], TZEIT=0, UNLESBAR=0, bereit=false, speicher='';
+
+// ---- Rechnen ----
+const kaeufe=()=>K;
+const eigen=(k)=>({n:k.name,kurs:k.kurs||k.k,z:null,dps:k.dps,mon:k.mon||[]});
+const holeWert=(id)=>WERTE[id]||(()=>{const k=kaeufe().find((x)=>x.w===id&&x.name);return k?eigen(k):null})();
+const ids=()=>[...new Set(kaeufe().map((k)=>k.w))].filter(holeWert);
+const fehlt=()=>new Set(kaeufe().map((k)=>k.w)).size-ids().length;
+function termine(id){
+  const w=holeWert(id); if(!w)return[];
+  if(w.z)return w.z.filter((z)=>!(w.ab&&E.ueb&&z[1]>=w.ab)).map(([ex,pay,p,s,u])=>({ex,pay,p,dps:p*FX[u||w.u],s}));
+  const r=[];for(let j=J0;j<=J1;j++)for(const m of w.mon){const mm=String(m).padStart(2,'0');r.push({ex:`${j}-${mm}-01`,pay:`${j}-${mm}-15`,dps:w.dps,s:'s'})}return r;
+}
+const bestand=(id,tag)=>kaeufe().filter((k)=>k.w===id&&(!tag||k.d<tag)).reduce((a,k)=>a+(k.art==='v'?-k.s:k.s),0);
+const status=(t)=>t.pay<=heute?'paid':t.s?'est':'ann';
+function alle(){
+  const r=[];for(const id of ids())for(const t of termine(id)){const s=bestand(id,t.ex);if(s>0&&t.pay>=J0+'')r.push({...t,id,s_:s,st:status(t),brutto:s*t.dps})}
+  r.sort((a,b)=>a.pay<b.pay?-1:1);
+  // Freibetrag zuerst, dann 25 % mit Anrechnung der Quellensteuer (Überhang bleibt im Jahrestopf), Soli und Kirchensteuer darauf
+  const rest={},topf={};for(const z of r){const j=z.pay.slice(0,4);rest[j]??=E.frei;topf[j]??=0;z.frei=Math.min(rest[j],z.brutto);rest[j]-=z.frei;const st=z.brutto-z.frei;z.quelle=z.brutto*(holeWert(z.id).q||0);topf[j]+=z.quelle;const an=Math.min(topf[j],st/4);topf[j]-=an;z.kest=(st-4*an)/(4+E.ki);z.soli=z.kest*.055;z.kirche=z.kest*E.ki;z.netto=z.brutto-z.quelle-z.kest-z.soli-z.kirche;z.v=S.netto?z.netto:z.brutto}
+  return r;
+}
+const sum=(l,q='v')=>l.reduce((a,x)=>a+x[q],0);
+function pos(id){let s=0,c=0;for(const k of kaeufe().filter((x)=>x.w===id).sort((a,b)=>a.d<b.d?-1:1)){if(k.art==='v'){c-=s?c/s*k.s:0;s-=k.s}else{s+=k.s;c+=k.s*k.k+(k.g||0)}}const w=holeWert(id);return{s,c,v:s*w.kurs,w,ohne:kaeufe().some((k)=>k.w===id&&!(k.k>0))}}
+
+// ---- Ansichten ----
+const bn=()=>`<div class="jahre" role="group" aria-label="Brutto oder netto"><button data-a="bn" data-v="" aria-pressed="${!S.netto}">Brutto</button><button data-a="bn" data-v="1" aria-pressed="${S.netto}">Netto</button></div>`;
+const jahre=()=>`<div class="jahre" role="group" aria-label="Jahr">${[0,1,2,3,4].map((i)=>`<button data-a="jahr" data-v="${J0+i}" aria-pressed="${S.jahr===J0+i}">${J0+i}</button>`).join('')}</div>`;
+const zz=(z,l)=>`<button class="zeile" data-a="wert" data-v="${esc(z.id)}"><span>${esc(holeWert(z.id).n)}<br><span class="mu">${dat(z.pay,l)}, ${WORT[z.st]}, ${de(z.s_,0)} × ${de(z.dps,3)} €</span></span><b>${eur(z.v)}</b></button>`;
+const leer=`<section class="ganz"><h1>Noch keine Käufe</h1><p style="margin:10px 0 16px">Trag deinen ersten Kauf ein, dann erscheinen hier deine Dividenden.</p><button class="b v" data-a="neu">Kauf eintragen</button></section>`;
+const erst=`<section class="ganz"><h1>Einmal einrichten</h1><p style="margin:10px 0 16px">Diese App lädt Depot, Kurse und Dividenden aus deiner privaten Airtable-Base. Dafür braucht sie einmal deinen Airtable-Schlüssel. Er bleibt auf diesem Gerät.</p><button class="b v" data-a="ein">Schlüssel eintragen</button></section>`;
+const leg=`<div class="leg"><span><i class="paid"></i>gezahlt</span><span><i class="ann"></i>angekündigt</span><span><i class="est"></i>geschätzt</span>`;
+const V={
+ start(A){
+  const L=A.filter((z)=>z.pay.startsWith(S.jahr)), g=sum(L), t=(s)=>sum(L.filter((z)=>z.st===s)), n=A.filter((z)=>z.st!=='paid').slice(0,4);
+  return `<section><div style="margin-bottom:16px">${jahre()}</div><div class="fl"><div><h2 style="font-weight:500;font-size:16px;margin:0">Dividenden ${S.jahr}</h2><div class="gross">${eur(g,0)}</div></div>${bn()}</div>
+  <div class="teil" aria-hidden="true">${g?['paid','ann','est'].map((s)=>t(s)?`<i class="${s}" style="flex:${t(s)}"></i>`:'').join(''):''}</div>
+  <div class="drei"><div><b>${eur(t('paid'),0)}</b><br>gezahlt</div><div><b>${eur(t('ann'),0)}</b><br>angekündigt</div><div><b>${eur(t('est'),0)}</b><br>geschätzt</div></div></section>
+  <section class="bogen">${M.map((m,i)=>{const l=L.filter((z)=>+z.pay.slice(5,7)===i+1), s=l.some((z)=>z.st==='est')?'est':l.some((z)=>z.st==='ann')?'ann':l.length?'paid':'';return `<button class="${s==='est'?'':s}" data-a="monat" data-v="${i+1}"><span>${m.slice(0,3)}</span><b>${l.length?eur(sum(l),0):'–'}</b></button>`}).join('')}</section>
+  <section><h2>Als Nächstes auf dem Konto</h2>${n.map((z)=>zz(z,1)).join('')||'<p class="mu">Nichts in Sicht.</p>'}</section>
+  <section><h2>Steuern ${S.jahr}</h2>${[['Dividenden brutto','brutto',1],['davon steuerfrei durch Pauschbetrag','frei',1],...(sum(L,'quelle')?[['Quellensteuer im Ausland, 15 %','quelle',-1]]:[]),[sum(L,'quelle')?'Kapitalertragsteuer, Rest auf 25 %':'Kapitalertragsteuer, 25 %','kest',-1],['Solidaritätszuschlag, 5,5 % davon','soli',-1],...(E.ki?[['Kirchensteuer, '+de(E.ki*100,0)+' %','kirche',-1]]:[])].map(([n,q,f])=>`<div class="zeile"><span>${n}</span><span>${f<0&&sum(L,q)?'− ':''}${eur(sum(L,q))}</span></div>`).join('')}<div class="zeile"><b>Netto</b><b>${eur(sum(L,'netto'))}</b></div><button class="b" data-a="ein">Steuern einstellen</button></section>
+  <section><h2>Womit gerechnet wird</h2><p class="mu">Alle Jahre sind mit den heutigen EZB-Kursen umgerechnet: ${KURSINFO}. Deine Bank hat früher andere Kurse genommen.${kaeufe().some((k)=>k.an)?' Kauftage fehlen noch. Die App tut so, als hättest du alle Aktien seit Dezember 2023. Tippe im Depot auf einen Wert, um das zu ändern.':''}</p></section>`},
+ kalender(A){
+  const p=S.jahr+'-'+String(S.mon).padStart(2,'0'), L=A.filter((z)=>z.pay.startsWith(p)), X=A.filter((z)=>z.ex.startsWith(p));
+  let t='';for(let i=(new Date(S.jahr,S.mon-1,1).getDay()+6)%7;i>0;i--)t+='<span></span>';
+  for(let d=1;d<=new Date(S.jahr,S.mon,0).getDate();d++){const l=L.find((z)=>+z.pay.slice(8)===d),x=X.some((z)=>+z.ex.slice(8)===d);t+=`<span class="${l?l.st:''} ${x&&!l?'ex':''}" ${l?'style="font-weight:700"':''}>${d}</span>`}
+  return `<section><div class="fl" style="margin-bottom:16px"><div><h1>${M[S.mon-1]} ${S.jahr}</h1><p>${eur(sum(L))} ${S.netto?'netto':'brutto'}</p></div><div style="display:flex;gap:8px"><button class="b" data-a="m" data-v="-1" aria-label="Voriger Monat">‹</button><button class="b" data-a="m" data-v="1" aria-label="Nächster Monat">›</button></div></div>
+  <div class="kal"><div>${['Mo','Di','Mi','Do','Fr','Sa','So'].map((x)=>`<small>${x}</small>`).join('')}</div><div>${t}</div></div>${leg}<span><i style="border:2px solid var(--rand)"></i>Ex-Tag</span></div></section>
+  <section><h2>Zahlungen</h2>${L.map((z)=>zz(z)).join('')||'<p class="mu">In diesem Monat zahlt keiner deiner Werte.</p>'}${X.length?`<h2 style="margin-top:22px">Ex-Tage</h2>${X.map((z)=>`<div class="zeile"><span>${esc(holeWert(z.id).n)}<br><span class="mu">Zahlung am ${dat(z.pay,1)}</span></span><b>${dat(z.ex)}</b></div>`).join('')}<p class="mu">Wer am Tag vor dem Ex-Tag Aktien besitzt, bekommt die Dividende.</p>`:''}</section>`},
+ depot(A){
+  const P=ids().map((id)=>({id,...pos(id),div:sum(A.filter((z)=>z.id===id&&z.pay.startsWith(S.jahr)))})).sort((a,b)=>b.div-a.div), v=sum(P,'v'), c=sum(P,'c');
+  return `<section><div class="fl"><div><h1>${eur(v,0)}</h1><p>${P.some((p)=>p.ohne)?P.length+' Werte, Kaufkurse fehlen noch':eur(c,0)+' eingesetzt, '+(v>=c?'plus ':'minus ')+eur(Math.abs(v-c),0)}</p></div>${bn()}</div><p class="mu" style="margin-top:12px">${kursText()}, umgerechnet in Euro.</p><button class="b" data-a="zuana" style="margin-top:12px">Depot auswerten</button></section>
+  <section><h2>Dividende ${S.jahr}</h2>${P.map((p)=>`<button class="zeile" data-a="wert" data-v="${esc(p.id)}"><span><b>${esc(p.w.n)}</b><br><span class="mu">${de(p.s,p.s%1?2:0)} Stück${p.ohne?'':' zu '+eur(p.s?p.c/p.s:0)}, Wert ${eur(p.v,0)}</span></span><span style="text-align:right"><b>${eur(p.div,0)}</b><br><span class="mu">${de(p.ohne?(p.v?p.div/p.v*100:0):p.div/p.c*100,1)} %</span></span></button>`).join('')}<p class="mu">Prozent: Dividende im Jahr, gemessen am ${P.some((p)=>p.ohne)?'heutigen Kurs, solange der Kaufkurs fehlt':'Kaufpreis'}.</p></section>`},
+ ausblick(A){
+  const Y=[0,1,2,3,4].map((i)=>J0+i), G=Y.map((y)=>A.filter((z)=>z.pay.startsWith(y))), mx=Math.max(1,...G.map((l)=>sum(l)));
+  const v=G[2]?sum(G[2]):0, x=sum(G[4]);
+  return `<section><div class="fl"><div><h1>${eur(x,0)} im Jahr 2028</h1><p>2026 sind es ${eur(v,0)}.</p></div>${bn()}</div></section>
+  <section><div class="sb">${G.map((l)=>`<div>${eur(sum(l),0)}${['est','ann','paid'].map((s)=>{const w=sum(l.filter((z)=>z.st===s));return w?`<i class="${s}" style="height:${w/mx*170}px"></i>`:''}).join('')}</div>`).join('')}</div><div class="sbx">${Y.map((y)=>`<span>${y}</span>`).join('')}</div>${leg}</div></section>
+  <section><h2>Je Wert</h2>${ids().map((id)=>`<div class="zeile" style="display:block"><b>${esc(holeWert(id).n)}</b><div class="sbx">${G.map((l)=>`<span>${eur(sum(l.filter((z)=>z.id===id)),0)}</span>`).join('')}</div></div>`).join('')}</section>
+  ${ids().filter((i)=>WERTE[i]?.gtext).map((i)=>`<section>${ueb(WERTE[i])}</section>`).join('')}`},
+ analyse(A){
+  if(S.ana==='w')return depotAna();
+  const J=S.jahr, L=A.filter((z)=>z.pay.startsWith(J)), VJ=A.filter((z)=>z.pay.startsWith(J-1)), g=sum(L), vg=sum(VJ), pz=(v,n=1)=>de(v*100,n)+' %', vz=(v,n=1)=>(v>0?'+':v<0?'− ':'')+de(Math.abs(v)*100,n)+' %';
+  const P=ids().map((id)=>({id,...pos(id),div:sum(L.filter((z)=>z.id===id))})).sort((a,b)=>b.div-a.div), wert=sum(P,'v')||1, G=g||1, bm=Math.max(.001,...P.map((p)=>Math.max(p.div/G,p.v/wert)));
+  const top=P[0], drei=P.slice(0,3).reduce((a,p)=>a+p.div,0), mon=(l)=>M.map((m,i)=>sum(l.filter((z)=>+z.pay.slice(5,7)===i+1)));
+  const mo=mon(L), mm=Math.max(1,...mo), best=mo.indexOf(Math.max(...mo)), tief=mo.indexOf(Math.min(...mo));
+  const lauf=(l)=>{let s=0;return mon(l).map((v)=>s+=v)}, k1=lauf(L), k0=lauf(VJ), hat=J>J0&&vg>0, km=S.km??(J===+heute.slice(0,4)?+heute.slice(5,7)-1:11), kx=Math.max(1,k1[11],hat?k0[11]:0);
+  const X=(i)=>8+i*(334/11), Yk=(v)=>170-v/kx*150, linie=(k)=>k.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Yk(v).toFixed(1)).join('');
+  const wg={'Pence':'Britisches Pfund','$':'US-Dollar','€':'Euro'}, gr={};for(const p of P){const n=S.auf==='w'?wg[p.w.u||'€']:p.w.b||'Sonstige';gr[n]=(gr[n]||0)+p.div}
+  const GR=Object.entries(gr).sort((a,b)=>b[1]-a[1]);
+  const wj=Math.max(J,J0+1), je=(id,j)=>termine(id).filter((t)=>t.pay.startsWith(j)).reduce((a,t)=>a+(t.p??t.dps),0);
+  const W=P.map((p)=>{const a=je(p.id,wj-1),b=je(p.id,wj);return{n:p.w.n,id:p.id,v:a?b/a-1:0}}).sort((a,b)=>b.v-a.v), wm=Math.max(.01,...W.map((x)=>Math.abs(x.v))), neg=Math.max(0,...W.map((x)=>-x.v)), po=Math.max(0,...W.map((x)=>x.v)), sp=neg+po||1;
+  const auf=W.filter((x)=>x.v>.0005).length, ab=W.filter((x)=>x.v<-.0005).length;
+  return `<section class="ganz">${anaTab()}<div style="margin-bottom:14px">${jahre()}</div><div class="fl" style="margin-bottom:14px"><h1>Dividenden ${J}</h1>${bn()}</div>
+  <div class="kz"><div>Im Schnitt pro Monat<b>${eur(g/12,0)}</b></div><div>Rendite auf den heutigen Depotwert<b>${pz(g/wert)}</b></div><div>Gegenüber ${J-1}<b>${hat?vz(g/vg-1):'–'}</b></div><div>Anteil der größten drei<b>${pz(drei/G,0)}</b></div></div></section>
+  <section><h2>Wie abhängig bist du von einzelnen Werten?</h2><p class="les">Fällt die Dividende von ${esc(top.w.n)} aus, fehlen dir ${eur(top.div,0)} oder ${pz(top.div/G,0)}.</p>
+  ${P.map((p)=>`<div class="bz"><span>${esc(p.w.n)}</span><b>${pz(p.div/G)}</b><i style="width:${p.div/G/bm*100}%" title="Anteil an der Dividende ${pz(p.div/G)}"></i><i class="g" style="width:${p.v/wert/bm*100}%" title="Anteil am Depotwert ${pz(p.v/wert)}"></i></div>`).join('')}
+  <div class="leg"><span><i style="background:var(--akz)"></i>Anteil an der Dividende</span><span><i style="background:var(--grau)"></i>Anteil am Depotwert</span></div></section>
+  <section><h2>Wie gleichmäßig kommt das Geld?</h2><p class="les">Am meisten kommt im ${M[best]} (${eur(mo[best],0)}), am wenigsten im ${M[tief]} (${eur(mo[tief],0)}).</p>
+  <div class="ms">${mo.map((v,i)=>`<button data-a="monat" data-v="${i+1}" aria-label="${M[i]}: ${eur(v,0)}" title="${M[i]}: ${eur(v,0)}"><i style="height:${v/mm*180}px"></i></button>`).join('')}<u style="bottom:${g/12/mm*180}px"></u></div><div class="mx">${M.map((m)=>`<span>${m[0]}</span>`).join('')}</div>
+  <div class="leg"><span><i style="height:0;border-radius:0;border-top:2px dashed var(--ann)"></i>Durchschnitt ${eur(g/12,0)}</span></div></section>
+  <section><h2>Wie läuft das Jahr?</h2><p class="les">Bis Ende ${M[km]}: <b>${eur(k1[km],0)}</b>${hat?`, ein Jahr zuvor ${eur(k0[km],0)}`:''}. Tippe auf einen Monat.</p>
+  <svg class="ku" viewBox="0 0 350 196" role="img" aria-label="Aufgelaufene Dividenden ${J}: ${eur(k1[11],0)} bis Dezember${hat?`, Vorjahr ${eur(k0[11],0)}`:''}"><path d="M0 170H350" stroke="var(--rand)" stroke-width="1.5"/>${hat?`<path d="${linie(k0)}" fill="none" stroke="var(--grau)" stroke-width="2" stroke-dasharray="5 4"/>`:''}<path d="${linie(k1)}" fill="none" stroke="var(--akz)" stroke-width="2.5" stroke-linejoin="round"/><path d="M${X(km)} 12V170" stroke="var(--ann)" stroke-width="1.5"/>${hat?`<circle cx="${X(km)}" cy="${Yk(k0[km])}" r="4" fill="var(--grau)"/>`:''}<circle cx="${X(km)}" cy="${Yk(k1[km])}" r="5" fill="var(--akz)" stroke="var(--bg)" stroke-width="2"/>${M.map((m,i)=>`<text x="${X(i)}" y="190" text-anchor="middle">${m[0]}</text><rect data-a="km" data-v="${i}" x="${X(i)-15}" y="0" width="30" height="196" fill="transparent" style="cursor:pointer"/>`).join('')}</svg>
+  <div class="leg"><span><i style="background:var(--akz);height:4px"></i>${J}</span>${hat?`<span><i style="height:0;border-radius:0;border-top:2px dashed var(--grau)"></i>${J-1}</span>`:''}</div></section>
+  <section><h2>Woher kommt das Geld?</h2><div class="jahre" role="group" aria-label="Aufteilung" style="margin-bottom:12px"><button data-a="auf" data-v="b" aria-pressed="${S.auf!=='w'}">Branche</button><button data-a="auf" data-v="w" aria-pressed="${S.auf==='w'}">Währung</button></div>
+  ${GR.map(([n,v])=>`<div class="bz"><span>${esc(n)}</span><b>${pz(v/G,0)}, ${eur(v,0)}</b><i style="width:${v/(GR[0][1]||1)*100}%"></i></div>`).join('')}</section>
+  <section><h2>Wer erhöht, wer kürzt?</h2><p class="les">Dividende je Aktie ${wj} gegenüber ${wj-1}, ohne Währungseffekt: ${auf} höher, ${ab} niedriger, ${W.length-auf-ab} gleich.</p>
+  ${W.map((x)=>`<div class="dv"><span>${esc(x.n)}${HIN[x.id+wj]?`<br><span class="mu">${esc(HIN[x.id+wj])}</span>`:''}</span><div style="border:0"><i style="left:${neg/sp*100}%;width:1.5px;background:var(--rand);border-radius:0;top:-5px;bottom:-5px"></i><i style="${x.v<0?'right':'left'}:${(x.v<0?po:neg)/sp*100}%;width:${Math.abs(x.v)/sp*100}%;background:var(${x.v<0?'--ann':'--akz'})"></i></div><b>${Math.abs(x.v)<.0005?'0 %':vz(x.v)}</b></div>`).join('')}</section>
+  ${kaeufe().some((k)=>k.an)?'<section class="ganz"><p class="mu">Vergleiche mit früheren Jahren nehmen an, dass du alle Aktien schon seit Dezember 2023 hast. Die Kauftage fehlen noch.</p></section>':''}`},
+ wert(A){
+  const id=S.wert, w=holeWert(id); if(!w){S.tab='depot';return V.depot(A)}
+  const p=pos(id), T=termine(id), Z=A.filter((z)=>z.id===id), Y=[0,1,2,3,4].map((i)=>J0+i), js=Y.map((y)=>T.filter((t)=>t.pay.startsWith(y))), h=(l)=>l.reduce((a,t)=>a+t.dps,0), mx=Math.max(.01,...js.map(h));
+  const vor=js[S.jahr-J0]?h(js[S.jahr-J0]):0;
+  return `<section class="ganz"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin?`<p class="mu">${esc(w.isin)}${w.wkn?`, WKN ${esc(w.wkn)}`:""}, zahlt ${{1:'einmal',2:'zweimal',4:'viermal'}[js[2].length]||js[2].length+'-mal'} im Jahr</p>`:''}</section>
+  <section><div class="kachel"><div>Bestand<b>${de(p.s,p.s%1?2:0)} Stück</b></div><div>Ø Kaufkurs<b>${p.ohne?'fehlt':eur(p.s?p.c/p.s:0)}</b></div><div>Rendite auf Kaufpreis ${S.jahr}<b>${p.ohne?'offen':de(vor*p.s/p.c*100,1)+' %'}</b></div><div>Rendite auf Kurs ${S.jahr}<b>${de(vor/w.kurs*100,1)} %</b></div></div></section>
+  <section><h2>Dividende je Aktie in €</h2><div class="sb">${js.map((l)=>`<div>${de(h(l))}${['est','ann','paid'].map((s)=>{const q=h(l.filter((t)=>status(t)===s));return q?`<i class="${s}" style="height:${q/mx*170}px"></i>`:''}).join('')}</div>`).join('')}</div><div class="sbx">${Y.map((y)=>`<span>${y}</span>`).join('')}</div>${leg}</div>${w.info?`<p class="mu" style="margin-top:12px">${esc(w.info)}</p>`:''}</section>
+  ${WERTE[id]?.gtext?`<section>${ueb(WERTE[id])}</section>`:''}
+  <section><h2>Käufe</h2>${kaeufe().filter((k)=>k.w===id).sort((a,b)=>a.d<b.d?1:-1).map((k)=>`<button class="zeile" data-a="edit" data-v="${esc(k.id)}"><span>${dat(k.d,1)}${k.an?' (angenommen)':''}<br><span class="mu">${k.art==='v'?'Verkauf, ':''}${de(k.s,k.s%1?2:0)} Stück${k.k>0?' zu '+eur(k.k):', Kaufkurs fehlt'}</span></span><b>Ändern</b></button>`).join('')}</section>
+  <section><h2>Alle Zahlungen</h2>${Y.slice().reverse().map((y)=>`<details ${y===S.jahr?'open':''}><summary style="min-height:44px;padding:10px 0;font-weight:700;border-top:1px solid var(--ln)">${y}: ${eur(sum(Z.filter((z)=>z.pay.startsWith(y))))}</summary>${T.filter((t)=>t.pay.startsWith(y)).map((t)=>{const z=Z.find((q)=>q.pay===t.pay);return `<div class="zeile"><span>${dat(t.pay)}, ${WORT[status(t)]}<br><span class="mu">${t.p?de(t.p,+(t.p*100).toFixed(4)%1&&w.u!=='Pence'?4:2)+' '+w.u+', ':''}Ex-Tag ${dat(t.ex)}</span></span><b>${z?eur(z.v):'nicht im Depot'}</b></div>`}).join('')}</details>`).join('')}</section>`}
+};
+const anaTab=()=>`<div class="jahre" role="group" aria-label="Analyse" style="margin-bottom:18px"><button data-a="ana" data-v="d" aria-pressed="${S.ana!=='w'}">Dividenden</button><button data-a="ana" data-v="w" aria-pressed="${S.ana==='w'}">Depot</button></div>`;
+function depotAna(){
+  const pz=(v,n=1)=>de(v*100,n)+' %', vz=(v,n=1)=>(v>0?'+':v<0?'− ':'')+de(Math.abs(v)*100,n)+' %', nj=Math.min(J1,+heute.slice(0,4)+1);
+  const P=ids().map((id)=>{const p=pos(id),w=p.w,d=termine(id).filter((t)=>t.pay.startsWith(nj)).reduce((a,t)=>a+t.dps,0);return{id,...p,d,div:d*p.s,kgv:w.gw?w.kurs/w.gw:null,aus:w.gw?d/w.gw:null,ren:d/w.kurs,ver:w.alt?w.kurs/w.alt-1:null}}).sort((a,b)=>b.v-a.v);
+  const V0=sum(P,'v')||1, mg=P.filter((p)=>p.kgv), gew=mg.reduce((a,p)=>a+p.s*p.w.gw,0), kgv=gew?sum(mg,'v')/gew:0, ma=P.filter((p)=>p.ver!=null), alt=ma.reduce((a,p)=>a+p.s*p.w.alt,0), plus=sum(ma,'v')-alt, div=sum(P,'div');
+  const ohne=P.some((p)=>p.ohne), c=sum(P,'c');
+  const wg={'Pence':'Britisches Pfund','$':'US-Dollar','€':'Euro'}, art=S.dauf||'n', gr={};for(const p of P){const n=art==='n'?p.w.n:art==='w'?wg[p.w.u||'€']:p.w.b||'Sonstige';gr[n]=(gr[n]||0)+p.v}
+  const GR=Object.entries(gr).sort((a,b)=>b[1]-a[1]), fremd=GR.filter(([n])=>n!=='Euro')[0];
+  const K={kgv:{n:'KGV',f:(v)=>de(v,1),t:'Kurs geteilt durch den erwarteten Gewinn je Aktie. Niedrig heißt günstig, oft aber auch, dass der Markt sinkende Gewinne erwartet.',g:kgv,auf:1},ren:{n:'Rendite',f:(v)=>pz(v),t:`Erwartete Dividende ${nj} vor Steuern, gemessen am heutigen Kurs.`,g:div/V0},aus:{n:'Quote',f:(v)=>pz(v,0),t:`Ausschüttungsquote: Anteil des erwarteten Gewinns, der ${nj} als Dividende fließt. Über 100 % zahlt eine Firma mehr aus, als sie verdient.`,g:gew?sum(mg,'div')/gew:0},ver:{n:'1 Jahr',f:(v)=>vz(v),t:'Kursveränderung in rund einem Jahr, ohne Dividenden und ohne Währungseffekt.',g:alt?plus/alt:0}};
+  const q=S.kz||'kgv', k=K[q], R=P.filter((p)=>p[q]!=null).sort((a,b)=>k.auf?a[q]-b[q]:b[q]-a[q]), mx=Math.max(.001,...R.map((p)=>Math.abs(p[q])));
+  const hoch=mg.filter((p)=>p.aus>1), g3=P.slice(0,3);
+  return `<section class="ganz">${anaTab()}<p>Dein Depot ist heute wert</p><div class="gross">${eur(V0,0)}</div><p style="margin:6px 0 16px">${alt?`Das sind ${eur(Math.abs(plus),0)} ${plus>=0?'mehr':'weniger'} als vor einem Jahr, gerechnet mit deinen heutigen Stückzahlen und Wechselkursen.`:''}</p>
+  <div class="kz"><div>Kursänderung in einem Jahr<b>${alt?vz(plus/alt):'–'}</b></div><div>KGV des Depots<b>${kgv?de(kgv,1):'–'}</b></div><div>Dividendenrendite ${nj}<b>${pz(div/V0)}</b></div><div>${ohne?'Gewinn seit Kauf':(V0>=c?'Gewinn':'Verlust')+' seit Kauf'}<b>${ohne?'offen':vz(V0/c-1)}</b></div></div>${ohne?'<p class="mu" style="margin-top:8px">Für den Gewinn seit Kauf fehlen die Kaufkurse.</p>':''}</section>
+  <section><h2>Worin steckt dein Geld?</h2><p class="les">${P.length>3?`${g3.map((p)=>esc(p.w.n)).join(', ').replace(/, ([^,]*)$/,' und $1')} machen ${pz(sum(g3,'v')/V0,0)} des Depots aus.`:''}</p><div class="jahre" role="group" aria-label="Aufteilung" style="margin-bottom:12px">${[['n','Wert'],['b','Branche'],['w','Währung']].map(([i,n])=>`<button data-a="dauf" data-v="${i}" aria-pressed="${art===i}">${n}</button>`).join('')}</div>
+  ${GR.map(([n,v])=>`<div class="bz"><span>${esc(n)}</span><b>${pz(v/V0,0)}, ${eur(v,0)}</b><i style="width:${v/GR[0][1]*100}%"></i></div>`).join('')}${art==='w'&&fremd?`<p class="les" style="margin-top:12px">Verliert ${fremd[0]==='US-Dollar'?'der US-Dollar':'das Britische Pfund'} 10 % gegenüber dem Euro, sinkt dein Depotwert rechnerisch um ${eur(fremd[1]*.1,0)}.</p>`:''}</section>
+  <section><h2>Wie sind die Aktien bewertet?</h2><div class="jahre" role="group" aria-label="Kennzahl" style="margin:8px 0 12px">${Object.entries(K).map(([i,x])=>`<button data-a="kz" data-v="${i}" aria-pressed="${q===i}" style="padding:0 4px">${x.n}</button>`).join('')}</div><p class="les">${k.t}</p>
+  <div class="bz" style="font-weight:700"><span>Dein Depot</span><b>${k.f(k.g)}</b></div>
+  ${R.map((p)=>`<div class="bz"><span>${esc(p.w.n)}${p.w.art&&(q==='kgv'||q==='aus')?` <span class="mu">(${esc(p.w.art)})</span>`:''}</span><b>${k.f(p[q])}</b><i style="width:${Math.abs(p[q])/mx*100}%${p[q]<0||(q==='aus'&&p[q]>1)?';background:var(--ann)':''}"></i></div>`).join('')}
+  ${(q==='kgv'||q==='aus')&&P.some((p)=>p.w.art==='FFO')?'<p class="mu" style="margin-top:10px">FFO ist die übliche Gewinngröße für Immobilienfirmen und steht dort statt des Gewinns.</p>':''}</section>
+  <section><h2>Was auffällt</h2>${[
+    ...hoch.map((p)=>`<b>${esc(p.w.n)}</b> dürfte ${nj} mehr ausschütten, als für die Firma an Gewinn erwartet wird (${pz(p.aus,0)}).`),
+    ...P.flatMap((p)=>(p.w.merk||[]).map((x)=>`<b>${esc(p.w.n)}:</b> ${esc(x)}`)),
+    ...P.filter((p)=>p.w.gebot>0).map((p)=>`<b>${esc(p.w.n)}:</b> Zum Angebotspreis wären deine Aktien ${eur(p.s*p.w.gebot,0)} wert, das sind ${eur(Math.abs(p.s*p.w.gebot-p.v),0)} ${p.s*p.w.gebot>=p.v?'mehr':'weniger'} als heute.`)
+  ].map((t)=>`<p style="padding:10px 0;border-top:1px solid var(--ln)">${t}</p>`).join('')}
+  <p class="mu" style="padding-top:10px;border-top:1px solid var(--ln)">${kursText()}. Schätzungen können falsch liegen. Das ist keine Anlageberatung.</p></section>`;
+}
+const ueb=(w)=>`<div class="warn"><b>${esc(w.n)} könnte übernommen werden.</b><span>${esc(w.gtext)}${w.gebot?` Das wären rund ${eur(w.gebot)} je Aktie.`:''}</span>${w.ab?`<label class="sch"><input type="checkbox" id="uebs" ${E.ueb?'checked':''}>Mit Übernahme rechnen</label>`:''}</div>`;
+
+function zeig(){
+  const A=alle();$('#m').innerHTML=(meldung?`<p class="mu ganz" role="status">${esc(meldung)}</p>`:'')+(!DATEN&&!TOKEN?erst:ids().length?V[S.tab](A):leer)+(DATEN&&fehlt()?`<p class="mu ganz">${fehlt()} deiner Werte stehen nicht in der Tabelle „Aktien“ und fehlen hier.</p>`:'')+(UNLESBAR>0?`<p class="mu ganz">${UNLESBAR} Zeilen in „Transaktionen“ sind unvollständig und zählen nicht mit.</p>`:'')+(OFFEN.length&&!laden?`<p class="mu ganz">${OFFEN.length===1?'Eine Änderung ist':OFFEN.length+' Änderungen sind'} noch nicht in Airtable gespeichert. Die App versucht es beim nächsten Öffnen wieder.</p>`:'')+(speicher?`<p class="mu ganz">${speicher}</p>`:'');
+  $('#n').innerHTML=[['start','Übersicht'],['kalender','Kalender'],['depot','Depot'],['analyse','Analyse'],['ausblick','Ausblick']].map(([k,n])=>`<button data-a="tab" data-v="${k}" ${k===S.tab||(k==='depot'&&S.tab==='wert')?'aria-current="page"':''}>${n}</button>`).join('');
+  document.documentElement.classList.toggle('hell',E.modus==='hell');document.documentElement.classList.toggle('dunkel',E.modus==='dunkel');
+}
+
+// ---- Speichern ----
+const lies=()=>{try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return{}}};
+const merke=()=>{try{localStorage.setItem(LS,JSON.stringify({K,E,TOKEN,DATEN,OFFEN,TZEIT}));speicher=''}catch(e){speicher='Das Speichern hat nicht geklappt. Deine Eingabe gilt nur, bis du die App schließt.'}};
+const sichEin=merke;
+let meldung='';
+const AT=`https://api.airtable.com/v0/${BASIS}/`, TR='Transaktionen';
+async function at(pfad,o={}){
+  const a=await fetch(AT+pfad,{...o,headers:{Authorization:'Bearer '+TOKEN,...(o.body?{'Content-Type':'application/json'}:{})},cache:'no-store'});
+  if(!a.ok){const e=Error(a.status===401?'Airtable kennt den Schlüssel nicht. Bitte prüfe ihn.':a.status===403||a.status===404?(o.method?'Der Schlüssel darf in dieser Base nicht schreiben. Bitte prüfe seine Rechte in Airtable.':'Der Schlüssel darf diese Base nicht lesen. Bitte prüfe die Freigabe in Airtable.'):a.status===429?'Airtable bremst gerade. Bitte später noch einmal versuchen.':'Airtable meldet Fehler '+a.status+'.');e.status=a.status;throw e}
+  return a.json();
+}
+async function saetze(n){const l=[];let off='';do{const d=await at(encodeURIComponent(n)+'?pageSize=100'+(off?'&offset='+encodeURIComponent(off):''));l.push(...d.records);off=d.offset||''}while(off);return l}
+const tabelle=async(n)=>(await saetze(n)).map((x)=>x.fields);
+const idZuName=(n)=>Object.keys(WERTE).find((i)=>WERTE[i].n.trim().toLowerCase()===String(n||'').trim().toLowerCase());
+// Airtable-Zeile -> Kauf in der App. Zeilen ohne App-ID (von Hand oder von Claude eingetragen) behalten ihre Airtable-ID.
+function ausZeile(z){
+  const f=z.fields, s=+f['Stückzahl'], n=String(f.Aktie||'').trim();if(!(s>0)||!istTag(f.Datum)||!(n||f.ISIN))return null;
+  const k={id:f['App-ID']||z.id,rid:z.id,s,k:+f['Kurs in Euro']||0,g:+f['Gebühr in Euro']||0,d:f.Datum,art:f.Art==='Verkauf'?'v':'k'};if(f['Datum angenommen'])k.an=1;
+  const w=WERTE[f.ISIN]?f.ISIN:idZuName(n);if(w)return{...k,w};
+  try{const e=JSON.parse(f['App-Daten']);if(e&&e.dps>0)return{...k,w:'n:'+n.toLowerCase(),name:n,dps:+e.dps,kurs:+e.kurs||0,mon:(e.mon||[]).filter((m)=>m>=1&&m<=12)}}catch(e){}
+  return{...k,w:f.ISIN||'n:'+n.toLowerCase()};
+}
+const zuZeile=(k)=>({Aktie:k.name||WERTE[k.w]?.n||k.w,ISIN:WERTE[k.w]?k.w:'',Art:k.art==='v'?'Verkauf':'Kauf',Datum:k.d,'Stückzahl':k.s,'Kurs in Euro':k.k>0?k.k:null,'Gebühr in Euro':k.g>0?k.g:null,'Datum angenommen':!!k.an,'App-Daten':k.name?JSON.stringify({dps:k.dps,kurs:k.kurs,mon:k.mon}):''});
+// Jede Änderung kommt erst in die Warteschlange und bleibt dort, bis Airtable sie bestätigt hat.
+function vormerken(op,k){OFFEN=OFFEN.filter((o)=>o.k.id!==k.id);OFFEN.push({op,k:{...k},nr:Date.now()+Math.random()});merke();abgleich()}
+async function senden(o){
+  const k=o.k, T=TR+'/';
+  if(o.op==='del'){
+    let ids=k.rid?[k.rid]:(await at(TR+'?filterByFormula='+encodeURIComponent(`{App-ID}='${String(k.id).replace(/[^\w-]/g,'')}'`))).records.map((x)=>x.id);
+    for(const i of ids)try{await at(T+i,{method:'DELETE'})}catch(e){if(e.status!==404&&!(e.status===403&&await weg(i)))throw e}
+    return null;
+  }
+  if(k.rid)return(await at(T+k.rid,{method:'PATCH',body:JSON.stringify({fields:zuZeile(k)})})).id;
+  // Upsert über die App-ID: geht die Antwort verloren, entsteht beim zweiten Versuch keine doppelte Zeile
+  return(await at(TR,{method:'PATCH',body:JSON.stringify({performUpsert:{fieldsToMergeOn:['App-ID']},records:[{fields:{...zuZeile(k),'App-ID':k.id}}]})})).records[0].id;
+}
+const weg=async(i)=>!(await saetze(TR)).some((x)=>x.id===i);
+let lauf=null, nochmal=0;
+function abgleich(voll){if(voll)nochmal=2;else nochmal=Math.max(nochmal,1);if(!lauf)lauf=(async()=>{while(nochmal){const v=nochmal===2;nochmal=0;await einmal(v)}})().finally(()=>{lauf=null});return lauf}
+async function einmal(voll){
+  if(!TOKEN)return;laden=1;if(!DATEN||voll){meldung='Daten werden geladen.';zeig()}
+  try{
+    if(voll||!DATEN||Date.now()-DATEN.zeit>12*36e5){const aktien=await tabelle('Aktien'),div=await tabelle('Dividenden'),fx=await tabelle('Wechselkurse');uebernimm({aktien,div,fx,zeit:Date.now()})}
+    while(OFFEN.length){const o=OFFEN[0],rid=await senden(o);OFFEN=OFFEN.filter((x)=>x.nr!==o.nr);if(rid){K=K.map((k)=>k.id===o.k.id?{...k,rid}:k);OFFEN=OFFEN.map((x)=>x.k.id===o.k.id?{...x,k:{...x.k,rid}}:x)}merke()}
+    let z=await saetze(TR), l=z.map(ausZeile).filter(Boolean);
+    // neue Aktie in Airtable, die dieses Gerät noch nicht kennt
+    if(!voll&&l.some((k)=>!WERTE[k.w]&&!k.name)&&Date.now()-DATEN.zeit>6e5){const aktien=await tabelle('Aktien'),div=await tabelle('Dividenden'),fx=await tabelle('Wechselkurse');uebernimm({aktien,div,fx,zeit:Date.now()});l=z.map(ausZeile).filter(Boolean)}
+    UNLESBAR=z.filter((x)=>Object.keys(x.fields).some((f)=>f!=='Art'&&f!=='Datum angenommen')).length-l.length;
+    // was inzwischen auf dem Gerät geändert wurde, geht vor
+    for(const o of OFFEN){l=l.filter((k)=>k.id!==o.k.id);if(o.op==='set')l.push(o.k)}
+    K=l;TZEIT=Date.now();meldung='';merke();
+  }catch(e){meldung=e instanceof TypeError?(DATEN?'Keine Verbindung. Du siehst den letzten Stand.':'Keine Verbindung zu Airtable.'):e.message}
+  laden=0;if(S.tab==='wert'&&!ids().includes(S.wert))S.tab='depot';zeig();
+}
+const holen=()=>abgleich(true);
+function verbinden(){
+  const d=lies();if(Array.isArray(d.K))K=d.K;if(Array.isArray(d.OFFEN))OFFEN=d.OFFEN;TZEIT=d.TZEIT||0;E={...E,...d.E};TOKEN=d.TOKEN||'';if(d.DATEN)try{uebernimm(d.DATEN)}catch(e){}
+  bereit=true;zeig();navigator.storage?.persist?.().catch(()=>{});
+  // Käufe höchstens alle 5 Minuten, Kurse und Dividenden zweimal am Tag: so reicht das kostenlose Airtable-Kontingent
+  const pruef=()=>{if(TOKEN&&(OFFEN.length||!DATEN||Date.now()-TZEIT>3e5))abgleich()};pruef();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pruef()});addEventListener('online',pruef);
+}
+
+// ---- Dialoge ----
+let F=null;
+function kauf(k){
+  F=k?{...k}:{id:'k'+Date.now().toString(36),neu:1,w:S.tab==='wert'?S.wert:Object.entries(WERTE).sort((a,b)=>a[1].n.localeCompare(b[1].n))[0]?.[0]||'+',s:'',k:'',g:'',d:heute,art:'k',mon:[]};
+  const own=[...new Set(kaeufe().filter((x)=>!WERTE[x.w]&&x.name).map((x)=>x.w))];const t=(x)=>x===''||x==null?'':String(x).replace('.',',');
+  $('#d').innerHTML=`<form id="kf"><h1 style="font-size:26px">${F.neu?'Kauf eintragen':'Kauf ändern'}</h1>
+  <label class="f">Wert<select id="fw">${Object.entries(WERTE).sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([k,w])=>`<option value="${k}">${esc(w.n)}</option>`).join('')}${own.map((o)=>`<option value="${esc(o)}">${esc(holeWert(o).n)}</option>`).join('')}<option value="+">Anderer Wert</option></select></label>
+  <div id="fo" hidden style="display:contents"></div>
+  <label class="f h">Art<select id="fa"><option value="k">Kauf</option><option value="v">Verkauf</option></select></label><label class="f h">Datum<input id="fd" type="date" required min="2000-01-01" value="${esc(F.d)}"></label>
+  <label class="f h">Stück<input id="fs" inputmode="decimal" required value="${t(F.s)}"></label><label class="f h">Kurs je Aktie in €<input id="fk" inputmode="decimal" placeholder="falls bekannt" value="${t(F.k||'')}"></label>
+  <label class="f">Gebühren in €<input id="fg" inputmode="decimal" value="${t(F.g||'')}"></label>
+  <div class="erg" id="fe"></div><p id="ff" role="alert" style="font-weight:600"></p>
+  <button class="b v" style="height:52px">Speichern</button><button type="button" class="b" data-a="zu">Abbrechen</button>${F.neu?'':'<button type="button" class="b" data-a="del">Kauf löschen</button>'}</form>`;
+  $('#fw').value=F.w;$('#fa').value=F.art||'k';if(!$('#fw').value)$('#fw').selectedIndex=0;feld();if(!$('#d').open)$('#d').showModal();
+}
+function feld(){
+  const nj=String(Math.min(J1,+heute.slice(0,4)+1)), o=$('#fw').value==='+',b=$('#fo');
+  if(o&&!b.innerHTML)b.innerHTML=`<label class="f" style="grid-column:1/-1">Name<input id="on" maxlength="60"></label><label class="f h">Dividende je Zahlung in €<input id="od" inputmode="decimal"></label><label class="f h">Kurs heute in €<input id="ok" inputmode="decimal"></label><div style="grid-column:1/-1"><b style="font-size:15px">Zahlt im</b><div class="mon">${M.map((m,i)=>`<button type="button" class="b" data-a="mo" data-v="${i+1}" aria-pressed="${F.mon.includes(i+1)}">${m.slice(0,3)}</button>`).join('')}</div></div>`;
+  if(!o)b.innerHTML='';
+  const s=num($('#fs').value),k=num($('#fk').value),id=$('#fw').value;let d=0;
+  if(o)d=num($('#od').value)*F.mon.length;else d=termine(id).filter((t)=>t.pay.startsWith(nj)).reduce((a,t)=>a+t.dps,0);
+  $('#fe').innerHTML=$('#fa').value==='v'?`Erlös<b>${eur(s*k)}</b>`:`Bringt voraussichtlich<b>${eur(s*d)} im Jahr ${nj}</b>${s*k?eur(s*k+num($('#fg').value))+' Einsatz':'Kaufkurs fehlt'}${s*k?`, ${de(s*d/(s*k)*100,1)} % Rendite`:''}, brutto`;
+}
+function speichern(e){
+  e.preventDefault();const f=$('#ff'),s=num($('#fs').value),k=num($('#fk').value),o=$('#fw').value==='+';
+  if(!bereit)return f.textContent='Einen Moment, deine Daten laden noch.';
+  if(!(s>0&&k>=0))return f.textContent='Bitte die Stückzahl als Zahl über 0 eintragen.';
+  const n={w:$('#fw').value,s,k,g:num($('#fg').value),d:$('#fd').value,art:$('#fa').value};
+  if(!n.d)return f.textContent='Bitte ein Datum wählen.';
+  if(n.art==='v'){const rest=kaeufe().filter((x)=>x.w===n.w&&x.id!==F.id&&x.d<=n.d).reduce((a,x)=>a+(x.art==='v'?-x.s:x.s),0);if(rest<s)return f.textContent=`An diesem Tag hast du nur ${de(rest,0)} Stück.`}
+  if(o){if(!$('#on').value.trim()||!(num($('#od').value)>0)||!F.mon.length)return f.textContent='Bitte Name, Dividende und mindestens einen Zahlmonat angeben.';Object.assign(n,{w:'w'+F.id,name:$('#on').value.trim(),dps:num($('#od').value),kurs:num($('#ok').value)||k,mon:[...F.mon].sort((a,b)=>a-b)})}
+  else if(!WERTE[n.w]){const v=kaeufe().find((x)=>x.w===n.w&&x.name);if(v)Object.assign(n,{name:v.name,dps:v.dps,kurs:v.kurs,mon:v.mon})}
+  const id=F.id;const rid=K.find((x)=>x.id===id)?.rid,neu={...n,id,...(rid?{rid}:{})};K=[...K.filter((x)=>x.id!==id),neu];$('#d').close();zeig();vormerken('set',neu);
+}
+function einst(){
+  $('#d').innerHTML=`<form id="ef"><h1 style="font-size:26px">Einstellungen</h1><div><b>Darstellung</b><div class="jahre" style="margin-top:6px">${[['auto','Auto'],['hell','Hell'],['dunkel','Dunkel']].map(([v,n])=>`<button type="button" data-a="modus" data-v="${v}" aria-pressed="${E.modus===v}">${n}</button>`).join('')}</div></div>
+  <label class="f">Sparer-Pauschbetrag (Freistellungsauftrag) in €<input id="efr" inputmode="numeric" value="${E.frei}"></label><label class="sch"><input type="checkbox" id="eka" ${E.ki?'checked':''}>Kirchensteuer abziehen</label><label class="f" id="ekl" ${E.ki?'':'hidden'}>Satz<select id="eki"><option value="0.09">9 %, meiste Länder</option><option value="0.08">8 %, Bayern und BW</option></select></label>
+  <label class="f">Airtable-Schlüssel<input id="eto" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(TOKEN)}"></label>${DATEN?`<div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><span class="mu">Kurse geladen: ${new Date(DATEN.zeit).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}</span><button type="button" class="b" data-a="neuladen">Neu laden</button></div>`:''}
+  <p class="mu">Netto zieht 25 % Kapitalertragsteuer, 5,5 % Solidaritätszuschlag darauf und Kirchensteuer ab, sobald der Freistellungsauftrag verbraucht ist. Ausländische Quellensteuer rechnet die App so an, wie sie je Aktie in Airtable steht. Es gilt für ein Privatdepot und ersetzt keine Steuerberatung.</p><button class="b v" style="height:52px">Fertig</button></form>`;
+  $('#eki').value=String(E.ki||.09);$('#eka').onchange=()=>{$('#ekl').hidden=!$('#eka').checked};if(!$('#d').open)$('#d').showModal();
+}
+const AK={
+ neuladen:()=>{$('#d').close();holen()},
+ ana:(v)=>{S.ana=v;scrollTo(0,0)},dauf:(v)=>{S.dauf=v},kz:(v)=>{S.kz=v},zuana:()=>{S.tab='analyse';S.ana='w';scrollTo(0,0)},
+ km:(v)=>{S.km=+v},auf:(v)=>{S.auf=v},
+ tab:(v)=>{S.tab=v;scrollTo(0,0)},bn:(v)=>{S.netto=!!v},jahr:(v)=>{S.jahr=+v;S.km=null},monat:(v)=>{S.mon=+v;S.tab='kalender';scrollTo(0,0)},
+ m:(v)=>{let i=S.jahr*12+S.mon-1+ +v;i=Math.max(J0*12,Math.min(J1*12+11,i));S.jahr=Math.floor(i/12);S.mon=i%12+1},
+ wert:(v)=>{S.wert=v;S.tab='wert';scrollTo(0,0)},edit:(v)=>{kauf(kaeufe().find((k)=>k.id===v));return 1},neu:()=>{kauf();return 1},ein:()=>{einst();return 1},zu:()=>{$('#d').close();return 1},
+ mo:(v,b)=>{v=+v;F.mon=F.mon.includes(v)?F.mon.filter((x)=>x!==v):[...F.mon,v];b.setAttribute('aria-pressed',F.mon.includes(v));feld();return 1},
+ del:()=>{if(!bereit){$('#ff').textContent='Einen Moment, deine Daten laden noch.';return 1}const id=F.id,war=K.find((k)=>k.id===id);K=K.filter((k)=>k.id!==id);if(war)vormerken('del',war);$('#d').close();if(S.tab==='wert'&&!ids().includes(S.wert))S.tab='depot'},
+ modus:(v)=>{E.modus=v;document.querySelectorAll('[data-a=modus]').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.v===v));if(bereit)sichEin()}
+};
+document.addEventListener('click',(e)=>{const b=e.target.closest('[data-a]');if(b&&!AK[b.dataset.a](b.dataset.v,b))zeig()});
+$('#neu').onclick=()=>kauf();$('#ein').onclick=einst;
+document.addEventListener('change',(e)=>{if(e.target.id==='uebs'){E.ueb=e.target.checked;zeig();if(bereit)sichEin()}});
+$('#d').addEventListener('input',()=>{if($('#kf'))feld()});
+$('#d').addEventListener('submit',(e)=>{if(e.target.id==='kf')return speichern(e);e.preventDefault();E.frei=Math.max(0,num($('#efr').value));E.ki=$('#eka').checked?+$('#eki').value:0;const t=$('#eto').value.trim(),neu=t!==TOKEN;TOKEN=t;$('#d').close();merke();zeig();if(neu)holen()});
+verbinden();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

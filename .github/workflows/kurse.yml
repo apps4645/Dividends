@@ -1,0 +1,14 @@
+name: Kurse holen
+on:
+  schedule: [{cron: '40 21 * * 1-5'}]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  kurse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node kurse.mjs
+        env: {AIRTABLE_TOKEN: '${{ secrets.AIRTABLE_TOKEN }}'}
