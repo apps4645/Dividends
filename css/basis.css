@@ -195,6 +195,9 @@ nav button[aria-current='page'] {
   border: 0;
   background: var(--card);
   font-weight: 600;
+  padding: 0 10px;
+}
+.jahre button[data-a='kz'] {
   padding: 0 4px;
 }
 .jahre button[aria-pressed='true'] {
