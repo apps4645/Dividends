@@ -51,10 +51,7 @@ function feld() {
     id = $('#fw').value;
   let d = 0;
   if (o) d = num($('#od').value) * F.mon.length;
-  else
-    d = termine(id)
-      .filter((t) => t.pay.startsWith(nj))
-      .reduce((a, t) => a + t.dps, 0);
+  else d = dpsJahr(id, nj);
   $('#fe').innerHTML =
     $('#fa').value === 'v'
       ? `Erlös<b>${eur(s * k)}</b>`

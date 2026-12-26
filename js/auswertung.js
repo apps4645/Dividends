@@ -14,8 +14,7 @@ const anaTab = () =>
   );
 // Steuern auf Verkäufe als Zeile, nur wenn es welche gibt
 const stWort = (st) => (st < 0 ? 'Steuererstattung aus Verkäufen' : 'Steuern auf Verkäufe');
-const stZeile = (st, n = 0) =>
-  Math.abs(st) < 0.005 ? '' : `<div class="zeile"><span>${stWort(st)}</span><span>${VE(-st, n)}</span></div>`;
+const stZeile = (st, n = 0) => (Math.abs(st) < 0.005 ? '' : zeile(stWort(st), VE(-st, n)));
 // Depot gegen Indizes, seit dem ersten Kauf oder in einem Jahr
 function vergleichTeil(tg, G) {
   const X = tg.l.length
@@ -30,7 +29,7 @@ function vergleichTeil(tg, G) {
     w = (q) => (j ? q.jahr : q.pa),
     R = [ich, ...X].filter((q) => w(q) != null).sort((a, b) => w(b) - w(a)),
     mx = Math.max(0.001, ...R.map((q) => Math.abs(w(q))));
-  return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Vergleich mit dem Index</h2>${bn()}</div>${wahl(
+  return `<section>${kopfBn('Vergleich mit dem Index')}${wahl(
     'vgl',
     'Zeitraum',
     j ? 'j' : 'g',
@@ -92,9 +91,7 @@ function depotZahlen() {
     .map((id) => {
       const p = pos(id),
         w = p.w,
-        d = termine(id)
-          .filter((t) => t.pay.startsWith(nj))
-          .reduce((a, t) => a + t.dps, 0);
+        d = dpsJahr(id, nj);
       return {
         id,
         ...p,
@@ -132,7 +129,7 @@ const depotKopf = (
 function gesamtTeil(tk, tv, tg) {
   if (!tg.l.length) return '';
   const start = ersterKauf(tg.l.map((e) => e.id));
-  return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Gesamtrendite</h2>${bn()}</div><p class="les">Alles seit dem ersten Kauf im ${M[start.slice(5, 7) - 1]} ${start.slice(0, 4)}, auch die verkauften Aktien.</p><div class="kz"><button data-a="det" data-v="trg|">Insgesamt<b>${VZ(tg.pz)}</b></button><button data-a="det" data-v="trp|">Pro Jahr<b>${tg.pa == null ? '–' : VZ(tg.pa)}</b></button></div><div class="zeile" style="margin-top:12px"><span>Kursgewinne im Depot</span><span>${VE(tk.kurs)}</span></div>${tv.l.length ? `<div class="zeile"><span>Kursgewinne aus Verkäufen</span><span>${VE(tv.kurs)}</span></div>` : ''}<div class="zeile"><span>Gezahlte Dividenden ${bnWort()}</span><span>${VE(tg.div)}</span></div>${stZeile(tg.st)}<div class="zeile"><b>Zusammen</b><b>${VE(tg.ges)}</b></div>${trHinweis('k', tg.ohne)}</section>`;
+  return `<section>${kopfBn('Gesamtrendite')}<p class="les">Alles seit dem ersten Kauf im ${M[start.slice(5, 7) - 1]} ${start.slice(0, 4)}, auch die verkauften Aktien.</p><div class="kz"><button data-a="det" data-v="trg|">Insgesamt<b>${VZ(tg.pz)}</b></button><button data-a="det" data-v="trp|">Pro Jahr<b>${tg.pa == null ? '–' : VZ(tg.pa)}</b></button></div><div style="height:12px"></div>${zeile('Kursgewinne im Depot', VE(tk.kurs))}${tv.l.length ? zeile('Kursgewinne aus Verkäufen', VE(tv.kurs)) : ''}${zeile(`Gezahlte Dividenden ${bnWort()}`, VE(tg.div))}${stZeile(tg.st)}${zeile('Zusammen', VE(tg.ges), 1)}${trHinweis('k', tg.ohne)}</section>`;
 }
 // Total Return einer Gruppe: Summe und ein Balken je Aktie. ta ist 'k' (seit Kauf) oder 'j' (ein Jahr), mx der größte Wert aller Balken
 function renditeListe(tr, ta, mx) {

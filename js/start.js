@@ -30,18 +30,6 @@ const AK = {
     S.ana = v;
     scrollTo(0, 0);
   },
-  dauf: (v) => {
-    S.dauf = v;
-  },
-  vgl: (v) => {
-    S.vgl = v;
-  },
-  tr: (v) => {
-    S.tr = v;
-  },
-  kz: (v) => {
-    S.kz = v;
-  },
   news: (v) => {
     if (S.tab !== 'news') scrollTo(0, 0);
     S.tab = 'news';
@@ -55,13 +43,10 @@ const AK = {
   km: (v) => {
     S.km = +v;
   },
-  auf: (v) => {
-    S.auf = v;
-  },
   tab: (v) => {
     S.tab = v;
     scrollTo(0, 0);
-    if (v !== 'kalender' || S.jahr !== +heute.slice(0, 4)) return;
+    if (v !== 'kalender' || S.jahr !== DIESES) return;
     zeig();
     zumMonat(+heute.slice(5, 7));
     return 1;
@@ -132,15 +117,17 @@ const AK = {
     $('#d').close();
     if (S.tab === 'wert' && !ids().includes(S.wert)) S.tab = 'depot';
   },
-  bezug: (v) => {
-    S.bezug = v;
-  },
   modus: (v) => {
     E.modus = v;
     document.querySelectorAll('[data-a=modus]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
     if (bereit) merke();
   },
 };
+// Schalter, die nur eine Auswahl merken
+for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug'])
+  AK[k] = (v) => {
+    S[k] = v;
+  };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]');
   if (b && !AK[b.dataset.a](b.dataset.v, b)) zeig();

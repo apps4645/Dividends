@@ -205,14 +205,14 @@ const V = {
   },
   // Zeitleiste: je Monat die Summe und jede Zahlung als Kachel, breiter und größer bei mehr Geld
   kalender(A) {
-    const L = A.filter((z) => z.pay.startsWith(S.jahr)),
+    const L = imJahr(A, S.jahr),
       mx = Math.max(1, ...L.map((z) => z.v)),
       pf = (n, t, w) =>
         `<button data-a="jahr" data-v="${S.jahr + n}" aria-label="${w}" ${S.jahr + n < J0 || S.jahr + n > J1 ? 'disabled' : ''}>${t}</button>`;
     return `<section class="ganz"><div class="fl"><h1>Kalender</h1><div class="jw" role="group" aria-label="Jahr">${pf(-1, '‹', 'Ein Jahr zurück')}<b>${S.jahr}</b>${pf(1, '›', 'Ein Jahr vor')}</div></div>
   <div class="fl" style="margin-top:10px"><div class="gross">${eur(sum(L), 0)}</div>${bn()}</div></section>
   <section class="ganz zl">${M.map((m, i) => {
-    const l = L.filter((z) => +z.pay.slice(5, 7) === i + 1),
+    const l = imMonat(L, i + 1),
       jetzt = heute.startsWith(`${S.jahr}-${String(i + 1).padStart(2, '0')}`);
     return `<div class="zm" id="m${i + 1}"><button class="zk" data-a="det" data-v="mo|${i + 1}" aria-label="${m} ansehen"><b>${m.slice(0, 3)}</b><span>${l.length}-mal</span>${jetzt ? '<em>jetzt</em>' : ''}</button><div><button class="zs" data-a="det" data-v="mo|${i + 1}">${l.length ? eur(sum(l), 0) : 'keine Zahlung'}</button><div class="zf">${l
       .map(
@@ -234,15 +234,13 @@ const V = {
 function renditeJahr(A) {
   const j = S.jahr,
     kauf = S.bezug === 'kauf',
-    jetzt = +heute.slice(0, 4),
+    jetzt = DIESES,
     L = imJahr(A, j);
   const P = aktiv()
       .map((id) => {
         const p = pos(id),
           Z = L.filter((z) => z.id === id),
-          dps = termine(id)
-            .filter((t) => t.pay.startsWith(j))
-            .reduce((a, t) => a + t.dps, 0),
+          dps = dpsJahr(id, j),
           teil = teilNetto(Z, L),
           basis = !jahrKomplett(id, j) ? 0 : kauf ? (p.ohne ? 0 : p.c / p.s) : kursJahr(p.w, j);
         return { id, ...p, div: sum(Z), je: dps * teil, basis };

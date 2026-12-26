@@ -174,10 +174,9 @@ function uebernimm(d) {
     }))
     .filter((z) => z.n && z.l.length > 1);
   // Zur Auswahl stehen alle Jahre mit Dividenden, höchstens zwei in die Zukunft
-  const dieses = +heute.slice(0, 4),
-    jahre = d.div.filter((z) => istTag(z.Zahltag)).map((z) => +z.Zahltag.slice(0, 4));
-  J1 = Math.max(dieses, Math.min(dieses + 2, Math.max(0, ...jahre)));
-  J0 = Math.min(dieses, ...jahre);
+  const jahre = d.div.filter((z) => istTag(z.Zahltag)).map((z) => +z.Zahltag.slice(0, 4));
+  J1 = Math.max(DIESES, Math.min(DIESES + 2, Math.max(0, ...jahre)));
+  J0 = Math.min(DIESES, ...jahre);
   S.jahr = Math.min(J1, Math.max(J0, S.jahr));
   DATEN = d;
 }
@@ -213,19 +212,20 @@ const datumHeute = () => {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 };
 const heute = datumHeute();
-const naechstesJahr = () => Math.min(J1, +heute.slice(0, 4) + 1);
+const DIESES = +heute.slice(0, 4);
+const naechstesJahr = () => Math.min(J1, DIESES + 1);
 const dat = (s, l) => {
   const [a, b, c] = s.split('-');
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.11.3';
+const VERSION = '2.12';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;
 let S = {
   tab: 'start',
-  jahr: +heute.slice(0, 4),
+  jahr: DIESES,
   wert: null,
   netto: false,
 };

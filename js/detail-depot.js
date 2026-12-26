@@ -118,7 +118,7 @@ function renditeFenster(x, p, art, name) {
         [j ? 'Wert vor einem Jahr' : 'Kaufwert', eur(e.ein)],
         kt.erloes > 0 && ['Verkaufswert', eur(kt.erloes)],
         kt.v > 0 && ['Wert heute', eur(kt.v)],
-        [(kt.selbst < 0 ? 'Kursverlust' : 'Kursgewinn') + anteil(kt.selbst), VE(kt.selbst, 2)],
+        [gewinnWort(kt.selbst, !x || p.s > 0) + anteil(kt.selbst), VE(kt.selbst, 2)],
         ...kt.ab.map((a) => [`Abspaltung ${esc(a.n)}${anteil(a.kurs)}`, VE(a.kurs, 2)]),
         [`${j ? 'Dividenden, 12 Monate,' : 'Gezahlte Dividenden'} ${bnWort()}${anteil(e.div)}`, VE(e.div, 2)],
         Math.abs(e.st) >= 0.005 && [stWort(e.st), VE(-e.st, 2)],

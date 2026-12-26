@@ -594,3 +594,19 @@ test('Wer erhöht, wer kürzt: verkaufte Aktien und solche ohne Dividende bleibe
   assert.equal(x("jahreVon('GB3').at(-1)"), 2026);
   assert.equal(x("jahreVon('DE1').at(-1)"), x('J1'));
 });
+
+test('Anfang Januar gilt der letzte Kurs als Jahresendkurs', () => {
+  const x = mitDepot('2027-01-02');
+  assert.equal(x('kursJahr(WERTE.DE1,2026)'), 50);
+  assert.equal(x('kursJahr(WERTE.DE1,2025)'), 0);
+});
+test('Zahltag vorbei, aber nur geschätzt: die App weist darauf hin', () => {
+  assert.equal(mitDepot('2026-08-15')('nochGeschaetzt(alle()).length'), 0);
+  assert.equal(mitDepot('2026-09-02')('nochGeschaetzt(alle()).map((z)=>z.id).join()'), 'XX2');
+});
+test('Analyse eines Jahres ohne Dividenden bleibt kurz', () => {
+  const x = mitDepot('2026-06-15');
+  x("S.tab='analyse';S.jahr=2025");
+  assert.match(x('V.analyse(alle())'), /keine Dividenden/);
+  assert.doesNotMatch(x('V.analyse(alle())'), /Wie abhängig/);
+});

@@ -25,6 +25,7 @@ export function app(heute = '2026-06-15') {
     'rechnen',
     'mosaik',
     'ansichten',
+    'aktie',
     'auswertung',
     'news',
     'airtable',

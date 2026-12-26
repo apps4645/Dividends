@@ -46,6 +46,10 @@ function termine(id) {
     }
   return r;
 }
+// Zahlungen oder Termine eines Jahres, eines Monats (1 bis 12) und die Dividende je Aktie in einem Jahr
+const imJahr = (l, j) => l.filter((z) => z.pay.startsWith(j)),
+  imMonat = (l, m) => l.filter((z) => +z.pay.slice(5, 7) === m),
+  dpsJahr = (id, j) => sum(imJahr(termine(id), j), 'dps');
 // Käufe und Verkäufe der Zeit nach, am selben Tag Käufe zuerst
 const inReihe = (l) => {
   const wann = (k) => k.d + (k.art === 'v' ? 1 : 0);
@@ -60,7 +64,7 @@ function jahrKomplett(id, j) {
   const T = termine(id);
   if (!T.length) return true;
   const erstes = +T[0].pay.slice(0, 4),
-    n = (y) => T.filter((t) => t.pay.startsWith(y)).length;
+    n = (y) => imJahr(T, y).length;
   return +j > erstes || (+j === erstes && n(erstes) >= n(erstes + 1));
 }
 // Lag die Aktie am Ende des Jahres noch im Depot? Nach dem Verkauf sind keine Dividenden mehr eingetragen, ein Vergleich wäre falsch.
@@ -71,6 +75,8 @@ const jahreVon = (id) => {
   const ende = Math.max(...K.filter((k) => k.w === id).map((k) => +k.d.slice(0, 4)));
   return JAHRE().filter((y) => y <= ende);
 };
+// Zahltag vorbei, aber in Airtable steht noch der geschätzte Betrag
+const nochGeschaetzt = (A) => A.filter((z) => z.st === 'paid' && z.s && WERTE[z.id]);
 const status = (t) => (t.pay <= heute ? 'paid' : t.s ? 'est' : 'ann');
 // bis 2022 lag der Pauschbetrag bei 801 statt 1.000 Euro
 const pauschbetrag = (jahr) => (jahr < '2023' ? E.frei * 0.801 : E.frei);
@@ -167,14 +173,7 @@ function verkaufSteuern(A) {
       // Gewinne des alten Jahres sind versteuert, nur Verluste gehen mit
       topf.a = Math.min(0, topf.a);
       topf.f = Math.min(0, topf.f);
-      frei = Math.max(
-        0,
-        pauschbetrag(j) -
-          sum(
-            A.filter((z) => z.pay.startsWith(j)),
-            'frei',
-          ),
-      );
+      frei = Math.max(0, pauschbetrag(j) - sum(imJahr(A, j), 'frei'));
       jahr = j;
       bisher = 0;
     }
@@ -334,6 +333,7 @@ const gruppe = (w, art) =>
       ? { Pence: 'Britisches Pfund', $: 'US-Dollar', '€': 'Euro' }[w.u || '€']
       : w.b || 'Sonstige';
 
-// Kurs, an dem die Dividende eines Jahres gemessen wird: Jahresendkurs, ab dem laufenden Jahr der heutige
-const kursJahr = (w, j) => (j >= +heute.slice(0, 4) ? w.kurs : w.je?.[j] || 0);
+// Kurs, an dem die Dividende eines Jahres gemessen wird: Jahresendkurs, ab dem laufenden Jahr der heutige.
+// In den ersten Januartagen gibt es noch keinen neuen Kurs, dann ist der letzte zugleich der Jahresendkurs
+const kursJahr = (w, j) => (j >= DIESES || w.tag?.startsWith(j) ? w.kurs : w.je?.[j] || 0);
 const stk = (p) => de(p.s, p.s % 1 ? 2 : 0) + ' Stück';

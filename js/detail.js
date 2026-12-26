@@ -29,8 +29,6 @@ const zahlungen = (l) =>
   l.length
     ? `<div>${l.map((z) => `<div class="zeile"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">${dat(z.pay, 1)}, ${WORT[z.st]}<br>${de(z.s_, z.s_ % 1 ? 2 : 0)} × ${de(z.dps, 3)} €</span></span><b>${eur(z.v)}</b></div>`).join('')}</div>`
     : '<p class="mu">Hier gibt es keine Zahlungen.</p>';
-const imJahr = (l, j) => l.filter((z) => z.pay.startsWith(j)),
-  imMonat = (l, m) => l.filter((z) => +z.pay.slice(5, 7) === m);
 // Balken: welche Aktie wie viel zu diesen Zahlungen beiträgt
 const beitraege = (l) => {
   const ges = sum(l) || 1;
@@ -162,7 +160,7 @@ const FENSTER = {
   // ein Jahr der gerade geöffneten Aktie
   wy(x, { A }) {
     const l = imJahr(A, x).filter((z) => z.id === S.wert),
-      je = imJahr(termine(S.wert), x).reduce((a, t) => a + t.dps, 0);
+      je = dpsJahr(S.wert, x);
     return {
       titel: `${esc(holeWert(S.wert).n)} ${x}`,
       wert: eur(sum(l)),
@@ -311,7 +309,7 @@ function detail(v, zurueck) {
     ...pos(id),
     div: sum(L.filter((z) => z.id === id)),
     // Dividende je Aktie im nächsten Jahr
-    dn: imJahr(termine(id), nj).reduce((a, t) => a + t.dps, 0),
+    dn: dpsJahr(id, nj),
   }));
   const p = P.find((q) => q.id === x),
     f = FENSTER[v.slice(0, i)](x, { J, A, L, VJ: imJahr(A, J - 1), g: sum(L), nj, P, V0: sum(P, 'v') || 1, p }),

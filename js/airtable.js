@@ -238,10 +238,10 @@ function verbinden() {
   bereit = true;
   zeig();
   navigator.storage?.persist?.().catch(() => {});
-  // Käufe höchstens alle 5 Minuten, Kurse und Dividenden einmal am Tag: so reicht das kostenlose Airtable-Kontingent
+  // Käufe höchstens alle 30 Minuten, Kurse und Dividenden einmal am Tag: so reicht das kostenlose Airtable-Kontingent
   const pruef = () => {
     if (datumHeute() !== heute && !$('#d').open) return location.reload();
-    if (TOKEN && (OFFEN.length || veraltet() || Date.now() - TZEIT > 3e5)) abgleich();
+    if (TOKEN && (OFFEN.length || veraltet() || Date.now() - TZEIT > 18e5)) abgleich();
   };
   pruef();
   document.addEventListener('visibilitychange', () => {
