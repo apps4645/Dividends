@@ -158,43 +158,108 @@ label.f select {
   margin-right: 9px;
   vertical-align: -2px;
 }
-.mz {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 66px;
+.jw {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  width: 100%;
+  border-radius: 12px;
+  background: var(--card);
+}
+.jw button {
+  width: 44px;
   height: 44px;
-  padding: 0 8px;
   border: 0;
-  border-radius: 11px;
+  background: none;
+  font-size: 24px;
+  line-height: 1;
+}
+.jw button:disabled {
+  opacity: 0.3;
+}
+.zl {
+  display: grid;
+  gap: 16px;
+}
+.zm {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 12px;
+  scroll-margin-top: 12px;
+}
+.zk {
+  padding: 0;
+  border: 0;
+  border-right: 2px solid var(--ln);
   background: none;
   text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.25;
 }
-.mz[aria-pressed='true'] {
-  background: var(--card);
+.zk b,
+.zs {
+  font-size: 18px;
+  font-weight: 800;
+}
+.zk span {
+  font-size: 13px;
+  color: var(--mu);
+}
+.zk em {
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--onbtn);
+  font-size: 13px;
+  font-style: normal;
   font-weight: 700;
 }
-.mz > span:nth-child(2) {
+.zs {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 0 6px;
+  border: 0;
+  background: none;
+  text-align: left;
+  line-height: 1.25;
+}
+.zf {
   display: flex;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 5px;
 }
-.mz i {
-  height: 24px;
-  border-radius: 4px;
-  min-width: 3px;
+.zf button {
+  flex: 1 1 auto;
+  max-width: 100%;
+  min-height: 50px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 12px;
+  color: #1d1828;
+  text-align: left;
+  line-height: 1.2;
 }
-.mz b {
-  text-align: right;
+.zf span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.zf b {
+  font-size: 16px;
+  font-weight: 800;
   white-space: nowrap;
 }
-.feld {
-  background: var(--card);
-  border-radius: 16px;
-  padding: 14px 16px;
+.zf .gr {
+  flex-basis: 100%;
+  min-height: 64px;
 }
-.feld .zeile {
-  border-top-color: var(--ln);
+.zf .gr b {
+  font-size: 22px;
 }
 .dk {
   display: grid;

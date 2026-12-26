@@ -160,14 +160,24 @@ const V = {
   <section><h2>Kommt als Nächstes</h2>${n.map((z) => zz(z, 1)).join('') || '<p class="mu">Nichts in Sicht.</p>'}</section>
   ${steuerTeil(L)}${rechenTeil()}`;
   },
+  // Zeitleiste: je Monat die Summe und jede Zahlung als Kachel, breiter und größer bei mehr Geld
   kalender(A) {
     const L = A.filter((z) => z.pay.startsWith(S.jahr)),
-      Q = M.map((m, i) => L.filter((z) => +z.pay.slice(5, 7) === i + 1)),
-      mx = Math.max(1, ...Q.map((l) => sum(l))),
-      l = Q[S.mon - 1],
-      X = A.filter((z) => z.ex.startsWith(S.jahr + '-' + String(S.mon).padStart(2, '0')));
-    return `<section><div class="fl" style="margin-bottom:12px"><h1>Kalender ${S.jahr}</h1>${bn()}</div>${jahre()}<div style="margin-top:12px">${M.map((m, i) => `<button class="mz" data-a="mwahl" data-v="${i + 1}" aria-pressed="${S.mon === i + 1}"><span>${m.slice(0, 3)}</span><span>${Q[i].map((z) => `<i class="${z.st === 'est' ? 'ges' : ''}" style="width:${(z.v / mx) * 100}%;background-color:${farbe(z.id)}"></i>`).join('')}</span><b>${Q[i].length ? eur(sum(Q[i]), 0) : '–'}</b></button>`).join('')}</div>${legende()}</div></section>
-  <section class="feld"><div class="fl"><h2 style="margin:0;font-size:22px">${M[S.mon - 1]}</h2><b style="font-size:22px">${eur(sum(l))}</b></div>${l.map((z) => zz(z)).join('') || '<p class="mu">In diesem Monat zahlt keiner deiner Werte.</p>'}${X.length ? `<h2 style="margin:18px 0 6px">Ex-Tage</h2>${X.map((z) => `<div class="zeile"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">Zahlung am ${dat(z.pay, 1)}</span></span><b>${dat(z.ex)}</b></div>`).join('')}<p class="mu">Wer am Tag vor dem Ex-Tag Aktien besitzt, bekommt die Dividende.</p>` : ''}</section>`;
+      mx = Math.max(1, ...L.map((z) => z.v)),
+      pf = (n, t, w) =>
+        `<button data-a="jahr" data-v="${S.jahr + n}" aria-label="${w}" ${S.jahr + n < J0 || S.jahr + n > J1 ? 'disabled' : ''}>${t}</button>`;
+    return `<section class="ganz"><div class="fl"><h1>Kalender</h1><div class="jw" role="group" aria-label="Jahr">${pf(-1, '‹', 'Ein Jahr zurück')}<b>${S.jahr}</b>${pf(1, '›', 'Ein Jahr vor')}</div></div>
+  <div class="fl" style="margin-top:10px"><div class="gross">${eur(sum(L), 0)}</div>${bn()}</div></section>
+  <section class="ganz zl">${M.map((m, i) => {
+    const l = L.filter((z) => +z.pay.slice(5, 7) === i + 1),
+      jetzt = heute.startsWith(`${S.jahr}-${String(i + 1).padStart(2, '0')}`);
+    return `<div class="zm" id="m${i + 1}"><button class="zk" data-a="det" data-v="mo|${i + 1}" aria-label="${m} ansehen"><b>${m.slice(0, 3)}</b><span>${l.length}-mal</span>${jetzt ? '<em>jetzt</em>' : ''}</button><div><button class="zs" data-a="det" data-v="mo|${i + 1}">${l.length ? eur(sum(l), 0) : 'keine Zahlung'}</button><div class="zf">${l
+      .map(
+        (z) =>
+          `<button class="${z.st === 'est' ? 'ges' : ''}${z.v > mx * 0.4 ? ' gr' : ''}" data-a="det" data-v="dw|${esc(z.id)}" style="flex-grow:${Math.max(1, Math.round((z.v / mx) * 24))}${fb(z.id)}"><span>${+z.pay.slice(8)}. ${esc(holeWert(z.id).n)}</span><b>${eur(z.v, 0)}</b></button>`,
+      )
+      .join('')}</div></div></div>`;
+  }).join('')}<div>${legende()}</div></section>`;
   },
   depot(A) {
     const j = S.jahr,

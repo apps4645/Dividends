@@ -229,3 +229,24 @@ test('Total Return netto rechnet mit den Dividenden nach Steuern', () => {
   nah(n.kurs, b.kurs);
   nah(x("ertrag('DE1','j').div"), 1736.25);
 });
+
+test('Verkaufssteuer: zuerst gekauft gilt zuerst verkauft, Verluste zählen gegen Aktiengewinne', () => {
+  const x = mitDepot('2026-08-01');
+  x(
+    "WERTE.DE1.z=[];WERTE.GB3.z=[];WERTE.XX2.z=[];K=[{id:'a',w:'DE1',s:100,k:30,g:10,d:'2023-01-02',art:'k'},{id:'b',w:'DE1',s:100,k:50,g:0,d:'2024-01-02',art:'k'},{id:'c',w:'GB3',s:1000,k:3,g:0,d:'2023-01-02',art:'k'},{id:'d',w:'GB3',s:1000,k:2,g:0,d:'2024-05-02',art:'v'},{id:'e',w:'DE1',s:150,k:60,g:20,d:'2025-03-03',art:'v'}]",
+  );
+  // 2024: 1.000 Verlust, 2025: 9.000 - 20 - 3.010 - 2.500 = 3.470 Gewinn, minus Verlust und 1.000 Pauschbetrag = 1.470
+  const r = x('verkaufSteuern()');
+  nah(r[0].gewinn, -1000);
+  nah(r[0].steuer, 0);
+  nah(r[1].gewinn, 3470);
+  nah(r[1].steuer, 1470 * 0.26375);
+  const b = x("ertrag('DE1','k').ges");
+  assert.equal(x("ertrag('DE1','k').st"), 0);
+  x('S.netto=true');
+  nah(x("ertrag('DE1','k').ges"), b - 1470 * 0.26375);
+  nah(x("ertraege('g').st"), 1470 * 0.26375);
+  // Verlust später im selben Jahr holt Steuer zurück
+  x("K.push({id:'f',w:'DE1',s:50,k:40,g:0,d:'2025-09-01',art:'v'})");
+  nah(x('verkaufSteuern()[2].steuer'), -500 * 0.26375);
+});

@@ -106,13 +106,71 @@ const teilNetto = (Z, A) => {
   return sum(l, 'brutto') ? sum(l, 'netto') / sum(l, 'brutto') : 1;
 };
 const bnWort = () => (S.netto ? 'netto' : 'brutto');
-// Total Return, Dividenden brutto oder netto, Kursgewinne vor Steuern: Kursgewinn plus gezahlte Dividenden, seit Kauf ('k') oder in einem Jahr ('j').
+// Steuern auf Verkäufe, wie die Bank rechnet: zuerst gekaufte Stücke gelten zuerst als verkauft, Gebühren mindern den Gewinn.
+// Verluste aus Aktien zählen nur gegen Gewinne aus Aktien, im selben Jahr auch rückwirkend, der Rest geht ins nächste Jahr. Fonds haben einen eigenen Topf.
+// Vom Pauschbetrag gilt nur, was die Dividenden des Jahres übrig lassen. Werte ohne Kaufkurs bleiben außen vor.
+function verkaufSteuern(A = alle('2000')) {
+  const ohne = new Set(K.filter((k) => !(k.k > 0)).map((k) => k.w)),
+    lager = {},
+    r = [];
+  const reihe = (k) => k.d + (k.art === 'v' ? 1 : 0);
+  for (const k of [...K].filter((k) => !ohne.has(k.w)).sort((a, b) => reihe(a).localeCompare(reihe(b)))) {
+    const l = (lager[k.w] ??= []);
+    if (k.art !== 'v') {
+      l.push({ s: k.s, k: k.k + (k.g || 0) / k.s });
+      continue;
+    }
+    let offen = k.s,
+      kosten = 0;
+    while (offen > 1e-9 && l.length) {
+      const n = Math.min(offen, l[0].s);
+      kosten += n * l[0].k;
+      offen -= n;
+      l[0].s -= n;
+      if (l[0].s < 1e-9) l.shift();
+    }
+    r.push({ id: k.w, d: k.d, gewinn: (k.s - offen) * k.k - (k.g || 0) - kosten });
+  }
+  const topf = { a: 0, f: 0 };
+  let jahr = '',
+    frei = 0,
+    bisher = 0;
+  for (const v of r) {
+    const j = v.d.slice(0, 4),
+      tf = holeWert(v.id).tf || 0;
+    if (j !== jahr) {
+      // Gewinne des alten Jahres sind versteuert, nur Verluste gehen mit
+      topf.a = Math.min(0, topf.a);
+      topf.f = Math.min(0, topf.f);
+      frei = Math.max(
+        0,
+        (j < '2023' ? E.frei * 0.801 : E.frei) -
+          sum(
+            A.filter((z) => z.pay.startsWith(j)),
+            'frei',
+          ),
+      );
+      jahr = j;
+      bisher = 0;
+    }
+    topf[tf ? 'f' : 'a'] += v.gewinn * (1 - tf);
+    const steuer = (Math.max(0, Math.max(0, topf.a) + Math.max(0, topf.f) - frei) * (1.055 + E.ki)) / (4 + E.ki);
+    v.steuer = steuer - bisher;
+    bisher = steuer;
+  }
+  return r;
+}
+// Total Return: Kursgewinn plus gezahlte Dividenden, seit Kauf ('k') oder in einem Jahr ('j'). Netto gehen Steuern auf Dividenden und auf Verkäufe ab.
 // Gibt null zurück, wenn Kaufkurs oder Vorjahreskurs fehlen.
 const vorEinemJahr = () => +heute.slice(0, 4) - 1 + heute.slice(4);
 function ertrag(id, art, A = alle('2000')) {
   const p = pos(id),
     w = p.w;
-  let ein, kurs, div, erloes;
+  let ein,
+    kurs,
+    div,
+    erloes,
+    st = 0;
   if (art === 'j') {
     if (!w.alt || !(p.s > 0)) return null;
     ein = p.s * w.alt;
@@ -138,8 +196,14 @@ function ertrag(id, art, A = alle('2000')) {
       A.filter((z) => z.id === id && z.st === 'paid'),
       bnWort(),
     );
+    if (S.netto)
+      st = sum(
+        verkaufSteuern(A).filter((v) => v.id === id),
+        'steuer',
+      );
   }
-  return { id, w, v: p.v, ein, erloes, kurs, div, ges: kurs + div, pz: (kurs + div) / ein };
+  const ges = kurs + div - st;
+  return { id, w, v: p.v, ein, erloes, kurs, div, st, ges, pz: ges / ein };
 }
 // Summe über das Depot ('k', 'j'), die ganz verkauften Werte ('v') oder alles zusammen ('g')
 function ertraege(art) {
@@ -152,7 +216,14 @@ function ertraege(art) {
     else ohne.push(holeWert(id).n);
   }
   l.sort((a, b) => b.ges - a.ges);
-  const g = { v: sum(l, 'v'), ein: sum(l, 'ein'), kurs: sum(l, 'kurs'), div: sum(l, 'div'), ges: sum(l, 'ges') };
+  const g = {
+    v: sum(l, 'v'),
+    ein: sum(l, 'ein'),
+    kurs: sum(l, 'kurs'),
+    div: sum(l, 'div'),
+    st: sum(l, 'st'),
+    ges: sum(l, 'ges'),
+  };
   g.erloes = l.reduce((a, e) => a + (e.erloes || 0), 0);
   return {
     ...g,
@@ -196,6 +267,7 @@ function proJahr(l, A = alle('2000')) {
       TAG(k.d),
       k.art === 'v' ? k.s * k.k - (k.g || 0) : -k.s * k.k - (k.g || 0),
     ]),
+    ...(S.netto ? verkaufSteuern(A) : []).filter((v) => l.includes(v.id)).map((v) => [TAG(v.d), -v.steuer]),
     ...A.filter((z) => l.includes(z.id) && z.st === 'paid').map((z) => [TAG(z.pay), z.v]),
     [TAG(heute), l.reduce((a, id) => a + pos(id).v, 0)],
   ]);

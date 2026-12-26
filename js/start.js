@@ -1,6 +1,8 @@
 'use strict';
 // Klicks, Eingaben und Programmstart. Muss als letzte Datei geladen werden.
 
+// Im Kalender den Monat nach oben holen
+const zumMonat = (m) => $('#m' + m)?.scrollIntoView({ block: m > 1 ? 'start' : 'end' });
 const AK = {
   app: () => {
     appNeu();
@@ -51,6 +53,10 @@ const AK = {
   tab: (v) => {
     S.tab = v;
     scrollTo(0, 0);
+    if (v !== 'kalender' || S.jahr !== +heute.slice(0, 4)) return;
+    zeig();
+    zumMonat(+heute.slice(5, 7));
+    return 1;
   },
   bn: (v) => {
     S.netto = !!v;
@@ -59,18 +65,13 @@ const AK = {
     S.jahr = +v;
     S.km = null;
   },
-  mwahl: (v) => {
-    S.mon = +v;
-    zeig();
-    WEG = [];
-    detail('mo|' + S.mon);
-    return 1;
-  },
   monat: (v) => {
     $('#d').close();
     S.mon = +v;
     S.tab = 'kalender';
-    scrollTo(0, 0);
+    zeig();
+    zumMonat(S.mon);
+    return 1;
   },
   m: (v) => {
     let i = S.jahr * 12 + S.mon - 1 + +v;

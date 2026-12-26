@@ -129,7 +129,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.0';
+const VERSION = '2.1';
 const J0 = 2024,
   J1 = 2028;
 let S = {

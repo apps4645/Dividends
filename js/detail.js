@@ -109,7 +109,12 @@ function detail(v, zurueck) {
     t = `${M[x - 1]} ${J}`;
     k = eur(s);
     u = `${bn}, ${eur(Math.abs(d), 0)} ${d >= 0 ? 'über' : 'unter'} dem Monatsschnitt von ${eur(g / 12, 0)}`;
-    h = zahl(l);
+    const ex = A.filter((z) => z.ex.startsWith(`${J}-${String(+x).padStart(2, '0')}`));
+    h =
+      zahl(l) +
+      (ex.length
+        ? `<h2 style="margin:0">Ex-Tage im ${M[x - 1]}</h2><div>${ex.map((z) => `<div class="zeile"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">Zahlung am ${dat(z.pay, 1)}</span></span><span>${dat(z.ex)}</span></div>`).join('')}</div><p class="mu">Wer am Tag vor dem Ex-Tag Aktien besitzt, bekommt die Dividende.</p>`
+        : '');
     if (S.tab !== 'kalender') fuss = `<button class="b" data-a="monat" data-v="${+x}">Im Kalender öffnen</button>`;
   } else if (art === 'bis') {
     const f = (l) => l.filter((z) => +z.pay.slice(5, 7) <= +x + 1),
@@ -188,6 +193,10 @@ function detail(v, zurueck) {
           [
             `${j ? 'Dividenden, 12 Monate,' : 'Gezahlte Dividenden'} ${bn}<br><span class="mu">${VZ(e.div / e.ein)}</span>`,
             VE(e.div, 2),
+          ],
+          Math.abs(e.st) >= 0.005 && [
+            e.st < 0 ? 'Steuererstattung aus Verkäufen' : 'Steuern auf Verkäufe',
+            VE(-e.st, 2),
           ],
           ['Zusammen', VE(e.ges, 2), 1],
           !j && pa != null && ['Pro Jahr', VZ(pa)],
