@@ -204,6 +204,34 @@ nav button[aria-current='page'] {
   background: var(--btn);
   color: var(--onbtn);
 }
+/* Leisten, die seitlich wischbar sind */
+.roll {
+  position: relative;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.jahre.roll button {
+  flex: 1 0 64px;
+}
+.roll .sb,
+.roll .sbx {
+  width: max-content;
+  min-width: 100%;
+  gap: 7px;
+}
+.roll .sb > button,
+.roll .sbx span {
+  flex: 1 0 58px;
+}
+.roll .jw10 {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+}
+.jw10 > b {
+  position: sticky;
+  left: 0;
+}
 .gross {
   font-size: 46px;
   line-height: 1.05;

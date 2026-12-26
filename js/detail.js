@@ -129,7 +129,7 @@ const FENSTER = {
         `<div>${zwischen(`${j}: ${de(orig(l), 3)} ${einheit}`)}${l.map((q) => `<div class="zeile"><span>${dat(q.pay)}, ${WORT[status(q)]}</span><span>${de(q.p ?? q.dps, 3)} ${einheit}</span></div>`).join('')}</div>`;
     return {
       titel: esc(p.w.n),
-      wert: Math.abs(v) < 0.0005 ? 'unverändert' : VZ(v),
+      wert: !jahrKomplett(x, wj - 1) ? 'offen' : Math.abs(v) < 0.0005 ? 'unverändert' : VZ(v),
       unter: `Dividende je Aktie ${wj} gegenüber ${wj - 1}${HIN[x + wj] ? ' (' + esc(HIN[x + wj]) + ')' : ''}`,
       inhalt:
         zeilen([[`Für deine ${stk(p)}, brutto`, VE(p.s * (euro(neu) - euro(alt))) + ' im Jahr', 1]]) +

@@ -193,7 +193,7 @@ const V = {
               Z,
               A.filter((z) => z.pay.startsWith(j)),
             ),
-            basis = kauf ? (p.ohne ? 0 : p.o / p.s) : kursJahr(p.w, j);
+            basis = !jahrKomplett(id, j) ? 0 : kauf ? (p.ohne ? 0 : p.o / p.s) : kursJahr(p.w, j);
           return { id, ...p, div: sum(Z), je: dps * teil, basis };
         })
         .sort((a, b) => b.div - a.div || b.v - a.v),
@@ -214,15 +214,15 @@ const V = {
     ],
     'margin-top:8px',
   )}
-  <p class="les" style="margin-top:12px">${mit.length ? `Im Schnitt <b>${PZ(ges)}</b>, ${bnWort()}, gemessen ${bez}.` : `Für ${j} fehlen noch die Kurse.`}${
+  <p class="les" style="margin-top:12px">${mit.length ? `Im Schnitt <b>${PZ(ges)}</b>, ${bnWort()}, gemessen ${bez}.` : `Für ${j} fehlen noch Kurse oder Dividenden.`}${
     mit.length && mit.length < P.length
       ? ` Ohne ${esc(
           P.filter((p) => !(p.basis > 0))
             .map((p) => p.w.n)
             .join(', '),
-        )}, weil dort der Kurs fehlt.`
+        )}, weil dort Angaben für ${j} fehlen.`
       : ''
   }</p>
-  <div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.basis ? PZ(p.je / p.basis) : '–'}</strong>${eur(p.div, 0)} im Jahr<br>${kauf ? (p.ohne ? 'Kaufkurs fehlt' : `Kaufkurs ${eur(p.basis)}`) : p.basis ? `${j < jetzt ? 'Kurs Ende ' + j : 'Kurs'} ${eur(p.basis)}` : 'Kurs fehlt noch'}<br>${stk(p)}<br>Wert ${eur(p.v, 0)}</span></button>`).join('')}</div></section>${verkauftTeil()}`;
+  <div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.basis ? PZ(p.je / p.basis) : '–'}</strong>${eur(p.div, 0)} im Jahr<br>${p.basis ? `${kauf ? 'Kaufkurs' : j < jetzt ? 'Kurs Ende ' + j : 'Kurs'} ${eur(p.basis)}` : kauf && p.ohne ? 'Kaufkurs fehlt' : `Für ${j} unvollständig`}<br>${stk(p)}<br>Wert ${eur(p.v, 0)}</span></button>`).join('')}</div></section>${verkauftTeil()}`;
   },
 };

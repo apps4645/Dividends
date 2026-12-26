@@ -187,7 +187,7 @@ test('Rendite pro Jahr als interner Zinsfuß', () => {
   assert.equal(x('zinsfuss([[0,100],[365,110]])'), null);
 });
 
-test('Gesamtrendite enthält Depot und verkaufte Werte, alte Dividenden nur dort', () => {
+test('Gesamtrendite enthält Depot und verkaufte Werte, auch alte Dividenden', () => {
   const x = mitDepot('2026-08-01');
   x("K.push({id:'v',w:'GB3',s:100,k:6,g:0,d:'2026-07-20',art:'v'})");
   const g = x("ertraege('g')");
@@ -202,7 +202,6 @@ test('Gesamtrendite enthält Depot und verkaufte Werte, alte Dividenden nur dort
   x(
     "WERTE.DE1.z.unshift(['2025-05-02','2025-05-05',10,'','€']);WERTE.DE1.z.unshift(['2023-05-02','2023-05-05',10,'','$']);K[0].d='2022-01-01'",
   );
-  nah(x("alle().filter((z)=>z.pay<'2025').length"), 0);
   x("FX_ALT={$:verlauf('2023-05-01: 1.0\\n2023-05-05: 1.0813\\n2025-01-01: 1.2')}");
   nah(x("ertrag('DE1','k').div"), 2000 + 1000 + 1000 / 1.0813);
 });
@@ -237,7 +236,7 @@ test('Verkaufssteuer: zuerst gekauft gilt zuerst verkauft, Verluste zählen gege
     "WERTE.DE1.z=[];WERTE.GB3.z=[];WERTE.XX2.z=[];K=[{id:'a',w:'DE1',s:100,k:30,g:10,d:'2023-01-02',art:'k'},{id:'b',w:'DE1',s:100,k:50,g:0,d:'2024-01-02',art:'k'},{id:'c',w:'GB3',s:1000,k:3,g:0,d:'2023-01-02',art:'k'},{id:'d',w:'GB3',s:1000,k:2,g:0,d:'2024-05-02',art:'v'},{id:'e',w:'DE1',s:150,k:60,g:20,d:'2025-03-03',art:'v'}]",
   );
   // 2024: 1.000 Verlust, 2025: 9.000 - 20 - 3.010 - 2.500 = 3.470 Gewinn, minus Verlust und 1.000 Pauschbetrag = 1.470
-  const r = x('verkaufSteuern(alle("2000"))');
+  const r = x('verkaufSteuern(alle())');
   nah(r[0].gewinn, -1000);
   nah(r[0].steuer, 0);
   nah(r[1].gewinn, 3470);
@@ -249,7 +248,7 @@ test('Verkaufssteuer: zuerst gekauft gilt zuerst verkauft, Verluste zählen gege
   nah(x("ertraege('g').st"), 1470 * 0.26375);
   // Verlust später im selben Jahr holt Steuer zurück
   x("K.push({id:'f',w:'DE1',s:50,k:40,g:0,d:'2025-09-01',art:'v'})");
-  nah(x('verkaufSteuern(alle("2000"))[2].steuer'), -500 * 0.26375);
+  nah(x('verkaufSteuern(alle())[2].steuer'), -500 * 0.26375);
 });
 
 test('Vergleich mit dem Index: gleiche Einzahlungen und Entnahmen', () => {
@@ -303,10 +302,9 @@ test('Jahresauswahl wandert mit, solange es Dividenden gibt', () => {
     x(`uebernimm(${JSON.stringify(d)})`);
     return x('JAHRE().join()');
   };
-  assert.equal(jahre('2026-06-15', 2028), '2024,2025,2026,2027,2028');
-  assert.equal(jahre('2027-01-01', 2028), '2024,2025,2026,2027,2028');
-  assert.equal(jahre('2027-06-15', 2030), '2025,2026,2027,2028,2029');
-  assert.equal(jahre('2031-06-15', 2028), '2027,2028,2029,2030,2031');
+  assert.equal(jahre('2026-06-15', 2030), '2026,2027,2028');
+  assert.equal(jahre('2026-06-15', 2019), '2019,2020,2021,2022,2023,2024,2025,2026,2027');
+  assert.equal(jahre('2029-06-15', 2020), '2020,2021,2022,2023,2024,2025,2026,2027,2028,2029');
 });
 
 test('Es lässt sich nie mehr verkaufen, als da war', () => {
@@ -321,7 +319,7 @@ test('Zwei Zahlungen am selben Tag bleiben getrennt', () => {
   const x = mitDepot('2026-08-01');
   x("WERTE.DE1.z.push(['2026-05-04','2026-05-06',5,'','€'])");
   const t = x("S.tab='wert';S.wert='DE1';S.jahr=2026;V.wert(alle())");
-  assert.ok(t.includes('2.000,00 €') && t.includes('500,00 €'));
+  assert.ok(t.includes('2.000,00\u00a0€') && t.includes('500,00\u00a0€'));
 });
 
 test('Texte aus Airtable können keinen Code einschleusen', () => {
@@ -350,14 +348,25 @@ test('Texte aus Airtable können keinen Code einschleusen', () => {
 test('Aktienseite: aktueller Kurs im Depot, Verkaufskurs nach dem Verkauf', () => {
   const x = mitDepot('2026-08-01');
   const seite = () => x("S.tab='wert';S.wert='DE1';V.wert(alle())");
-  assert.match(seite(), /Aktueller Kurs<b>50,00 €<\/b><span class="mu">vom 12\. Jun/);
+  assert.match(seite(), /Kaufwert<b>3\.000,00\u00a0€<\/b><span class="mu">mit Gebühren 3\.010,00\u00a0€/);
+  assert.match(seite(), /Aktueller Kurs<b>50,00\u00a0€<\/b><span class="mu">vom 12\. Jun/);
   x(
     "K.push({id:'v1',w:'DE1',s:50,k:60,g:0,d:'2026-06-01',art:'v'},{id:'v2',w:'DE1',s:50,k:40,g:0,d:'2026-06-02',art:'v'})",
   );
-  assert.match(seite(), /Ø Verkaufskurs<b>50,00 €/);
+  assert.match(seite(), /Ø Verkaufskurs<b>50,00\u00a0€/);
   assert.ok(!seite().includes('Aktueller Kurs'));
   // ein anderer heutiger Kurs ändert am Ergebnis nichts mehr
   const vorher = x("ertrag('DE1','k').ges");
   x('WERTE.DE1.kurs=999');
   nah(x("ertrag('DE1','k').ges"), vorher);
+});
+
+test('Unvollständige Jahre zeigen keine falsche Dividendenrendite', () => {
+  const x = mitDepot('2026-08-01');
+  x(
+    "WERTE.DE1.z=[['2023-08-01','2023-08-03',5,'','€'],['2024-02-01','2024-02-03',5,'','€'],['2024-08-01','2024-08-03',5,'','€']]",
+  );
+  assert.equal(x("[2022,2023,2024,2025].map((j)=>jahrKomplett('DE1',j)).join()"), 'false,false,true,true');
+  x("WERTE.DE1.z.unshift(['2023-02-01','2023-02-03',5,'','€'])");
+  assert.equal(x("jahrKomplett('DE1',2023)"), true);
 });

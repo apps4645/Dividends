@@ -37,15 +37,24 @@ const inReihe = (l) => {
 const konto = (k) => (k.art === 'v' ? k.s * k.k : -k.s * k.k) - (k.g || 0);
 const bestand = (id, tag) =>
   K.filter((k) => k.w === id && (!tag || k.d < tag)).reduce((a, k) => a + (k.art === 'v' ? -k.s : k.s), 0);
+// Sind alle Dividenden dieses Jahres bekannt? Im ersten Jahr mit Daten fehlen oft die Zahlungen vor dem Kauf.
+function jahrKomplett(id, j) {
+  const T = termine(id);
+  if (!T.length) return true;
+  const erstes = +T[0].pay.slice(0, 4),
+    n = (y) => T.filter((t) => t.pay.startsWith(y)).length;
+  return +j > erstes || (+j === erstes && n(erstes) >= n(erstes + 1));
+}
 const status = (t) => (t.pay <= heute ? 'paid' : t.s ? 'est' : 'ann');
 // bis 2022 lag der Pauschbetrag bei 801 statt 1.000 Euro
 const pauschbetrag = (jahr) => (jahr < '2023' ? E.frei * 0.801 : E.frei);
-function alle(ab = J0 + '') {
+// Alle Zahlungen seit dem ersten Kauf, mit Steuern
+function alle() {
   const r = [];
   for (const id of ids())
     for (const t of termine(id)) {
       const s = bestand(id, t.ex);
-      if (s > 0 && t.pay >= ab) r.push({ ...t, id, s_: s, st: status(t), brutto: s * t.dps });
+      if (s > 0) r.push({ ...t, id, s_: s, st: status(t), brutto: s * t.dps });
     }
   r.sort((a, b) => (a.pay < b.pay ? -1 : 1));
   // Bei Fonds bleibt zuerst die Teilfreistellung außen vor. Dann der Freibetrag, dann 25 % mit Anrechnung der Quellensteuer (Überhang bleibt im Jahrestopf), Soli und Kirchensteuer darauf
@@ -155,7 +164,7 @@ function verkaufSteuern(A) {
 }
 // Was alle Renditen brauchen: sämtliche Zahlungen seit dem ersten Kauf und, wenn „Netto“ gewählt ist, die Steuern auf Verkäufe
 const grundlage = () => {
-  const A = alle('2000');
+  const A = alle();
   return { A, steuern: S.netto ? verkaufSteuern(A) : [] };
 };
 // Total Return: Kursgewinn plus gezahlte Dividenden, seit Kauf ('k') oder in einem Jahr ('j'). Netto gehen Steuern auf Dividenden und auf Verkäufe ab.

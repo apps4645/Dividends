@@ -127,11 +127,11 @@ function uebernimm(d) {
       l: verlauf(z.Kurse),
     }))
     .filter((z) => z.n && z.l.length > 1);
-  // Gezeigt werden bis zu fünf Jahre: höchstens zwei in die Zukunft und nur, solange es Dividenden dafür gibt
+  // Zur Auswahl stehen alle Jahre mit Dividenden, höchstens zwei in die Zukunft
   const dieses = +heute.slice(0, 4),
-    letztes = Math.max(0, ...d.div.map((z) => +String(z.Zahltag).slice(0, 4) || 0));
-  J1 = Math.max(dieses, Math.min(dieses + 2, letztes));
-  J0 = Math.max(2024, J1 - 4);
+    jahre = d.div.filter((z) => istTag(z.Zahltag)).map((z) => +z.Zahltag.slice(0, 4));
+  J1 = Math.max(dieses, Math.min(dieses + 2, Math.max(0, ...jahre)));
+  J0 = Math.min(dieses, ...jahre);
   S.jahr = Math.min(J1, Math.max(J0, S.jahr));
   DATEN = d;
 }
@@ -151,8 +151,9 @@ const M = [
 ];
 const $ = (q) => document.querySelector(q),
   esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+// \u00a0 ist ein Leerzeichen, an dem die Zeile nicht umbricht
 const de = (v, n = 2) => v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }),
-  eur = (v, n = 2) => de(v, n) + ' €';
+  eur = (v, n = 2) => de(v, n) + '\u00a0€';
 const num = (x) => {
   x = String(x).trim();
   if (x.includes(',')) x = x.replace(/\./g, '').replace(',', '.');
@@ -170,7 +171,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.3';
+const VERSION = '2.4';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;
@@ -188,6 +189,6 @@ let E = { modus: 'auto', farben: {}, frei: 1000, ki: 0, ueb: false },
   bereit = false,
   speicher = '';
 
-const PZ = (v, n = 1) => de(v * 100, n) + ' %',
-  VZ = (v, n = 1) => (v > 0 ? '+' : v < 0 ? '− ' : '') + de(Math.abs(v) * 100, n) + ' %',
+const PZ = (v, n = 1) => de(v * 100, n) + '\u00a0%',
+  VZ = (v, n = 1) => (v > 0 ? '+' : v < 0 ? '− ' : '') + de(Math.abs(v) * 100, n) + '\u00a0%',
   VE = (v, n = 0) => (v > 0 ? '+' : v < 0 ? '− ' : '') + eur(Math.abs(v), n);
