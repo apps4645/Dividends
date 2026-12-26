@@ -66,8 +66,15 @@ function profil(a) {
     if (m) anteile.push({ n: m[1], v: num(m[2]) / 100 });
     else text.push(x);
   }
-  const p = { was: zeilen(a['Geschäft']), groesse: zeilen(a['Größe']), text, anteile };
-  if (!p.was.length && !p.groesse.length && !text.length && !anteile.length) return null;
+  const p = {
+    was: zeilen(a['Geschäft']),
+    modell: zeilen(a['Geschäftsmodell']),
+    lage: zeilen(a['Worauf es ankommt']),
+    groesse: zeilen(a['Größe']),
+    text,
+    anteile,
+  };
+  if (!Object.values(p).some((l) => l.length)) return null;
   return { ...p, quelle: /^https:\/\//.test(a.Profilquelle || '') ? a.Profilquelle : '' };
 }
 function uebernimm(d) {
@@ -198,7 +205,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.6';
+const VERSION = '2.7';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

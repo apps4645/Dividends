@@ -311,3 +311,34 @@ label.f select {
   background: #1d1828;
   color: #fff;
 }
+/* „Gesamt“ bleibt beim Wischen durch die Jahre links stehen */
+.jahre.roll button[data-v='alle'] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex-basis: 78px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 3px var(--card),
+    12px 0 10px var(--card);
+}
+.jahre.roll button[data-v='alle'][aria-pressed='true'] {
+  background: var(--btn);
+}
+.b.info {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font:
+    italic 700 20px/1 Georgia,
+    serif;
+}
+.det .text {
+  display: grid;
+  gap: 10px;
+}
+.det .text p {
+  line-height: 1.5;
+}

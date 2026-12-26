@@ -65,7 +65,8 @@ const AK = {
     S.netto = !!v;
   },
   jahr: (v) => {
-    S.jahr = +v;
+    S.gesamt = v === 'alle';
+    if (!S.gesamt) S.jahr = +v;
     S.km = null;
   },
   monat: (v) => {

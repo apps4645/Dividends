@@ -135,18 +135,18 @@ const stapel = (l, mx, H) => {
 // ---- Ansichten ----
 const V = {
   start(A) {
-    const L = A.filter((z) => z.pay.startsWith(S.jahr)),
+    const L = imZeitraum(A),
       g = sum(L),
       n = A.filter((z) => z.st !== 'paid').slice(0, 4),
       t = (s) => sum(L.filter((z) => z.st === s));
-    return `<section>${jahre()}<div class="fl" style="margin-top:16px"><div><h2 style="font-weight:500;font-size:16px;margin:0">Wer dir ${S.jahr} wie viel zahlt</h2><div class="gross">${eur(g, 0)}</div></div>${bn()}</div><p class="mu" style="margin:6px 0 12px">${[
-      ['paid', 'gezahlt'],
-      ['ann', 'angekündigt'],
-      ['est', 'geschätzt'],
-    ]
-      .filter(([s]) => t(s))
-      .map(([s, w]) => eur(t(s), 0) + ' ' + w)
-      .join(', ')}</p>
+    return `<section>${jahre()}<div class="fl" style="margin-top:16px"><div><h2 style="font-weight:500;font-size:16px;margin:0">${gesamt() ? 'Wer dir bisher wie viel gezahlt hat' : `Wer dir ${S.jahr} wie viel zahlt`}</h2><div class="gross">${eur(g, 0)}</div></div>${bn()}</div><p class="mu" style="margin:6px 0 12px">${
+      gesamt()
+        ? seitKauf()
+        : Object.keys(WORT)
+            .filter(t)
+            .map((s) => eur(t(s), 0) + ' ' + WORT[s])
+            .join(', ')
+    }</p>
   ${kacheln(
     ids().map((id) => ({
       n: holeWert(id).n,
@@ -180,31 +180,35 @@ const V = {
   }).join('')}<div>${legende()}</div></section>`;
   },
   depot(A) {
-    const j = S.jahr,
-      kauf = S.bezug === 'kauf',
-      P = aktiv()
-        .map((id) => {
-          const p = pos(id),
-            Z = A.filter((z) => z.id === id && z.pay.startsWith(j)),
-            dps = termine(id)
-              .filter((t) => t.pay.startsWith(j))
-              .reduce((a, t) => a + t.dps, 0),
-            teil = teilNetto(
-              Z,
-              A.filter((z) => z.pay.startsWith(j)),
-            ),
-            basis = !jahrKomplett(id, j) ? 0 : kauf ? (p.ohne ? 0 : p.c / p.s) : kursJahr(p.w, j);
-          return { id, ...p, div: sum(Z), je: dps * teil, basis };
-        })
-        .sort((a, b) => b.div - a.div || b.v - a.v),
+    const P = aktiv().map(pos),
       v = sum(P, 'v'),
-      c = sum(P, 'c'),
-      mit = P.filter((p) => p.basis > 0),
-      ges = mit.reduce((a, p) => a + p.s * p.je, 0) / (mit.reduce((a, p) => a + p.s * p.basis, 0) || 1),
-      jetzt = +heute.slice(0, 4),
-      bez = kauf ? 'an deinem durchschnittlichen Kaufkurs' : j < jetzt ? `am Kurs Ende ${j}` : 'am heutigen Kurs';
+      c = sum(P, 'c');
     return `<section class="ganz"><h2 style="font-weight:500;font-size:16px;margin:0">${P.length} Werte im Depot</h2><div class="gross">${eur(v, 0)}</div><p style="margin-top:6px">${P.some((p) => p.ohne) ? 'Kaufkurse fehlen noch' : eur(c, 0) + ' eingesetzt, ' + (v >= c ? 'plus ' : 'minus ') + eur(Math.abs(v - c), 0)}</p><p class="mu">${kursText()}, umgerechnet in Euro.</p><button class="b" data-a="zuana" style="margin-top:12px">Depot auswerten</button></section>
-  <section class="ganz"><div class="fl" style="margin-bottom:12px"><h2 style="margin:0;font-size:22px">Dividendenrendite ${j}</h2>${bn()}</div>${jahre()}${wahl(
+  ${gesamt() ? renditeGesamt() : renditeJahr(A)}${verkauftTeil()}`;
+  },
+};
+// Dividendenrendite je Aktie im gewählten Jahr
+function renditeJahr(A) {
+  const j = S.jahr,
+    kauf = S.bezug === 'kauf',
+    jetzt = +heute.slice(0, 4),
+    L = imJahr(A, j);
+  const P = aktiv()
+      .map((id) => {
+        const p = pos(id),
+          Z = L.filter((z) => z.id === id),
+          dps = termine(id)
+            .filter((t) => t.pay.startsWith(j))
+            .reduce((a, t) => a + t.dps, 0),
+          teil = teilNetto(Z, L),
+          basis = !jahrKomplett(id, j) ? 0 : kauf ? (p.ohne ? 0 : p.c / p.s) : kursJahr(p.w, j);
+        return { id, ...p, div: sum(Z), je: dps * teil, basis };
+      })
+      .sort((a, b) => b.div - a.div || b.v - a.v),
+    mit = P.filter((p) => p.basis > 0),
+    ges = mit.reduce((a, p) => a + p.s * p.je, 0) / (mit.reduce((a, p) => a + p.s * p.basis, 0) || 1),
+    bez = kauf ? 'an deinem durchschnittlichen Kaufkurs' : j < jetzt ? `am Kurs Ende ${j}` : 'am heutigen Kurs';
+  return `<section class="ganz"><div class="fl" style="margin-bottom:12px"><h2 style="margin:0;font-size:22px">Dividendenrendite ${j}</h2>${bn()}</div>${jahre()}${wahl(
     'bezug',
     'Dividende gemessen an',
     kauf ? 'kauf' : 'kurs',
@@ -223,6 +227,24 @@ const V = {
         )}, weil dort Angaben für ${j} fehlen.`
       : ''
   }</p>
-  <div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.basis ? PZ(p.je / p.basis) : '–'}</strong>${eur(p.div, 0)} im Jahr<br>${p.basis ? `${kauf ? 'Kaufkurs' : j < jetzt ? 'Kurs Ende ' + j : 'Kurs'} ${eur(p.basis)}` : kauf && p.ohne ? 'Kaufkurs fehlt' : `Für ${j} unvollständig`}<br>${stk(p)}<br>Wert ${eur(p.v, 0)}</span></button>`).join('')}</div></section>${verkauftTeil()}`;
-  },
-};
+  <div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.basis ? PZ(p.je / p.basis) : '–'}</strong>${eur(p.div, 0)} im Jahr<br>${p.basis ? `${kauf ? 'Kaufkurs' : j < jetzt ? 'Kurs Ende ' + j : 'Kurs'} ${eur(p.basis)}` : kauf && p.ohne ? 'Kaufkurs fehlt' : `Für ${j} unvollständig`}<br>${stk(p)}<br>Wert ${eur(p.v, 0)}</span></button>`).join('')}</div></section>`;
+}
+// Alle gezahlten Dividenden seit dem ersten Kauf, gemessen am Geld für alle Käufe
+function renditeGesamt() {
+  const G = grundlage(),
+    P = ids()
+      .map((id) => ({
+        id,
+        ...pos(id),
+        e: ertrag(id, 'k', G),
+        div: sum(G.A.filter((z) => z.id === id && z.st === 'paid')),
+      }))
+      .sort((a, b) => b.div - a.div || b.v - a.v),
+    mit = P.filter((p) => p.e).map((p) => p.e),
+    ohne = P.filter((p) => !p.e).map((p) => p.w.n);
+  const kachel = (p) =>
+    `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.e ? PZ(p.div / p.e.ein) : '–'}</strong>${eur(p.div, 0)} bisher<br>${p.e ? `Gekauft für ${eur(p.e.ein, 0)}` : 'Kaufkurs fehlt'}<br>${p.s > 0 ? stk(p) : 'verkauft'}</span></button>`;
+  return `<section class="ganz"><div class="fl" style="margin-bottom:12px"><h2 style="margin:0;font-size:22px">Dividendenrendite gesamt</h2>${bn()}</div>${jahre()}
+  <p class="les" style="margin-top:12px">${eur(sum(P, 'div'), 0)} Dividenden ${bnWort()} hast du bisher bekommen. ${mit.length ? `Damit sind <b>${PZ(sum(mit, 'div') / sum(mit, 'ein'))}</b> deines Kaufgelds schon zurück.` : ''} ${seitKauf()}${ohne.length ? ` In der Prozentzahl fehlen ${ohne.map(esc).join(', ')}, weil der Kaufkurs fehlt.` : ''}</p>
+  <div class="dk">${P.map(kachel).join('')}</div></section>`;
+}

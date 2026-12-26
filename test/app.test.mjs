@@ -388,6 +388,7 @@ test('Firmenprofil: Anteile aus Zeilen, Quelle nur als sichere Adresse', () => {
     d = structuredClone(DATEN);
   Object.assign(d.aktien[0], {
     Geschäft: 'Baut Häuser.',
+    Geschäftsmodell: 'Verkauft Wohnungen.\nVermietet <Büros>.',
     Größe: 'Umsatz 2025: 3 Mrd. €',
     Umsatzquellen: 'Umsatz 2025\nNeubau (Wohnen: Stadt): 60,5 %\nUmbau: 39,5 %',
     Profilquelle: 'https://example.com/a',
@@ -399,9 +400,16 @@ test('Firmenprofil: Anteile aus Zeilen, Quelle nur als sichere Adresse', () => {
     x("WERTE.DE1.profil.anteile.map((q)=>q.n+'='+q.v).join('|')"),
     'Neubau (Wohnen: Stadt)=0.605|Umbau=0.395',
   );
-  assert.ok(x('firmaTeil(WERTE.DE1)').includes('href="https:'));
-  assert.ok(!x('firmaTeil(WERTE.XX2)').includes('href'));
-  assert.equal(x('firmaTeil(WERTE.GB3)'), '');
+  const fenster = (id) => x(`FENSTER.firma('${id}').inhalt`);
+  assert.ok(fenster('DE1').includes('href="https:'));
+  assert.ok(fenster('DE1').includes('<p>Verkauft Wohnungen.</p><p>Vermietet &#60;Büros&#62;.</p>'));
+  assert.ok(!fenster('XX2').includes('href'));
+  // der i-Knopf steht nur bei Aktien mit Profil, die Texte selbst nie zwischen den Zahlen
+  x("K=[{id:'a',w:'DE1',s:1,k:1,g:0,d:'2025-01-01',art:'k'},{id:'b',w:'GB3',s:1,k:1,g:0,d:'2025-01-01',art:'k'}]");
+  const seite = (id) => x(`S.wert='${id}';V.wert(alle())`);
+  assert.ok(seite('DE1').includes('firma|DE1'));
+  assert.ok(!seite('DE1').includes('Baut Häuser'));
+  assert.ok(!seite('GB3').includes('firma|'));
 });
 
 test('Ein Jahr zurück: Schalttag und veraltete Indexkurse', () => {
@@ -460,4 +468,21 @@ test('Zufällige Depots: Summen, Steuern und Zinsfuß bleiben stimmig', () => {
     for (const z of x('alle()')) frei[z.pay.slice(0, 4)] = (frei[z.pay.slice(0, 4)] || 0) + z.frei;
     for (const j in frei) assert.ok(frei[j] <= (j < '2023' ? 801 : 1000) + 0.005);
   }
+});
+
+test('Gesamt: alle gezahlten Dividenden, bei verkauften Aktien bis zum Verkauf', () => {
+  const x = mitDepot('2027-09-01');
+  x("K.push({id:'v',w:'GB3',s:100,k:5,g:0,d:'2026-12-01',art:'v'})");
+  // DE1 2.000, XX2 500 und GB3 100 Euro, die GB3-Zahlung von 2027 kommt nach dem Verkauf
+  x("S.gesamt=true;S.tab='analyse';S.ana='d'");
+  nah(x('sum(imZeitraum(alle()))'), 2600);
+  assert.ok(x('V.analyse(alle())').includes('2.600'));
+  x("S.tab='start'");
+  assert.ok(x('V.start(alle())').includes('Wer dir bisher wie viel gezahlt hat'));
+  // 2.100 Euro auf 3.300 Euro Kaufgeld, XX2 zählt ohne Kaufkurs nicht mit
+  x("S.tab='depot'");
+  assert.match(x('V.depot(alle())'), /<b>63,6\u00a0%<\/b> deines Kaufgelds/);
+  // Kalender und Aktienseite zeigen weiter das gewählte Jahr
+  x("S.tab='kalender';S.jahr=2027");
+  nah(x('sum(imZeitraum(alle()))'), 0);
 });

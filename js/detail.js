@@ -42,6 +42,14 @@ const beitraege = (l) => {
       .map((q) => ({ ...q, z: PZ(q.v / ges) + ' davon' })),
   );
 };
+// Balken: gezahlte Dividenden je Jahr
+const jeJahr = (l) =>
+  balken(
+    JAHRE()
+      .map((y) => ({ n: String(y), v: sum(imJahr(l, y)), ziel: zuFenster('yr', y) }))
+      .filter((q) => q.v > 0)
+      .reverse(),
+  );
 // Währung, in der die Aktie ihre Dividende zahlt
 const zahltIn = (w) => w.z?.at(-1)?.[4] || w.u || '€';
 
@@ -49,6 +57,31 @@ const zahltIn = (w) => w.z?.at(-1)?.[4] || w.u || '€';
 // Jedes bekommt x (Aktie, Monat, Jahr oder Gruppe) und c (Stand aus detail()) und gibt zurück:
 // titel, wert (große Zahl), unter (Zeile darunter), inhalt, dazu wahlweise fuss (Knopf) oder aktie (Knopf „Aktie öffnen“)
 const FENSTER = {
+  // Firmenprofil hinter dem i-Knopf der Aktienseite, die Texte kommen aus Airtable
+  firma(x) {
+    const w = WERTE[x],
+      p = w.profil,
+      etf = w.b === 'ETF',
+      mx = Math.max(0.001, ...p.anteile.map((q) => q.v)),
+      absatz = (l) => l.map((t) => `<p>${esc(t)}</p>`).join(''),
+      teil = (titel, inhalt) => (inhalt ? `<div class="text">${zwischen(titel)}${inhalt}</div>` : ''),
+      anteil = (q) =>
+        `<div class="bz"><span>${esc(q.n)}</span><b>${PZ(q.v)}</b><i style="width:${(q.v / mx) * 100}%${fb(x)}"></i></div>`;
+    return {
+      titel: esc(w.n),
+      unter: etf ? 'Fonds' : esc(w.b),
+      inhalt: [
+        teil(etf ? 'Was ist das?' : 'Was macht die Firma?', absatz(p.was)),
+        teil(etf ? 'Wie verdienst du daran?' : 'Womit verdient sie Geld?', absatz(p.modell)),
+        teil(etf ? 'Was steckt drin?' : 'Woher kommt wie viel?', absatz(p.text) + p.anteile.map(anteil).join('')),
+        teil('Worauf kommt es an?', absatz(p.lage)),
+        teil('Wie groß?', absatz(p.groesse)),
+        p.quelle && `<a href="${esc(p.quelle)}" target="_blank" rel="noopener noreferrer">Quelle der Zahlen</a>`,
+      ]
+        .filter(Boolean)
+        .join(''),
+    };
+  },
   // Anteil einer Branche oder Währung an den Dividenden
   dg: (x, c) => gruppenFenster(x, c, S.auf, 'div'),
   // Dividenden einer Aktie im Jahr
@@ -97,7 +130,7 @@ const FENSTER = {
   },
   // ein Jahr
   yr(x, { A }) {
-    const l = imJahr(A, x),
+    const l = imJahr(gesamt() ? imZeitraum(A) : A, x),
       summe = (st) => sum(l.filter((z) => z.st === st));
     return {
       titel: `Dividenden ${x}`,
@@ -106,6 +139,13 @@ const FENSTER = {
       inhalt: zeilen(['paid', 'ann', 'est'].filter(summe).map((st) => [WORT[st], eur(summe(st))])) + beitraege(l),
     };
   },
+  // alle Jahre seit dem ersten Kauf
+  yrs: (x, { L, g }) => ({
+    titel: 'Dividenden gesamt',
+    wert: eur(g),
+    unter: bnWort(),
+    inhalt: jeJahr(L),
+  }),
   // ein Jahr der gerade geöffneten Aktie
   wy(x, { A }) {
     const l = imJahr(A, x).filter((z) => z.id === S.wert),
@@ -141,9 +181,13 @@ const FENSTER = {
   // Schnitt pro Monat
   mon: (x, { J, L, g }) => ({
     titel: 'Im Schnitt pro Monat',
-    wert: eur(g / 12),
-    unter: `${eur(g)} im Jahr ${J}, ${bnWort()}, geteilt durch 12`,
-    inhalt: balken(M.map((n, i) => ({ n, v: sum(imMonat(L, i + 1)), ziel: zuFenster('mo', i + 1) }))),
+    wert: eur(g / (gesamt() ? monate() : 12)),
+    unter: gesamt()
+      ? `${eur(g)} seit dem ersten Kauf, ${bnWort()}, geteilt durch ${de(monate(), 0)} Monate`
+      : `${eur(g)} im Jahr ${J}, ${bnWort()}, geteilt durch 12`,
+    inhalt: gesamt()
+      ? jeJahr(L)
+      : balken(M.map((n, i) => ({ n, v: sum(imMonat(L, i + 1)), ziel: zuFenster('mo', i + 1) }))),
   }),
   // Dividendenrendite auf den Depotwert
   ren: (x, { J, g, P, V0 }) => ({
@@ -203,7 +247,7 @@ const FENSTER = {
     return {
       titel: 'Die größten drei',
       wert: PZ(s / (g || 1), 0),
-      unter: `${eur(s)} von ${eur(g)} im Jahr ${J}, ${bnWort()}`,
+      unter: `${eur(s)} von ${eur(g)} ${gesamt() ? 'insgesamt' : `im Jahr ${J}`}, ${bnWort()}`,
       inhalt:
         balken(
           drei.map((q) => ({ n: q.w.n, z: PZ(q.div / (g || 1)), v: q.div, id: q.id, ziel: zuFenster('dw', q.id) })),
@@ -237,9 +281,9 @@ function detail(v, zurueck) {
   if (!zurueck) WEG.push(v);
   const i = v.indexOf('|'),
     x = v.slice(i + 1),
-    J = S.jahr,
+    J = gesamt() ? 'gesamt' : S.jahr,
     A = alle(),
-    L = imJahr(A, J),
+    L = imZeitraum(A),
     nj = naechstesJahr();
   const P = ids().map((id) => ({
     id,
@@ -252,7 +296,7 @@ function detail(v, zurueck) {
     f = FENSTER[v.slice(0, i)](x, { J, A, L, VJ: imJahr(A, J - 1), g: sum(L), nj, P, V0: sum(P, 'v') || 1, p }),
     fuss = f.aktie ? `<button class="b" ${zuWert(f.aktie)}>Aktie öffnen</button>` : f.fuss || '';
   $('#d').innerHTML =
-    `<div class="det"><div><h1 id="dt" tabindex="-1" style="outline:none">${p ? pkt(p.id) : ''}${f.titel}</h1><div class="gross" style="font-size:36px;margin-top:4px">${f.wert}</div><p class="mu">${f.unter}</p></div>${f.inhalt}<div class="fuss">${fuss}${WEG.length > 1 ? '<button class="b" data-a="dzur">Zurück</button>' : ''}<button class="b v" data-a="zu">Schließen</button></div></div>`;
+    `<div class="det"><div><h1 id="dt" tabindex="-1" style="outline:none">${p ? pkt(p.id) : ''}${f.titel}</h1>${f.wert ? `<div class="gross" style="font-size:36px;margin-top:4px">${f.wert}</div>` : ''}<p class="mu">${f.unter}</p></div>${f.inhalt}<div class="fuss">${fuss}${WEG.length > 1 ? '<button class="b" data-a="dzur">Zurück</button>' : ''}<button class="b v" data-a="zu">Schließen</button></div></div>`;
   if (!$('#d').open) $('#d').showModal();
   $('#d').scrollTop = 0;
   $('#dt').focus({ preventScroll: true });
