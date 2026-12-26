@@ -13,6 +13,13 @@ const fehlt = () => new Set(K.map((k) => k.w)).size - ids().length;
 // Werte, von denen heute noch Aktien im Depot liegen, und solche, die ganz verkauft sind
 const aktiv = () => ids().filter((id) => bestand(id) > 0);
 const verkauft = () => ids().filter((id) => !(bestand(id) > 0));
+// Durch Abspaltung erhaltene Aktien haben keinen Kaufpreis. Ihr Ergebnis zählt bei der Aktie, aus der sie stammen.
+const herkunft = (id) => {
+  const von = WERTE[id]?.von;
+  return von && von !== id && WERTE[von] && !WERTE[von].von && K.some((k) => k.w === von) ? von : '';
+};
+const abspaltungen = (id) => ids().filter((i) => herkunft(i) === id);
+const mitAbspaltungen = (l) => l.flatMap((id) => [id, ...abspaltungen(id)]);
 function termine(id) {
   const w = holeWert(id);
   if (!w) return [];
@@ -96,7 +103,7 @@ function pos(id) {
     }
   }
   const w = holeWert(id);
-  return { s, c, v: s * w.kurs, w, ohne: K.some((k) => k.w === id && !(k.k > 0)) };
+  return { s, c, v: s * w.kurs, w, ohne: !herkunft(id) && K.some((k) => k.w === id && !(k.k > 0)) };
 }
 
 // Anteil, der nach Steuern bleibt, wenn „Netto“ gewählt ist. Ohne eigene Zahlungen gilt der Schnitt aller Zahlungen.
@@ -110,7 +117,7 @@ const bnWort = () => (S.netto ? 'netto' : 'brutto');
 // Verluste aus Aktien zählen nur gegen Gewinne aus Aktien, im selben Jahr auch rückwirkend, der Rest geht ins nächste Jahr. Fonds haben einen eigenen Topf.
 // Vom Pauschbetrag gilt nur, was die Dividenden des Jahres übrig lassen. Werte ohne Kaufkurs bleiben außen vor.
 function verkaufSteuern(A) {
-  const ohne = new Set(K.filter((k) => !(k.k > 0)).map((k) => k.w)),
+  const ohne = new Set(K.filter((k) => !(k.k > 0) && !herkunft(k.w)).map((k) => k.w)),
     lager = {},
     r = [];
   for (const k of inReihe(K.filter((k) => !ohne.has(k.w)))) {
@@ -164,50 +171,50 @@ const grundlage = () => {
   const A = alle();
   return { A, steuern: S.netto ? verkaufSteuern(A) : [] };
 };
+// Käufe, Verkäufe, Dividenden und Verkaufssteuern dieser Aktien zusammengezählt
+function bilanz(l, G) {
+  const summe = (v) =>
+      K.filter((k) => l.includes(k.w) && (k.art === 'v') === v).reduce((a, k) => a + Math.abs(konto(k)), 0),
+    ein = summe(false),
+    erloes = summe(true),
+    v = l.reduce((a, id) => a + pos(id).v, 0),
+    kurs = v + erloes - ein,
+    div = sum(
+      G.A.filter((z) => l.includes(z.id) && z.st === 'paid'),
+      bnWort(),
+    ),
+    st = sum(
+      G.steuern.filter((x) => l.includes(x.id)),
+      'steuer',
+    );
+  return { ein, erloes, v, kurs, div, st, ges: kurs + div - st };
+}
 // Total Return: Kursgewinn plus gezahlte Dividenden, seit Kauf ('k') oder in einem Jahr ('j'). Netto gehen Steuern auf Dividenden und auf Verkäufe ab.
 // Gibt null zurück, wenn Kaufkurs oder Vorjahreskurs fehlen.
 function ertrag(id, art, G = grundlage()) {
   const p = pos(id),
     w = p.w;
-  const { A } = G;
-  let ein,
-    kurs,
-    div,
-    erloes,
-    st = 0;
-  if (art === 'j') {
-    if (!w.alt || !(p.s > 0)) return null;
-    ein = p.s * w.alt;
-    kurs = p.v - ein;
-    const jahr = (z) => z.pay > vorEinemJahr(heute) && z.pay <= heute;
+  if (art !== 'j') {
+    if (p.ohne || herkunft(id)) return null;
+    const b = bilanz(mitAbspaltungen([id]), G);
+    return b.ein > 0 ? { id, w, ...b, pz: b.ges / b.ein } : null;
+  }
+  if (!w.alt || !(p.s > 0)) return null;
+  const jahr = (z) => z.pay > vorEinemJahr(heute) && z.pay <= heute,
+    L = G.A.filter(jahr),
+    ein = p.s * w.alt,
+    kurs = p.v - ein,
     div =
       p.s *
       termine(id)
         .filter(jahr)
         .reduce((a, t) => a + t.dps, 0) *
       teilNetto(
-        A.filter((z) => z.id === id && jahr(z)),
-        A.filter(jahr),
-      );
-  } else {
-    if (p.ohne) return null;
-    const l = K.filter((k) => k.w === id),
-      summe = (v) => l.filter((k) => (k.art === 'v') === v).reduce((a, k) => a + konto(k), 0);
-    ein = -summe(false);
-    erloes = summe(true);
-    if (!(ein > 0)) return null;
-    kurs = p.v + erloes - ein;
-    div = sum(
-      A.filter((z) => z.id === id && z.st === 'paid'),
-      bnWort(),
-    );
-    st = sum(
-      G.steuern.filter((v) => v.id === id),
-      'steuer',
-    );
-  }
-  const ges = kurs + div - st;
-  return { id, w, v: p.v, ein, erloes, kurs, div, st, ges, pz: ges / ein };
+        L.filter((z) => z.id === id),
+        L,
+      ),
+    ges = kurs + div;
+  return { id, w, v: p.v, ein, kurs, div, st: 0, ges, pz: ges / ein };
 }
 // Summe über das Depot ('k', 'j'), die ganz verkauften Werte ('v') oder alles zusammen ('g')
 function ertraege(art, G = grundlage()) {
@@ -216,7 +223,7 @@ function ertraege(art, G = grundlage()) {
   for (const id of art === 'v' ? verkauft() : art === 'g' ? ids() : aktiv()) {
     const e = ertrag(id, art, G);
     if (e) l.push(e);
-    else ohne.push(holeWert(id).n);
+    else if (art === 'j' || !herkunft(id)) ohne.push(holeWert(id).n);
   }
   l.sort((a, b) => b.ges - a.ges);
   const g = {
@@ -261,7 +268,7 @@ const ersterKauf = (l) =>
     .map((k) => k.d)
     .sort()[0];
 // Alle Ein- und Auszahlungen: Käufe, Verkäufe, gezahlte Dividenden, netto auch die Steuern auf Verkäufe
-const fluss = (l, G) => [
+const fluss = (aktien, G, l = mitAbspaltungen(aktien)) => [
   ...K.filter((k) => l.includes(k.w)).map((k) => [TAG(k.d), konto(k)]),
   ...G.steuern.filter((v) => l.includes(v.id)).map((v) => [TAG(v.d), -v.steuer]),
   ...G.A.filter((z) => l.includes(z.id) && z.st === 'paid').map((z) => [TAG(z.pay), z.v]),
@@ -269,7 +276,7 @@ const fluss = (l, G) => [
 // unter einem Jahr wäre die Hochrechnung irreführend
 const zuKurz = (l) => !l.length || TAG(heute) - TAG(ersterKauf(l)) < 365;
 const proJahr = (l, G = grundlage()) =>
-  zuKurz(l) ? null : zinsfuss([...fluss(l, G), [TAG(heute), l.reduce((a, id) => a + pos(id).v, 0)]]);
+  zuKurz(l) ? null : zinsfuss([...fluss(l, G), [TAG(heute), mitAbspaltungen(l).reduce((a, id) => a + pos(id).v, 0)]]);
 // Dasselbe Geld an denselben Tagen in einen Index gesteckt und genauso entnommen: was wäre er heute wert?
 function vergleich(l, G = grundlage()) {
   const F = fluss(l, G);

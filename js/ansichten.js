@@ -248,6 +248,7 @@ function erhoehtTeil(P) {
 // ---- Seite einer Aktie, ein Abschnitt je Funktion ----
 // Wie viel vom Geld für alle Käufe schon als Dividende zurückgekommen ist
 function tilgungTeil(id, imDepot) {
+  if (herkunft(id)) return '';
   const e = ertrag(id, 'k'),
     teil = e ? e.div / e.ein : 0,
     offen = e ? e.ein - e.div : 0;
@@ -257,7 +258,18 @@ function tilgungTeil(id, imDepot) {
       : '<p class="mu">Dafür fehlt der Kaufkurs.</p>'
   }</section>`;
 }
+// Was die Abspaltungen einer Aktie zu ihrem Ergebnis beitragen, als Zeilen [Name, Betrag]
+const abspaltZeilen = (id, G) =>
+  abspaltungen(id).map((i) => [`davon Abspaltung ${esc(holeWert(i).n)}`, VE(bilanz([i], G).ges, 2)]);
+// Seite einer abgespaltenen Aktie: ihr eigenes Ergebnis und wo es mitzählt
+function abspaltTeil(id, von) {
+  const b = bilanz([id], grundlage()),
+    zeile = (n, v) => `<div class="zeile"><span>${n}</span><span>${VE(v, 2)}</span></div>`;
+  return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Total Return</h2>${bn()}</div><div class="gross">${VE(b.ges, 0)}</div><p class="les" style="margin:8px 0">Diese Aktien kamen durch eine Abspaltung ohne Kaufpreis zu dir. Alles daraus ist Gewinn und zählt bei ${esc(holeWert(von).n)} mit.</p>${b.erloes ? zeile('Erlös aus Verkäufen', b.erloes) : ''}${b.v ? zeile('Wert heute', b.v) : ''}${zeile(`Gezahlte Dividenden ${bnWort()}`, b.div)}${stZeile(b.st, 2)}<button class="b" data-a="wert" data-v="${esc(von)}" style="margin-top:12px">${esc(holeWert(von).n)} öffnen</button></section>`;
+}
 function renditeTeil(id, imDepot) {
+  const von = herkunft(id);
+  if (von) return abspaltTeil(id, von);
   const G = grundlage(),
     k = ertrag(id, 'k', G),
     j = ertrag(id, 'j', G),
@@ -270,6 +282,7 @@ function renditeTeil(id, imDepot) {
         zeile(`Gezahlte Dividenden ${bnWort()}`, VE(k.div, 2)),
         stZeile(k.st, 2),
         `<div class="zeile"><b>Zusammen</b><b>${VE(k.ges, 2)}</b></div>`,
+        ...abspaltZeilen(id, G).map(([n, v]) => zeile(n, v)),
         pa == null ? '' : zeile('Rendite pro Jahr', VZ(pa)),
         trHinweis('k', [], id),
       ].join('');
@@ -277,7 +290,7 @@ function renditeTeil(id, imDepot) {
 }
 function kaeufeTeil(id) {
   const zeile = (k) =>
-    `<button class="zeile" data-a="edit" data-v="${esc(k.id)}"><span>${dat(k.d, 1)}${k.an ? ' (angenommen)' : ''}<br><span class="mu">${k.art === 'v' ? 'Verkauf, ' : ''}${de(k.s, k.s % 1 ? 2 : 0)} Stück${k.k > 0 ? ' zu ' + eur(k.k, k.k < 10 ? 3 : 2) : ', Kaufkurs fehlt'}</span></span><b>Ändern</b></button>`;
+    `<button class="zeile" data-a="edit" data-v="${esc(k.id)}"><span>${dat(k.d, 1)}${k.an ? ' (angenommen)' : ''}<br><span class="mu">${k.art === 'v' ? 'Verkauf, ' : ''}${de(k.s, k.s % 1 ? 2 : 0)} Stück${k.k > 0 ? ' zu ' + eur(k.k, k.k < 10 ? 3 : 2) : herkunft(k.w) ? ', durch Abspaltung' : ', Kaufkurs fehlt'}</span></span><b>Ändern</b></button>`;
   const l = K.filter((k) => k.w === id)
       .sort((a, b) => b.d.localeCompare(a.d))
       .map(zeile),
@@ -320,8 +333,12 @@ function bestandTeil(p, je, ganz) {
       [boerse, w.tag && `vom ${dat(w.tag)}`].filter(Boolean).join(', '),
     ],
     ['Kaufwert', p.ohne ? 'fehlt' : eur(p.c)],
-    ['Wert heute', w.kurs ? eur(p.v) : 'offen', w.kurs && !p.ohne && `${VZ(p.v / p.c - 1)} gegenüber Kaufwert`],
-    [name('Kaufkurs'), p.ohne || !ganz ? 'offen' : PZ((je * p.s) / p.c)],
+    [
+      'Wert heute',
+      w.kurs ? eur(p.v) : 'offen',
+      w.kurs && p.c > 0 && !p.ohne && `${VZ(p.v / p.c - 1)} gegenüber Kaufwert`,
+    ],
+    [name('Kaufkurs'), p.ohne || !(p.c > 0) || !ganz ? 'offen' : PZ((je * p.s) / p.c)],
     [name(S.jahr < +heute.slice(0, 4) ? 'Jahresendkurs' : 'Kurs'), basis && ganz ? PZ(je / basis) : 'offen'],
   ]);
 }
@@ -329,7 +346,7 @@ function verkauftKopf(id) {
   const l = K.filter((k) => k.w === id),
     schnitt = (art) => {
       const q = l.filter((k) => (k.art === 'v') === (art === 'v'));
-      return q.every((k) => k.k > 0)
+      return q.every((k) => k.k > 0) || herkunft(id)
         ? eur(q.reduce((a, k) => a + k.s * k.k, 0) / q.reduce((a, k) => a + k.s, 0))
         : 'fehlt';
     };

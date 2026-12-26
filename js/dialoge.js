@@ -132,7 +132,10 @@ async function aktualisieren() {
   if (meldung) ausgabe(zeileP(false, meldung));
   else
     ausgabe(
-      zeileP(true, `Aktualisiert: ${Object.keys(WERTE).length} Aktien, ${K.length} Transaktionen. ${kursText()}.`),
+      zeileP(
+        true,
+        `Aktualisiert: ${Object.keys(WERTE).length} Aktien, ${DATEN.div.length} Dividenden von ${J0} bis ${J1}, ${K.length} Transaktionen. ${kursText()}.`,
+      ),
     );
   const e = $('#est');
   if (e) e.innerHTML = stand();

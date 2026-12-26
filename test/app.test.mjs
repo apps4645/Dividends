@@ -528,3 +528,24 @@ test('News: Filter nach Aktie, nur sichere Adressen, verkaufte Aktien fehlen', (
   assert.equal(titel(x("newsWert('DE1')")), 'Zweite,Erste');
   assert.equal(x("newsWert('GB3')"), '');
 });
+
+test('Abspaltung: Kaufpreis 0, der Gewinn zählt bei der ursprünglichen Aktie', () => {
+  const x = mitDepot('2026-08-01');
+  x(
+    "WERTE.GB3.von='DE1';WERTE.GB3.z=[];K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'},{id:'v',w:'DE1',s:100,k:28,g:0,d:'2026-07-01',art:'v'},{id:'c',w:'GB3',s:50,k:0,g:0,d:'2025-06-01',art:'k'},{id:'d',w:'GB3',s:50,k:10,g:0,d:'2026-07-01',art:'v'}]",
+  );
+  // 2.000 Dividende, 200 Verlust aus dem Verkauf, 500 aus der Abspaltung
+  const e = x("S.netto=false;ertrag('DE1','k')");
+  nah(e.ein, 3000);
+  nah(e.kurs, 300);
+  nah(e.ges, 2300);
+  assert.equal(x("ertrag('GB3','k')"), null);
+  // nicht doppelt und nicht als fehlend gemeldet
+  const g = x("ertraege('g')");
+  nah(g.ges, 2300);
+  assert.equal(g.ohne.length, 0);
+  // die 500 Euro sind steuerpflichtig, der Verlust von 200 zählt dagegen: 300 × 26,375 %
+  nah(x("S.netto=true;ertrag('DE1','k').st"), 79.125);
+  assert.match(x("S.wert='GB3';V.wert(alle())"), /durch eine Abspaltung ohne Kaufpreis.*Muster AG/s);
+  assert.match(x("S.wert='DE1';V.wert(alle())"), /davon Abspaltung Probe plc/);
+});

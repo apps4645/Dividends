@@ -122,6 +122,7 @@ function renditeFenster(x, p, art, name) {
         [`${j ? 'Dividenden, 12 Monate,' : 'Gezahlte Dividenden'} ${bnWort()}${anteil(e.div)}`, VE(e.div, 2)],
         Math.abs(e.st) >= 0.005 && [stWort(e.st), VE(-e.st, 2)],
         ['Zusammen', VE(e.ges, 2), 1],
+        ...(x && !j ? abspaltZeilen(x, G) : []),
         pa != null && ['Pro Jahr', VZ(pa)],
       ]) +
       (x
