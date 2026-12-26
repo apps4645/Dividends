@@ -20,7 +20,7 @@ export function app(heute = '2026-06-15') {
     location: {},
     navigator: {},
   });
-  for (const d of ['daten', 'rechnen', 'mosaik', 'ansichten', 'auswertung', 'airtable', 'detail'])
+  for (const d of ['daten', 'rechnen', 'mosaik', 'ansichten', 'auswertung', 'airtable', 'detail', 'detail-depot'])
     vm.runInContext(lies(`js/${d}.js`), c, { filename: d + '.js' });
   return (code) => vm.runInContext(code, c);
 }

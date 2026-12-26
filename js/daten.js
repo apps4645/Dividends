@@ -5,9 +5,12 @@
 const BASIS = 'appM0aYNN0tbdqS6Y',
   LS = 'dividenden-v1',
   EINH = { USD: '$', EUR: '€', Pence: 'Pence' };
-let FX = { '€': 1, $: 1, Pence: 1 },
+// FX: Euro je Einheit heute, FX_ALT: Verlauf in Einheiten je Euro
+let FX_ALT = {},
+  FX = { '€': 1, $: 1, Pence: 1 },
   WERTE = {},
   HIN = {},
+  INDEX = [],
   KURSE = { tag: '', alt: 0 },
   KURSINFO = '',
   TOKEN = '',
@@ -20,13 +23,38 @@ const kursText = () =>
     ? `Schlusskurse vom ${tagLang(KURSE.tag)}${KURSE.alt ? `, einzelne noch vom ${tagLang(KURSE.alt)}` : ''}`
     : 'Noch keine Kurse';
 const istTag = (x) => /^\d{4}-\d\d-\d\d$/.test(x || '');
-function uebernimm(d) {
-  const fx = { '€': 1 };
-  for (const z of d.fx) {
-    if (z['Währung'] === 'USD' && z['Kurs je Euro'] > 0) fx.$ = 1 / z['Kurs je Euro'];
-    if (z['Währung'] === 'GBP' && z['Kurs je Euro'] > 0) fx.Pence = 1 / z['Kurs je Euro'] / 100;
+// Zeilen „2026-12-23: 111,4“ -> [[Tageszahl, Wert], …]
+const TAG = (d) => Date.parse(d + 'T12:00Z') / 864e5;
+const verlauf = (text) =>
+  [...String(text || '').matchAll(/(20\d\d-\d\d-\d\d): *([\d.,]+)/g)].map((m) => [TAG(m[1]), num(m[2])]);
+// Stand eines Verlaufs [[Tag, Wert], …] an einem Tag, zwischen zwei Wochenwerten gleichmäßig verteilt. Vor dem Beginn gibt es keinen.
+function standAm(l, t) {
+  let u = 0,
+    o = l.length;
+  while (u < o) {
+    const m = (u + o) >> 1;
+    if (l[m][0] < t) u = m + 1;
+    else o = m;
   }
-  if (!fx.$ || !fx.Pence) throw Error('In der Tabelle „Wechselkurse“ fehlen USD oder GBP.');
+  if (u === l.length) return l.at(-1)[1];
+  if (!u) return l[0][0] - t > 7 ? null : l[0][1];
+  const [a, x] = l[u - 1],
+    [b, y] = l[u];
+  return x * Math.pow(y / x, (t - a) / (b - a));
+}
+const vorEinemJahr = (tag) => tag.slice(0, 4) - 1 + tag.slice(4);
+// Was eine Einheit der Währung an einem Tag in Euro wert war. Für heute und später gilt der aktuelle EZB-Kurs.
+const inEuro = (tag, u) => {
+  const l = FX_ALT[u];
+  if (!l?.length || TAG(tag) >= l.at(-1)[0]) return FX[u];
+  return 1 / (standAm(l, TAG(tag)) ?? l[0][1]) / (u === 'Pence' ? 100 : 1);
+};
+function uebernimm(d) {
+  const [usd, gbp] = ['USD', 'GBP'].map((c) => d.fx.find((z) => z['Währung'] === c && z['Kurs je Euro'] > 0));
+  if (!usd || !gbp) throw Error('In der Tabelle „Wechselkurse“ fehlen USD oder GBP.');
+  if (!d.aktien.some((a) => a.ISIN && a.Aktie)) throw Error('In der Tabelle „Aktien“ steht noch nichts.');
+  FX = { '€': 1, $: 1 / usd['Kurs je Euro'], Pence: 1 / gbp['Kurs je Euro'] / 100 };
+  FX_ALT = { $: verlauf(usd.Verlauf), Pence: verlauf(gbp.Verlauf) };
   const W = {},
     H = {},
     name = {},
@@ -35,7 +63,7 @@ function uebernimm(d) {
     const id = String(a.ISIN || '').trim(),
       u = EINH[a['Kurswährung']];
     if (!id || !a.Aktie || !u) continue;
-    const f = fx[u],
+    const f = FX[u],
       zeilen = String(a['Auffällig'] || '')
         .split('\n')
         .map((x) => x.trim())
@@ -51,7 +79,7 @@ function uebernimm(d) {
       b: a.Branche || '',
       u,
       kurs: (a.Kurs || 0) * f,
-      alt: a.Vorjahreskurs > 0 ? a.Vorjahreskurs * f : 0,
+      alt: a.Vorjahreskurs > 0 && istTag(a.Kurstag) ? a.Vorjahreskurs * inEuro(vorEinemJahr(a.Kurstag), u) : 0,
       gw: a['Gewinn erwartet'] > 0 ? a['Gewinn erwartet'] * f : 0,
       art: a.Gewinnart && a.Gewinnart !== 'Gewinn' ? a.Gewinnart : '',
       q: +a.Quellensteuer || 0,
@@ -65,7 +93,8 @@ function uebernimm(d) {
       z: [],
     };
     // Zeilen „2024: 28,79“. Fehlt das Vorjahr, dient im Dezember der Kurs von vor einem Jahr.
-    for (const m of String(a.Jahresendkurse || '').matchAll(/(20\d\d): *([\d.,]+)/g)) W[id].je[m[1]] = num(m[2]) * f;
+    for (const m of String(a.Jahresendkurse || '').matchAll(/(20\d\d): *([\d.,]+)/g))
+      W[id].je[m[1]] = num(m[2]) * inEuro(m[1] + '-12-31', u);
     if (W[id].alt && /-12-/.test(a.Kurstag)) W[id].je[a.Kurstag.slice(0, 4) - 1] ||= W[id].alt;
     name[a.Aktie.trim().toLowerCase()] = id;
     if (a.Kurs > 0 && istTag(a.Kurstag)) T.push(a.Kurstag);
@@ -85,13 +114,24 @@ function uebernimm(d) {
     w.z.push([z['Ex-Tag'], z.Zahltag, z.Betrag, z.Status === 'geschätzt' ? 's' : '', u]);
   }
   for (const w of Object.values(W)) w.z.sort((a, b) => (a[1] < b[1] ? -1 : 1));
-  if (!Object.keys(W).length) throw Error('In der Tabelle „Aktien“ steht noch nichts.');
-  FX = fx;
   WERTE = W;
   HIN = H;
   T.sort();
   KURSE = { tag: T.at(-1) || '', alt: T.length && T[0] < T.at(-1) ? T[0] : 0 };
-  KURSINFO = `1 € = ${de(1 / fx.Pence / 100, 5)} £ und ${de(1 / fx.$, 4)} $`;
+  KURSINFO = `1 € = ${de(gbp['Kurs je Euro'], 5)} £ und ${de(usd['Kurs je Euro'], 4)} $`;
+  INDEX = (d.vgl || [])
+    .map((z) => ({
+      n: String(z.Index || ''),
+      etf: z.ETF || '',
+      l: verlauf(z.Kurse),
+    }))
+    .filter((z) => z.n && z.l.length > 1);
+  // Gezeigt werden bis zu fünf Jahre: höchstens zwei in die Zukunft und nur, solange es Dividenden dafür gibt
+  const dieses = +heute.slice(0, 4),
+    letztes = Math.max(0, ...d.div.map((z) => +String(z.Zahltag).slice(0, 4) || 0));
+  J1 = Math.max(dieses, Math.min(dieses + 2, letztes));
+  J0 = Math.max(2024, J1 - 4);
+  S.jahr = Math.min(J1, Math.max(J0, S.jahr));
   DATEN = d;
 }
 const M = [
@@ -129,13 +169,13 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.1';
-const J0 = 2024,
+const VERSION = '2.2';
+// Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
+let J0 = 2024,
   J1 = 2028;
 let S = {
   tab: 'start',
-  jahr: Math.min(J1, Math.max(J0, +heute.slice(0, 4))),
-  mon: +heute.slice(5, 7),
+  jahr: +heute.slice(0, 4),
   wert: null,
   netto: false,
 };

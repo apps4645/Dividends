@@ -204,7 +204,16 @@ const V = {
       jetzt = +heute.slice(0, 4),
       bez = kauf ? 'an deinem durchschnittlichen Kaufkurs' : j < jetzt ? `am Kurs Ende ${j}` : 'am heutigen Kurs';
     return `<section class="ganz"><h2 style="font-weight:500;font-size:16px;margin:0">${P.length} Werte im Depot</h2><div class="gross">${eur(v, 0)}</div><p style="margin-top:6px">${P.some((p) => p.ohne) ? 'Kaufkurse fehlen noch' : eur(c, 0) + ' eingesetzt, ' + (v >= c ? 'plus ' : 'minus ') + eur(Math.abs(v - c), 0)}</p><p class="mu">${kursText()}, umgerechnet in Euro.</p><button class="b" data-a="zuana" style="margin-top:12px">Depot auswerten</button></section>
-  <section class="ganz"><div class="fl" style="margin-bottom:12px"><h2 style="margin:0;font-size:22px">Dividendenrendite ${j}</h2>${bn()}</div>${jahre()}<div class="jahre" role="group" aria-label="Dividende gemessen an" style="margin-top:8px"><button data-a="bezug" data-v="kurs" aria-pressed="${!kauf}">${j < jetzt ? 'Auf Jahresendkurs' : 'Auf aktuellen Kurs'}</button><button data-a="bezug" data-v="kauf" aria-pressed="${kauf}">Auf Kaufkurs</button></div>
+  <section class="ganz"><div class="fl" style="margin-bottom:12px"><h2 style="margin:0;font-size:22px">Dividendenrendite ${j}</h2>${bn()}</div>${jahre()}${wahl(
+    'bezug',
+    'Dividende gemessen an',
+    kauf ? 'kauf' : 'kurs',
+    [
+      ['kurs', j < jetzt ? 'Auf Jahresendkurs' : 'Auf aktuellen Kurs'],
+      ['kauf', 'Auf Kaufkurs'],
+    ],
+    'margin-top:8px',
+  )}
   <p class="les" style="margin-top:12px">${mit.length ? `Im Schnitt <b>${PZ(ges)}</b>, ${bnWort()}, gemessen ${bez}.` : `Für ${j} fehlen noch die Kurse.`}${
     mit.length && mit.length < P.length
       ? ` Ohne ${esc(

@@ -1,7 +1,8 @@
 // Hält die App vollständig auf dem Gerät: Sie startet ohne auf das Netz zu warten und läuft auch offline.
 // Eine neue Version wird im Hintergrund geladen und erst auf „uebernehmen“ aktiv. Airtable-Daten laufen nie hierüber.
-const VERSION = '2.1',
-  SPEICHER = 'app-' + VERSION;
+const VERSION = '2.2',
+  NAME = 'dividenden-',
+  SPEICHER = NAME + VERSION;
 const DATEIEN = [
   './',
   'index.html',
@@ -18,10 +19,15 @@ const DATEIEN = [
   'js/auswertung.js',
   'js/airtable.js',
   'js/detail.js',
+  'js/detail-depot.js',
   'js/version.js',
   'js/dialoge.js',
   'js/start.js',
 ];
+// Andere Apps unter derselben Adresse haben eigene Speicher, die bleiben unberührt. Bis Version 2.1 hießen unsere „app-…“.
+const meiner = async (x) =>
+  x.startsWith(NAME) ||
+  (x.startsWith('app-') && (await (await caches.open(x)).keys())[0]?.url.startsWith(self.registration.scope));
 self.addEventListener('install', (e) =>
   e.waitUntil(caches.open(SPEICHER).then((c) => c.addAll(DATEIEN.map((d) => new Request(d, { cache: 'reload' }))))),
 );
@@ -32,7 +38,7 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     caches
       .keys()
-      .then((k) => Promise.all(k.filter((x) => x.startsWith('app-') && x !== SPEICHER).map((x) => caches.delete(x))))
+      .then((k) => Promise.all(k.map(async (x) => x !== SPEICHER && (await meiner(x)) && caches.delete(x))))
       .then(() => self.clients.claim()),
   ),
 );

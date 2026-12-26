@@ -2,10 +2,22 @@
 // Gemeinsame Bausteine und die Ansichten Analyse, Ausblick und Aktie. Übersicht, Kalender und Depot stehen in mosaik.js.
 
 // ---- Ansichten ----
+// Umschalter: Klick-Aktion, Beschriftung für Vorleseprogramme, gewählter Wert, [[Wert, Name], …]
+const wahl = (aktion, was, gewaehlt, liste, stil = '') =>
+  `<div class="jahre" role="group" aria-label="${was}"${stil && ` style="${stil}"`}>${liste.map(([v, n]) => `<button type="button" data-a="${aktion}" data-v="${v}" aria-pressed="${v === gewaehlt}">${n}</button>`).join('')}</div>`;
 const bn = () =>
-  `<div class="jahre" role="group" aria-label="Brutto oder netto"><button data-a="bn" data-v="" aria-pressed="${!S.netto}">Brutto</button><button data-a="bn" data-v="1" aria-pressed="${S.netto}">Netto</button></div>`;
+  wahl('bn', 'Brutto oder netto', S.netto ? 1 : '', [
+    ['', 'Brutto'],
+    [1, 'Netto'],
+  ]);
+const JAHRE = () => Array.from({ length: J1 - J0 + 1 }, (_, i) => J0 + i);
 const jahre = () =>
-  `<div class="jahre" role="group" aria-label="Jahr">${[0, 1, 2, 3, 4].map((i) => `<button data-a="jahr" data-v="${J0 + i}" aria-pressed="${S.jahr === J0 + i}">${J0 + i}</button>`).join('')}</div>`;
+  wahl(
+    'jahr',
+    'Jahr',
+    S.jahr,
+    JAHRE().map((j) => [j, j]),
+  );
 const zz = (z, l) =>
   `<button class="zeile" data-a="wert" data-v="${esc(z.id)}"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">${dat(z.pay, l)}, ${WORT[z.st]}, ${de(z.s_, 0)} × ${de(z.dps, 3)} €</span></span><b>${eur(z.v)}</b></button>`;
 const leer = `<section class="ganz"><h1>Noch keine Käufe</h1><p style="margin:10px 0 16px">Trag deinen ersten Kauf ein, dann erscheinen hier deine Dividenden.</p><button class="b v" data-a="neu">Kauf eintragen</button></section>`;
@@ -15,10 +27,10 @@ const legende = () =>
 const steuerTeil = (L) =>
   `<section><h2>Steuern ${S.jahr}</h2>${[['Dividenden brutto', 'brutto', 1], ['davon steuerfrei durch Pauschbetrag', 'frei', 1], ...(sum(L, 'teil') ? [['davon steuerfrei bei Fonds (Teilfreistellung)', 'teil', 1]] : []), ...(sum(L, 'quelle') ? [['Quellensteuer im Ausland, 15 %', 'quelle', -1]] : []), [sum(L, 'quelle') ? 'Kapitalertragsteuer, Rest auf 25 %' : 'Kapitalertragsteuer, 25 %', 'kest', -1], ['Solidaritätszuschlag, 5,5 % davon', 'soli', -1], ...(E.ki ? [['Kirchensteuer, ' + de(E.ki * 100, 0) + ' %', 'kirche', -1]] : [])].map(([n, q, f]) => `<div class="zeile"><span>${n}</span><span>${f < 0 && sum(L, q) ? '− ' : ''}${eur(sum(L, q))}</span></div>`).join('')}<div class="zeile"><b>Netto</b><b>${eur(sum(L, 'netto'))}</b></div><button class="b" data-a="ein">Steuern einstellen</button></section>`;
 const rechenTeil = () =>
-  `<section><h2>Womit gerechnet wird</h2><p class="mu">Alle Jahre sind mit den heutigen EZB-Kursen umgerechnet: ${KURSINFO}. Deine Bank hat früher andere Kurse genommen.${K.some((k) => k.an) ? ' Bei einigen Käufen ist der Kauftag angenommen. Tippe im Depot auf einen Wert, um das zu ändern.' : ''}</p></section>`;
+  `<section><h2>Womit gerechnet wird</h2><p class="mu">Gezahlte Dividenden sind mit dem Wechselkurs vom Zahltag umgerechnet, alles andere mit den heutigen EZB-Kursen: ${KURSINFO}. Deine Bank nimmt leicht andere Kurse.${K.some((k) => k.an) ? ' Bei einigen Käufen ist der Kauftag angenommen. Tippe im Depot auf einen Wert, um das zu ändern.' : ''}</p></section>`;
 Object.assign(V, {
   ausblick(A) {
-    const Y = [0, 1, 2, 3, 4].map((i) => J0 + i),
+    const Y = JAHRE(),
       G = Y.map((y) => A.filter((z) => z.pay.startsWith(y))),
       mx = Math.max(1, ...G.map((l) => sum(l)));
     const dieses = Math.min(J1, Math.max(J0, +heute.slice(0, 4))),
@@ -109,7 +121,16 @@ Object.assign(V, {
   <section><h2>Wie läuft das Jahr?</h2><p class="les">Bis Ende ${M[km]}: <b>${eur(k1[km], 0)}</b>${hat ? `, ein Jahr zuvor ${eur(k0[km], 0)}` : ''}. Tippe auf einen Monat.</p>
   <svg class="ku" viewBox="0 0 350 196" role="img" aria-label="Aufgelaufene Dividenden ${J}: ${eur(k1[11], 0)} bis Dezember${hat ? `, Vorjahr ${eur(k0[11], 0)}` : ''}"><path d="M0 170H350" stroke="var(--rand)" stroke-width="1.5"/>${hat ? `<path d="${linie(k0)}" fill="none" stroke="var(--grau)" stroke-width="2" stroke-dasharray="5 4"/>` : ''}<path d="${linie(k1)}" fill="none" stroke="var(--akz)" stroke-width="2.5" stroke-linejoin="round"/><path d="M${X(km)} 12V170" stroke="var(--ann)" stroke-width="1.5"/>${hat ? `<circle cx="${X(km)}" cy="${Yk(k0[km])}" r="4" fill="var(--grau)"/>` : ''}<circle cx="${X(km)}" cy="${Yk(k1[km])}" r="5" fill="var(--akz)" stroke="var(--bg)" stroke-width="2"/>${M.map((m, i) => `<text x="${X(i)}" y="190" text-anchor="middle">${m[0]}</text><rect data-a="km" data-v="${i}" x="${X(i) - 15}" y="0" width="30" height="196" fill="transparent" style="cursor:pointer"/>`).join('')}</svg>
   <div class="leg"><span><i style="background:var(--akz);height:4px"></i>${J}</span>${hat ? `<span><i style="height:0;border-radius:0;border-top:2px dashed var(--grau)"></i>${J - 1}</span>` : ''}</div><button class="b" data-a="det" data-v="bis|${km}" style="margin-top:12px">Bis ${M[km]} aufschlüsseln</button></section>
-  <section><h2>Woher kommt das Geld?</h2><div class="jahre" role="group" aria-label="Aufteilung" style="margin-bottom:12px"><button data-a="auf" data-v="b" aria-pressed="${S.auf !== 'w'}">Branche</button><button data-a="auf" data-v="w" aria-pressed="${S.auf === 'w'}">Währung</button></div>
+  <section><h2>Woher kommt das Geld?</h2>${wahl(
+    'auf',
+    'Aufteilung',
+    S.auf === 'w' ? 'w' : 'b',
+    [
+      ['b', 'Branche'],
+      ['w', 'Währung'],
+    ],
+    'margin-bottom:12px',
+  )}
   ${kacheln(
     gruppenK(P, S.auf === 'w' ? 'w' : 'b', 'div', 'dg', (v) => eur(v, 0)),
     300,
@@ -128,7 +149,7 @@ Object.assign(V, {
     const p = pos(id),
       T = termine(id),
       Z = A.filter((z) => z.id === id),
-      Y = [0, 1, 2, 3, 4].map((i) => J0 + i),
+      Y = JAHRE(),
       js = Y.map((y) => T.filter((t) => t.pay.startsWith(y))),
       h = (l) => l.reduce((a, t) => a + t.dps, 0),
       mx = Math.max(0.01, ...js.map(h));
@@ -137,9 +158,10 @@ Object.assign(V, {
     return `<section class="ganz kopf" style="${fb(id).slice(1)}"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${!(p.s > 0) ? 'verkauft' : js[2].length ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[js[2].length] || js[2].length + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
   ${p.s > 0 ? `<section><div class="kachel"><div>Bestand<b>${de(p.s, p.s % 1 ? 2 : 0)} Stück</b></div><div>Ø Kaufkurs<b>${p.ohne ? 'fehlt' : eur(p.s ? p.o / p.s : 0)}</b></div><div>Dividendenrendite ${S.jahr} auf Kaufkurs, ${bnWort()}<b>${p.ohne ? 'offen' : PZ((vor * p.s) / p.o)}</b></div><div>Dividendenrendite ${S.jahr} auf Kurs, ${bnWort()}<b>${kursJahr(w, S.jahr) ? PZ(vor / kursJahr(w, S.jahr)) : 'offen'}</b></div></div></section>` : `<section><p>Du hast alle Aktien verkauft. Was sie dir gebracht haben, steht hier drunter.</p></section>`}
   ${(() => {
-    const k = ertrag(id, 'k'),
-      j = ertrag(id, 'j'),
-      pa = k ? proJahr([id]) : null;
+    const G = grundlage(),
+      k = ertrag(id, 'k', G),
+      j = ertrag(id, 'j', G),
+      pa = k ? proJahr([id], G) : null;
     return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Total Return</h2>${bn()}</div><div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button>${p.s > 0 ? `<button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button>` : ''}</div>${k ? `<div class="zeile" style="margin-top:12px"><span>${k.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'} seit Kauf</span><span>${VE(k.kurs, 2)}</span></div><div class="zeile"><span>Gezahlte Dividenden ${bnWort()}</span><span>${VE(k.div, 2)}</span></div>${stZeile(k.st, 2)}<div class="zeile"><b>Zusammen</b><b>${VE(k.ges, 2)}</b></div>${pa == null ? '' : `<div class="zeile"><span>Rendite pro Jahr</span><span>${VZ(pa)}</span></div>`}${trHinweis('k', [], id)}` : '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'}</section>`;
   })()}
   <section><h2>Dividende je Aktie in €, brutto</h2><div class="sb">${js
@@ -175,7 +197,7 @@ Object.assign(V, {
           (t) => t.pay.startsWith(y),
         )
           .map((t) => {
-            const z = Z.find((q) => q.pay === t.pay);
+            const z = Z.find((q) => q.pay === t.pay && q.ex === t.ex && q.dps === t.dps);
             return `<div class="zeile"><span>${dat(t.pay)}, ${WORT[status(t)]}<br><span class="mu">${t.p ? de(t.p, +(t.p * 100).toFixed(4) % 1 && t.u !== 'Pence' ? 4 : 2) + ' ' + t.u + ', ' : ''}Ex-Tag ${dat(t.ex)}</span></span><b>${z ? eur(z.v) : 'nicht im Depot'}</b></div>`;
           })
           .join('')}</details>`,
@@ -194,6 +216,9 @@ function zeig() {
       ? `<section class="ganz fl"><span>Version ${esc(NEU)} der App ist da.</span><button class="b v" data-a="app">Aktualisieren</button></section>`
       : '') +
     (meldung ? `<p class="mu ganz" role="status">${esc(meldung)}</p>` : '') +
+    (KURSE.tag && TAG(heute) - TAG(KURSE.tag) > 7
+      ? `<p class="mu ganz">Die Kurse sind vom ${tagLang(KURSE.tag)}. Der tägliche Abruf bei GitHub läuft anscheinend nicht.</p>`
+      : '') +
     (!DATEN && !TOKEN ? erst : ids().length ? V[S.tab](A) : leer) +
     (DATEN && fehlt()
       ? `<p class="mu ganz">${fehlt()} deiner Werte stehen nicht in der Tabelle „Aktien“ und fehlen hier.</p>`

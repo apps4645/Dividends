@@ -159,10 +159,17 @@ function abgleich(voll) {
     });
   return lauf;
 }
-// Aktien, Dividenden und Wechselkurse gleichzeitig. Airtable erlaubt fünf Abfragen je Sekunde, das bleibt darunter.
+// Hochzählen, wenn eine neue App-Version andere Felder aus Airtable braucht. Dann lädt sie gleich nach dem Update neu.
+const FORM = 1;
+const veraltet = () => DATEN?.form !== FORM || new Date(DATEN.zeit).toDateString() !== new Date().toDateString();
+// Aktien, Dividenden, Wechselkurse und Indizes gleichzeitig. Airtable erlaubt fünf Abfragen je Sekunde, das bleibt darunter.
 async function ladeStamm() {
-  const [aktien, div, fx] = await Promise.all(['Aktien', 'Dividenden', 'Wechselkurse'].map(tabelle));
-  uebernimm({ aktien, div, fx, zeit: Date.now() });
+  const [aktien, div, fx, vgl] = await Promise.all([
+    ...['Aktien', 'Dividenden', 'Wechselkurse'].map(tabelle),
+    // ohne diese Tabelle fehlt nur der Vergleich mit den Indizes
+    tabelle('Vergleich').catch(() => DATEN?.vgl || []),
+  ]);
+  uebernimm({ aktien, div, fx, vgl, zeit: Date.now(), form: FORM });
 }
 async function einmal(voll) {
   if (!TOKEN) return;
@@ -172,9 +179,8 @@ async function einmal(voll) {
     zeig();
   }
   try {
-    if (voll || !DATEN || Date.now() - DATEN.zeit > 12 * 36e5) {
-      await ladeStamm();
-    }
+    // Kurse kommen einmal am Tag, spät abends
+    if (voll || veraltet()) await ladeStamm();
     while (OFFEN.length) {
       const o = OFFEN[0],
         rid = await senden(o);
@@ -230,10 +236,10 @@ function verbinden() {
   bereit = true;
   zeig();
   navigator.storage?.persist?.().catch(() => {});
-  // Käufe höchstens alle 5 Minuten, Kurse und Dividenden zweimal am Tag: so reicht das kostenlose Airtable-Kontingent
+  // Käufe höchstens alle 5 Minuten, Kurse und Dividenden einmal am Tag: so reicht das kostenlose Airtable-Kontingent
   const pruef = () => {
     if (datumHeute() !== heute && !$('#d').open) return location.reload();
-    if (TOKEN && (OFFEN.length || !DATEN || Date.now() - TZEIT > 3e5)) abgleich();
+    if (TOKEN && (OFFEN.length || veraltet() || Date.now() - TZEIT > 3e5)) abgleich();
   };
   pruef();
   document.addEventListener('visibilitychange', () => {

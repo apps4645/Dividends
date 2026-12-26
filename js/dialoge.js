@@ -23,7 +23,7 @@ function kauf(k) {
   $('#d').innerHTML = `<form id="kf"><h1 style="font-size:26px">${F.neu ? 'Kauf eintragen' : 'Kauf ändern'}</h1>
   <label class="f">Wert<select id="fw">${Object.entries(WERTE)
     .sort((a, b) => a[1].n.localeCompare(b[1].n))
-    .map(([k, w]) => `<option value="${k}">${esc(w.n)}</option>`)
+    .map(([k, w]) => `<option value="${esc(k)}">${esc(w.n)}</option>`)
     .join(
       '',
     )}${own.map((o) => `<option value="${esc(o)}">${esc(holeWert(o).n)}</option>`).join('')}<option value="+">Anderer Wert</option></select></label>
@@ -70,13 +70,10 @@ function speichern(e) {
   if (!(s > 0 && k >= 0)) return (f.textContent = 'Bitte die Stückzahl als Zahl über 0 eintragen.');
   const n = { w: $('#fw').value, s, k, g: num($('#fg').value), d: $('#fd').value, art: $('#fa').value };
   if (!n.d) return (f.textContent = 'Bitte ein Datum wählen.');
-  if (n.art === 'v') {
-    const rest = K.filter((x) => x.w === n.w && x.id !== F.id && x.d <= n.d).reduce(
-      (a, x) => a + (x.art === 'v' ? -x.s : x.s),
-      0,
-    );
-    if (rest < s) return (f.textContent = `An diesem Tag hast du nur ${de(rest, 0)} Stück.`);
-  }
+  // auch die bisherige Aktie prüfen, falls der Eintrag einer anderen zugeordnet wird
+  const danach = [...K.filter((x) => x.id !== F.id), n],
+    leer = zuVielVerkauft(danach, n.w) || zuVielVerkauft(danach, F.w);
+  if (leer) return (f.textContent = `Das passt nicht: Am ${dat(leer, 1)} wären mehr Stücke verkauft, als du hattest.`);
   if (o) {
     if (!$('#on').value.trim() || !(num($('#od').value) > 0) || !F.mon.length)
       return (f.textContent = 'Bitte Name, Dividende und mindestens einen Zahlmonat angeben.');
@@ -93,7 +90,8 @@ function speichern(e) {
   }
   const id = F.id;
   const rid = K.find((x) => x.id === id)?.rid,
-    neu = { ...n, id, ...(rid ? { rid } : {}) };
+    // „angenommen“ bleibt stehen, solange der Tag derselbe ist
+    neu = { ...n, id, ...(rid ? { rid } : {}), ...(F.an && F.d === n.d ? { an: 1 } : {}) };
   K = [...K.filter((x) => x.id !== id), neu];
   $('#d').close();
   zeig();
@@ -215,13 +213,17 @@ function einst() {
   <h2>Airtable</h2><div style="display:grid;gap:8px"><button type="button" class="b" data-a="aktu">Daten aktualisieren</button><p class="mu" id="est">${stand()}</p><button type="button" class="b" data-a="pruef">Verbindung prüfen</button><div class="pruef" id="erg" role="status"></div></div>
   <label class="f">Airtable-Schlüssel<input id="eto" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(TOKEN)}"></label>
   <h2>Aussehen</h2>
-  <div role="group" aria-label="Farben"><b>Farben</b><div class="jahre" style="margin-top:6px">${[
-    ['auto', 'Auto'],
-    ['hell', 'Hell'],
-    ['dunkel', 'Dunkel'],
-  ]
-    .map(([v, n]) => `<button type="button" data-a="modus" data-v="${v}" aria-pressed="${E.modus === v}">${n}</button>`)
-    .join('')}</div></div>
+  <div><b>Farben</b>${wahl(
+    'modus',
+    'Farben',
+    E.modus,
+    [
+      ['auto', 'Auto'],
+      ['hell', 'Hell'],
+      ['dunkel', 'Dunkel'],
+    ],
+    'margin-top:6px',
+  )}</div>
   <h2>Steuern</h2><label class="f">Sparer-Pauschbetrag (Freistellungsauftrag) in €<input id="efr" inputmode="numeric" value="${E.frei}"></label><label class="sch"><input type="checkbox" id="eka" ${E.ki ? 'checked' : ''}>Kirchensteuer abziehen</label><label class="f" id="ekl" ${E.ki ? '' : 'hidden'}>Satz<select id="eki"><option value="0.09">9 %, meiste Länder</option><option value="0.08">8 %, Bayern und BW</option></select></label>
   <p class="mu">Netto zieht 25 % Kapitalertragsteuer, 5,5 % Solidaritätszuschlag darauf und Kirchensteuer ab, sobald der Freistellungsauftrag verbraucht ist. Ausländische Quellensteuer rechnet die App so an, wie sie je Aktie in Airtable steht. Bei Aktienfonds und ETFs bleiben 30 % der Ausschüttung steuerfrei. Es gilt für ein Privatdepot und ersetzt keine Steuerberatung.</p><button class="b v" style="height:52px">Fertig</button></form>`;
   $('#eki').value = String(E.ki || 0.09);

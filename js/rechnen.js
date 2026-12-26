@@ -3,36 +3,23 @@
 
 // ---- Rechnen ----
 const eigen = (k) => ({ n: k.name, kurs: k.kurs || k.k, z: null, dps: k.dps, mon: k.mon || [] });
-const holeWert = (id) =>
-  WERTE[id] ||
-  (() => {
-    const k = K.find((x) => x.w === id && x.name);
-    return k ? eigen(k) : null;
-  })();
+const holeWert = (id) => {
+  if (WERTE[id]) return WERTE[id];
+  const k = K.find((x) => x.w === id && x.name);
+  return k ? eigen(k) : null;
+};
 const ids = () => [...new Set(K.map((k) => k.w))].filter(holeWert);
 const fehlt = () => new Set(K.map((k) => k.w)).size - ids().length;
 // Werte, von denen heute noch Aktien im Depot liegen, und solche, die ganz verkauft sind
 const aktiv = () => ids().filter((id) => bestand(id) > 0);
 const verkauft = () => ids().filter((id) => !(bestand(id) > 0));
-// EZB-Jahresdurchschnitt je Euro (Dollar, Pfund) für Jahre vor dem Kalender der App. Ab 2024 gilt der heutige Kurs.
-const ALTKURS = {
-  2019: [1.1195, 0.87777],
-  2020: [1.1422, 0.8897],
-  2021: [1.1827, 0.8596],
-  2022: [1.053, 0.85276],
-  2023: [1.0813, 0.86979],
-};
-const fxAm = (tag, u) => {
-  const a = ALTKURS[tag.slice(0, 4)];
-  return a && u === '$' ? 1 / a[0] : a && u === 'Pence' ? 1 / a[1] / 100 : FX[u];
-};
 function termine(id) {
   const w = holeWert(id);
   if (!w) return [];
   if (w.z)
     return w.z
       .filter((z) => !(w.ab && E.ueb && z[1] >= w.ab))
-      .map(([ex, pay, p, s, u]) => ({ ex, pay, p, dps: p * fxAm(pay, u || w.u), s, u: u || w.u }));
+      .map(([ex, pay, p, s, u]) => ({ ex, pay, p, dps: p * inEuro(pay, u || w.u), s, u: u || w.u }));
   const r = [];
   for (let j = J0; j <= J1; j++)
     for (const m of w.mon) {
@@ -41,9 +28,18 @@ function termine(id) {
     }
   return r;
 }
+// Käufe und Verkäufe der Zeit nach, am selben Tag Käufe zuerst
+const inReihe = (l) => {
+  const wann = (k) => k.d + (k.art === 'v' ? 1 : 0);
+  return [...l].sort((a, b) => (wann(a) < wann(b) ? -1 : wann(a) > wann(b) ? 1 : 0));
+};
+// Betrag einer Transaktion auf dem Konto: Käufe minus, Verkäufe plus, Gebühren gehen immer ab
+const konto = (k) => (k.art === 'v' ? k.s * k.k : -k.s * k.k) - (k.g || 0);
 const bestand = (id, tag) =>
   K.filter((k) => k.w === id && (!tag || k.d < tag)).reduce((a, k) => a + (k.art === 'v' ? -k.s : k.s), 0);
 const status = (t) => (t.pay <= heute ? 'paid' : t.s ? 'est' : 'ann');
+// bis 2022 lag der Pauschbetrag bei 801 statt 1.000 Euro
+const pauschbetrag = (jahr) => (jahr < '2023' ? E.frei * 0.801 : E.frei);
 function alle(ab = J0 + '') {
   const r = [];
   for (const id of ids())
@@ -57,8 +53,7 @@ function alle(ab = J0 + '') {
     topf = {};
   for (const z of r) {
     const j = z.pay.slice(0, 4);
-    // bis 2022 lag der Pauschbetrag bei 801 statt 1.000 Euro
-    rest[j] ??= j < '2023' ? E.frei * 0.801 : E.frei;
+    rest[j] ??= pauschbetrag(j);
     topf[j] ??= 0;
     z.teil = z.brutto * (holeWert(z.id).tf || 0);
     z.frei = Math.min(rest[j], z.brutto - z.teil);
@@ -82,8 +77,7 @@ function pos(id) {
   let s = 0,
     c = 0,
     o = 0;
-  const reihe = (k) => k.d + (k.art === 'v' ? 1 : 0);
-  for (const k of K.filter((x) => x.w === id).sort((a, b) => reihe(a).localeCompare(reihe(b)))) {
+  for (const k of inReihe(K.filter((x) => x.w === id))) {
     if (k.art === 'v') {
       const rest = s > 0 ? Math.max(0, 1 - k.s / s) : 0;
       c *= rest;
@@ -109,12 +103,11 @@ const bnWort = () => (S.netto ? 'netto' : 'brutto');
 // Steuern auf Verkäufe, wie die Bank rechnet: zuerst gekaufte Stücke gelten zuerst als verkauft, Gebühren mindern den Gewinn.
 // Verluste aus Aktien zählen nur gegen Gewinne aus Aktien, im selben Jahr auch rückwirkend, der Rest geht ins nächste Jahr. Fonds haben einen eigenen Topf.
 // Vom Pauschbetrag gilt nur, was die Dividenden des Jahres übrig lassen. Werte ohne Kaufkurs bleiben außen vor.
-function verkaufSteuern(A = alle('2000')) {
+function verkaufSteuern(A) {
   const ohne = new Set(K.filter((k) => !(k.k > 0)).map((k) => k.w)),
     lager = {},
     r = [];
-  const reihe = (k) => k.d + (k.art === 'v' ? 1 : 0);
-  for (const k of [...K].filter((k) => !ohne.has(k.w)).sort((a, b) => reihe(a).localeCompare(reihe(b)))) {
+  for (const k of inReihe(K.filter((k) => !ohne.has(k.w)))) {
     const l = (lager[k.w] ??= []);
     if (k.art !== 'v') {
       l.push({ s: k.s, k: k.k + (k.g || 0) / k.s });
@@ -144,7 +137,7 @@ function verkaufSteuern(A = alle('2000')) {
       topf.f = Math.min(0, topf.f);
       frei = Math.max(
         0,
-        (j < '2023' ? E.frei * 0.801 : E.frei) -
+        pauschbetrag(j) -
           sum(
             A.filter((z) => z.pay.startsWith(j)),
             'frei',
@@ -160,12 +153,17 @@ function verkaufSteuern(A = alle('2000')) {
   }
   return r;
 }
+// Was alle Renditen brauchen: sämtliche Zahlungen seit dem ersten Kauf und, wenn „Netto“ gewählt ist, die Steuern auf Verkäufe
+const grundlage = () => {
+  const A = alle('2000');
+  return { A, steuern: S.netto ? verkaufSteuern(A) : [] };
+};
 // Total Return: Kursgewinn plus gezahlte Dividenden, seit Kauf ('k') oder in einem Jahr ('j'). Netto gehen Steuern auf Dividenden und auf Verkäufe ab.
 // Gibt null zurück, wenn Kaufkurs oder Vorjahreskurs fehlen.
-const vorEinemJahr = () => +heute.slice(0, 4) - 1 + heute.slice(4);
-function ertrag(id, art, A = alle('2000')) {
+function ertrag(id, art, G = grundlage()) {
   const p = pos(id),
     w = p.w;
+  const { A } = G;
   let ein,
     kurs,
     div,
@@ -175,7 +173,7 @@ function ertrag(id, art, A = alle('2000')) {
     if (!w.alt || !(p.s > 0)) return null;
     ein = p.s * w.alt;
     kurs = p.v - ein;
-    const jahr = (z) => z.pay > vorEinemJahr() && z.pay <= heute;
+    const jahr = (z) => z.pay > vorEinemJahr(heute) && z.pay <= heute;
     div =
       p.s *
       termine(id)
@@ -187,47 +185,35 @@ function ertrag(id, art, A = alle('2000')) {
       );
   } else {
     if (p.ohne) return null;
-    const l = (v) => K.filter((k) => k.w === id && (k.art === 'v') === v);
-    ein = l(false).reduce((a, k) => a + k.s * k.k + (k.g || 0), 0);
-    erloes = l(true).reduce((a, k) => a + k.s * k.k - (k.g || 0), 0);
+    const l = K.filter((k) => k.w === id),
+      summe = (v) => l.filter((k) => (k.art === 'v') === v).reduce((a, k) => a + konto(k), 0);
+    ein = -summe(false);
+    erloes = summe(true);
     if (!(ein > 0)) return null;
     kurs = p.v + erloes - ein;
     div = sum(
       A.filter((z) => z.id === id && z.st === 'paid'),
       bnWort(),
     );
-    if (S.netto)
-      st = sum(
-        verkaufSteuern(A).filter((v) => v.id === id),
-        'steuer',
-      );
+    st = sum(
+      G.steuern.filter((v) => v.id === id),
+      'steuer',
+    );
   }
   const ges = kurs + div - st;
   return { id, w, v: p.v, ein, erloes, kurs, div, st, ges, pz: ges / ein };
 }
 // Summe über das Depot ('k', 'j'), die ganz verkauften Werte ('v') oder alles zusammen ('g')
-function ertraege(art) {
-  const A = alle('2000'),
-    l = [],
+function ertraege(art, G = grundlage()) {
+  const l = [],
     ohne = [];
   for (const id of art === 'v' ? verkauft() : art === 'g' ? ids() : aktiv()) {
-    const e = ertrag(id, art, A);
+    const e = ertrag(id, art, G);
     if (e) l.push(e);
     else ohne.push(holeWert(id).n);
   }
   l.sort((a, b) => b.ges - a.ges);
   const g = {
-    v: sum(l, 'v'),
-    ein: sum(l, 'ein'),
-    kurs: sum(l, 'kurs'),
-    div: sum(l, 'div'),
-    st: sum(l, 'st'),
-    ges: sum(l, 'ges'),
-  };
-  g.erloes = l.reduce((a, e) => a + (e.erloes || 0), 0);
-  return {
-    ...g,
-    pz: g.ein ? g.ges / g.ein : null,
     l,
     ohne,
     pa:
@@ -235,12 +221,14 @@ function ertraege(art) {
         ? null
         : proJahr(
             l.map((e) => e.id),
-            A,
+            G,
           ),
   };
+  for (const q of ['v', 'ein', 'erloes', 'kurs', 'div', 'st', 'ges']) g[q] = l.reduce((a, e) => a + (e[q] || 0), 0);
+  g.pz = g.ein ? g.ges / g.ein : null;
+  return g;
 }
 // Rendite pro Jahr: der Zinssatz, mit dem alle Käufe, Verkäufe und Dividenden den heutigen Wert ergeben (interner Zinsfuß)
-const TAG = (d) => Date.parse(d + 'T12:00Z') / 864e5;
 function zinsfuss(F) {
   const t0 = Math.min(...F.map((f) => f[0])),
     wert = (z) => F.reduce((a, [t, b]) => a + b / Math.pow(1 + z, (t - t0) / 365), 0);
@@ -259,19 +247,44 @@ const ersterKauf = (l) =>
   K.filter((k) => l.includes(k.w) && k.art !== 'v')
     .map((k) => k.d)
     .sort()[0];
-function proJahr(l, A = alle('2000')) {
-  // unter einem Jahr wäre die Hochrechnung irreführend
-  if (!l.length || TAG(heute) - TAG(ersterKauf(l)) < 365) return null;
-  return zinsfuss([
-    ...K.filter((k) => l.includes(k.w)).map((k) => [
-      TAG(k.d),
-      k.art === 'v' ? k.s * k.k - (k.g || 0) : -k.s * k.k - (k.g || 0),
-    ]),
-    ...(S.netto ? verkaufSteuern(A) : []).filter((v) => l.includes(v.id)).map((v) => [TAG(v.d), -v.steuer]),
-    ...A.filter((z) => l.includes(z.id) && z.st === 'paid').map((z) => [TAG(z.pay), z.v]),
-    [TAG(heute), l.reduce((a, id) => a + pos(id).v, 0)],
-  ]);
+// Alle Ein- und Auszahlungen: Käufe, Verkäufe, gezahlte Dividenden, netto auch die Steuern auf Verkäufe
+const fluss = (l, G) => [
+  ...K.filter((k) => l.includes(k.w)).map((k) => [TAG(k.d), konto(k)]),
+  ...G.steuern.filter((v) => l.includes(v.id)).map((v) => [TAG(v.d), -v.steuer]),
+  ...G.A.filter((z) => l.includes(z.id) && z.st === 'paid').map((z) => [TAG(z.pay), z.v]),
+];
+// unter einem Jahr wäre die Hochrechnung irreführend
+const zuKurz = (l) => !l.length || TAG(heute) - TAG(ersterKauf(l)) < 365;
+const proJahr = (l, G = grundlage()) =>
+  zuKurz(l) ? null : zinsfuss([...fluss(l, G), [TAG(heute), l.reduce((a, id) => a + pos(id).v, 0)]]);
+// Dasselbe Geld an denselben Tagen in einen Index gesteckt und genauso entnommen: was wäre er heute wert?
+function vergleich(l, G = grundlage()) {
+  const F = fluss(l, G);
+  if (!F.length) return [];
+  const raus = F.reduce((a, f) => a + f[1], 0),
+    vorJahr = TAG(vorEinemJahr(heute));
+  return INDEX.map((x) => {
+    const st = F.map(([t]) => standAm(x.l, t)),
+      jetzt = x.l.at(-1)[1],
+      alt = standAm(x.l, vorJahr);
+    if (st.includes(null)) return null;
+    const v = F.reduce((a, [, b], i) => a - (b * jetzt) / st[i], 0);
+    return {
+      n: x.n,
+      etf: x.etf,
+      tag: new Date(x.l.at(-1)[0] * 864e5).toISOString().slice(0, 10),
+      v,
+      ges: v + raus,
+      pa: zuKurz(l) ? null : zinsfuss([...F, [TAG(heute), v]]),
+      jahr: alt ? jetzt / alt - 1 : null,
+    };
+  }).filter(Boolean);
 }
+// Erster Tag, an dem mehr verkauft als gekauft wäre, sonst undefined
+const zuVielVerkauft = (l, id) => {
+  let s = 0;
+  return inReihe(l.filter((k) => k.w === id)).find((k) => (s += k.art === 'v' ? -k.s : k.s) < -1e-9)?.d;
+};
 const angenommen = (id) => K.some((k) => (!id || k.w === id) && k.an);
 
 const gruppe = (w, art) =>

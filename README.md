@@ -10,13 +10,13 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 | `js/rechnen.js`                       | Bestand, Termine, Steuern. Zeichnet nichts                        |
 | `js/ansichten.js`, `js/auswertung.js` | Analyse, Ausblick, Aktie, Depotauswertung                         |
 | `js/mosaik.js`                        | Farben, Kacheln, Übersicht, Kalender, Depot                       |
-| `js/detail.js`                        | Detailfenster zu Balken und Kennzahlen                            |
+| `js/detail.js`, `js/detail-depot.js`  | Detailfenster, je Fenster eine Funktion in `FENSTER`              |
 | `js/airtable.js`                      | Speichern auf dem Gerät, Abgleich mit Airtable samt Warteschlange |
 | `js/dialoge.js`, `js/version.js`      | Kauf eintragen, Einstellungen, App-Aktualisierung                 |
 | `js/start.js`                         | Klicks und Programmstart, wird zuletzt geladen                    |
 | `css/`                                | `basis.css` für alles, `mosaik.css` für Kacheln und Kalender      |
 | `sw.js`                               | hält die App auf dem Gerät bereit                                 |
-| `kurse.mjs`                           | täglicher Lauf bei GitHub: Kurse und Wechselkurse nach Airtable   |
+| `kurse.mjs`                           | täglicher Lauf bei GitHub: Kurse, Indizes, Wechselkurse           |
 
 Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge aus `index.html` geladen.
 
@@ -24,6 +24,7 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 
 1. Ändern, dann `node --test` laufen lassen.
 2. `node version.mjs 1.7` setzt die Versionsnummer an allen Stellen. Ohne neue Nummer bekommen installierte Apps die Änderung nicht.
-3. Neue Dateien in `index.html` und in der Liste in `sw.js` eintragen. Der Test prüft das.
+3. Braucht die App neue Felder aus Airtable, `FORM` in `js/airtable.js` hochzählen, dann lädt sie nach dem Update neu.
+4. Neue Dateien in `index.html` und in der Liste in `sw.js` eintragen. Der Test prüft das.
 
 In dieses Repository gehören keine Aktiennamen, Stückzahlen oder Schlüssel. Testdaten sind erfunden.

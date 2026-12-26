@@ -203,6 +203,7 @@ test('Gesamtrendite enthält Depot und verkaufte Werte, alte Dividenden nur dort
     "WERTE.DE1.z.unshift(['2025-05-02','2025-05-05',10,'','€']);WERTE.DE1.z.unshift(['2023-05-02','2023-05-05',10,'','$']);K[0].d='2022-01-01'",
   );
   nah(x("alle().filter((z)=>z.pay<'2025').length"), 0);
+  x("FX_ALT={$:verlauf('2023-05-01: 1.0\\n2023-05-05: 1.0813\\n2025-01-01: 1.2')}");
   nah(x("ertrag('DE1','k').div"), 2000 + 1000 + 1000 / 1.0813);
 });
 
@@ -236,7 +237,7 @@ test('Verkaufssteuer: zuerst gekauft gilt zuerst verkauft, Verluste zählen gege
     "WERTE.DE1.z=[];WERTE.GB3.z=[];WERTE.XX2.z=[];K=[{id:'a',w:'DE1',s:100,k:30,g:10,d:'2023-01-02',art:'k'},{id:'b',w:'DE1',s:100,k:50,g:0,d:'2024-01-02',art:'k'},{id:'c',w:'GB3',s:1000,k:3,g:0,d:'2023-01-02',art:'k'},{id:'d',w:'GB3',s:1000,k:2,g:0,d:'2024-05-02',art:'v'},{id:'e',w:'DE1',s:150,k:60,g:20,d:'2025-03-03',art:'v'}]",
   );
   // 2024: 1.000 Verlust, 2025: 9.000 - 20 - 3.010 - 2.500 = 3.470 Gewinn, minus Verlust und 1.000 Pauschbetrag = 1.470
-  const r = x('verkaufSteuern()');
+  const r = x('verkaufSteuern(alle("2000"))');
   nah(r[0].gewinn, -1000);
   nah(r[0].steuer, 0);
   nah(r[1].gewinn, 3470);
@@ -248,5 +249,100 @@ test('Verkaufssteuer: zuerst gekauft gilt zuerst verkauft, Verluste zählen gege
   nah(x("ertraege('g').st"), 1470 * 0.26375);
   // Verlust später im selben Jahr holt Steuer zurück
   x("K.push({id:'f',w:'DE1',s:50,k:40,g:0,d:'2025-09-01',art:'v'})");
-  nah(x('verkaufSteuern()[2].steuer'), -500 * 0.26375);
+  nah(x('verkaufSteuern(alle("2000"))[2].steuer'), -500 * 0.26375);
+});
+
+test('Vergleich mit dem Index: gleiche Einzahlungen und Entnahmen', () => {
+  const x = app('2026-08-01'),
+    d = structuredClone(DATEN);
+  d.vgl = [
+    {
+      Index: 'Testindex',
+      ETF: 'Test-ETF',
+      Kurse: '2024-12-31: 100\n2025-08-01: 110\n2026-01-01: 125\n2026-07-31: 150',
+    },
+    { Index: 'Zu kurz', Kurse: '2026-01-01: 1\n2026-07-31: 2' },
+    { Index: 'Leer' },
+  ];
+  x(
+    `uebernimm(${JSON.stringify(d)});K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2024-12-31',art:'k'},{id:'b',w:'DE1',s:50,k:40,g:0,d:'2026-01-01',art:'v'}];WERTE.DE1.z=[]`,
+  );
+  const v = x("vergleich(['DE1'])");
+  assert.equal(v.length, 1);
+  // 3.000 Euro werden zu 4.500, die Entnahme von 2.000 Euro wäre 2.400 wert
+  nah(v[0].v, 4500 - 2400);
+  nah(v[0].ges, 2100 + 2000 - 3000);
+  nah(v[0].jahr, 150 / 110 - 1);
+  // steckt das Depot selbst im Index, kommt dieselbe Rendite heraus
+  x('K=[K[0]];WERTE.DE1.kurs=45');
+  nah(x("vergleich(['DE1'])[0].pa"), x("proJahr(['DE1'])"));
+  assert.ok(x("S.ana='w';V.analyse(alle())").includes('Testindex'));
+});
+
+test('Wechselkurse: gezahlte Dividenden zum Kurs vom Zahltag, künftige zum heutigen', () => {
+  const x = app('2026-09-02'),
+    d = structuredClone(DATEN);
+  d.fx[0].Verlauf = '2025-09-01: 1.1\n2025-12-31: 1.6\n2026-09-01: 2\n2026-09-08: 1.25';
+  d.aktien[1].Vorjahreskurs = 110;
+  d.aktien[1].Kurstag = '2026-09-01';
+  d.aktien[1].Jahresendkurse = '2025: 160';
+  x(`uebernimm(${JSON.stringify(d)})`);
+  nah(x("termine('XX2')[0].dps"), 12.5 / 2);
+  nah(x("inEuro('2027-01-01','$')"), 1 / 1.25);
+  nah(x("inEuro('2024-01-01','$')"), 1 / 1.1);
+  nah(x("inEuro('2024-01-01','€')"), 1);
+  nah(x('WERTE.XX2.alt'), 100);
+  nah(x('WERTE.XX2.je[2025]'), 100);
+});
+
+test('Jahresauswahl wandert mit, solange es Dividenden gibt', () => {
+  const jahre = (heute, letztes) => {
+    const d = structuredClone(DATEN);
+    d.div.push({ ...d.div[0], 'Ex-Tag': letztes + '-05-04', Zahltag: letztes + '-05-06' });
+    const x = app(heute);
+    x(`uebernimm(${JSON.stringify(d)})`);
+    return x('JAHRE().join()');
+  };
+  assert.equal(jahre('2026-06-15', 2028), '2024,2025,2026,2027,2028');
+  assert.equal(jahre('2027-01-01', 2028), '2024,2025,2026,2027,2028');
+  assert.equal(jahre('2027-06-15', 2030), '2025,2026,2027,2028,2029');
+  assert.equal(jahre('2031-06-15', 2028), '2027,2028,2029,2030,2031');
+});
+
+test('Es lässt sich nie mehr verkaufen, als da war', () => {
+  const x = mitDepot();
+  assert.equal(x("zuVielVerkauft(K,'DE1')"), undefined);
+  assert.equal(x("zuVielVerkauft([...K,{w:'DE1',s:100,d:'2025-01-01',art:'v'}],'DE1')"), undefined);
+  assert.equal(x("zuVielVerkauft([...K,{w:'DE1',s:100.5,d:'2025-03-01',art:'v'}],'DE1')"), '2025-03-01');
+  assert.equal(x("zuVielVerkauft([{w:'DE1',s:1,d:'2025-03-01',art:'v'},...K.slice(1)],'DE1')"), '2025-03-01');
+});
+
+test('Zwei Zahlungen am selben Tag bleiben getrennt', () => {
+  const x = mitDepot('2026-08-01');
+  x("WERTE.DE1.z.push(['2026-05-04','2026-05-06',5,'','€'])");
+  const t = x("S.tab='wert';S.wert='DE1';S.jahr=2026;V.wert(alle())");
+  assert.ok(t.includes('2.000,00 €') && t.includes('500,00 €'));
+});
+
+test('Texte aus Airtable können keinen Code einschleusen', () => {
+  const x = app(),
+    boese = '"><img src=x onerror=alert(1)>',
+    d = structuredClone(DATEN);
+  for (const a of d.aktien)
+    for (const f of ['Aktie', 'ISIN', 'WKN', 'Branche', 'Hinweis', 'Auffällig', 'Angebotstext', 'Gewinnart'])
+      a[f] = (a[f] || '') + (f === 'Auffällig' ? '\n2026: ' + boese + '\n' : '') + boese;
+  d.div.forEach((z, i) => (z.Aktie = d.aktien[i % 3].Aktie));
+  d.vgl = [{ Index: boese, ETF: boese, Kurse: '2024-12-31: 1\n2026-06-12: 2' }];
+  x(`uebernimm(${JSON.stringify(d)});K=Object.keys(WERTE).map((w,i)=>({id:w+i,w,s:9,k:3,g:0,d:'2025-01-01',art:'k'}))`);
+  const html = x(`(() => {
+    const o = [], el = { style: {}, focus() {}, showModal() {}, open: true };
+    document.querySelector = () => el;
+    for (const t of ['start','kalender','depot','analyse','ausblick']) o.push(V[t](alle()));
+    for (const k of ['kgv','ren','aus','ver']) { S.ana = 'w'; S.kz = k; o.push(V.analyse(alle())); }
+    for (const w of ids()) { S.wert = w; o.push(V.wert(alle())); }
+    for (const f of Object.keys(FENSTER)) for (const w of ['mo','bis','yr','wy','mon'].includes(f) ? ['5'] : f === 'dg' || f === 'pg' ? ids().map((i) => WERTE[i].b) : ['trv','trg','trp','vgl','ren','vj','top'].includes(f) ? [''] : ids()) { detail(f + '|' + w); o.push(el.innerHTML); }
+    return o.join('');
+  })()`);
+  assert.ok(html.length > 20000);
+  assert.ok(!html.includes('<img'), html.slice(html.indexOf('<img') - 200, html.indexOf('<img') + 40));
 });

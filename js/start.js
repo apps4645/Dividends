@@ -33,6 +33,9 @@ const AK = {
   dauf: (v) => {
     S.dauf = v;
   },
+  vgl: (v) => {
+    S.vgl = v;
+  },
   tr: (v) => {
     S.tr = v;
   },
@@ -67,17 +70,10 @@ const AK = {
   },
   monat: (v) => {
     $('#d').close();
-    S.mon = +v;
     S.tab = 'kalender';
     zeig();
-    zumMonat(S.mon);
+    zumMonat(+v);
     return 1;
-  },
-  m: (v) => {
-    let i = S.jahr * 12 + S.mon - 1 + +v;
-    i = Math.max(J0 * 12, Math.min(J1 * 12 + 11, i));
-    S.jahr = Math.floor(i / 12);
-    S.mon = (i % 12) + 1;
   },
   wert: (v) => {
     $('#d').close();
@@ -115,6 +111,16 @@ const AK = {
     }
     const id = F.id,
       war = K.find((k) => k.id === id);
+    const leer =
+      war &&
+      zuVielVerkauft(
+        K.filter((k) => k !== war),
+        war.w,
+      );
+    if (leer) {
+      $('#ff').textContent = `Das geht nicht: Am ${dat(leer, 1)} wären mehr Stücke verkauft, als du hattest.`;
+      return 1;
+    }
     K = K.filter((k) => k.id !== id);
     if (war) vormerken('del', war);
     $('#d').close();
