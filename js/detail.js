@@ -130,7 +130,7 @@ const FENSTER = {
   },
   // ein Jahr
   yr(x, { A }) {
-    const l = imJahr(gesamt() ? imZeitraum(A) : A, x),
+    const l = imJahr(A, x),
       summe = (st) => sum(l.filter((z) => z.st === st));
     return {
       titel: `Dividenden ${x}`,

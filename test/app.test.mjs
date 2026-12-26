@@ -562,3 +562,19 @@ test('Verkaufte Aktien haben in der Auswertung einen eigenen Abschnitt, nur seit
   x("S.tr='j'");
   assert.equal(teil(), undefined);
 });
+
+test('Gesamt: Jahre mit erwarteten Zahlungen, Prognose fürs nächste Jahr und Veränderung zum Vorjahr', () => {
+  const x = mitDepot('2026-08-15');
+  x(
+    "WERTE.DE1.z.push(['2027-05-04','2027-05-06',25,'s','€']);J1=2028;S.netto=false;S.gesamt=true;S.tab='analyse';S.ana='d'",
+  );
+  const h = x('wachstumTeil(alle())');
+  // 2026: 2.000 und 100 gezahlt, 500 kommen noch. 2027: 2.500 und 100 geschätzt
+  assert.match(h, /500\u00a0€ enthalten, die noch kommen/);
+  assert.match(h, /aria-label="2026: 2\.600\u00a0€"/);
+  assert.match(h, /aria-label="2027: 2\.600\u00a0€, 0,0\u00a0% gegenüber 2026"/);
+  assert.ok(h.includes('2027<br>Prognose'));
+  assert.ok(!h.includes('2028'));
+  // oben zählt weiter nur, was schon gezahlt ist
+  assert.match(x('V.analyse(alle())'), /Gezahlt, brutto<b>2\.100/);
+});

@@ -12,8 +12,12 @@ const bn = () =>
   ]);
 const JAHRE = () => Array.from({ length: J1 - J0 + 1 }, (_, i) => J0 + i);
 // Säulen je Jahr mit den Jahreszahlen darunter, frühere Jahre erreicht man durch Wischen
-const jahrSaeulen = (saeulen, Y = JAHRE()) =>
-  `<div class="roll ende" tabindex="0" aria-label="Säulen je Jahr"><div class="sb">${saeulen.join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}</span>`).join('')}</div></div>${Y.at(-1) < J1 ? '' : legende()}${Y.length > 5 ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : ''}`;
+const jahrSaeulen = (saeulen) =>
+  `<div class="roll ende" tabindex="0" aria-label="Säulen je Jahr"><div class="sb">${saeulen.join('')}</div><div class="sbx">${JAHRE()
+    .map((y) => `<span>${y}</span>`)
+    .join(
+      '',
+    )}</div></div>${legende()}${JAHRE().length > 5 ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : ''}`;
 // „Gesamt“ zählt alles vom ersten Kauf bis heute. Kalender und Aktienseite zeigen immer ein Jahr.
 const gesamt = () => S.gesamt && ['start', 'analyse', 'depot'].includes(S.tab);
 const imZeitraum = (A) => A.filter((z) => (gesamt() ? z.st === 'paid' : z.pay.startsWith(S.jahr)));
@@ -59,7 +63,7 @@ Object.assign(V, {
   },
   analyse(A) {
     if (S.ana === 'w') return depotAna();
-    if (gesamt()) return gesamtAna(imZeitraum(A));
+    if (gesamt()) return gesamtAna(A, imZeitraum(A));
     const J = S.jahr,
       L = A.filter((z) => z.pay.startsWith(J)),
       VJ = A.filter((z) => z.pay.startsWith(J - 1)),
@@ -119,8 +123,39 @@ Object.assign(V, {
   },
 });
 // ---- Analyse der Dividenden, ein Abschnitt je Funktion ----
-// Alles seit dem ersten Kauf: L sind alle gezahlten Dividenden
-function gesamtAna(L) {
+// Säulen je Jahr bis zum nächsten Jahr, darüber Pfeile mit der Veränderung zum Vorjahr. A sind alle Zahlungen, auch erwartete.
+function wachstumTeil(A) {
+  const dieses = +heute.slice(0, 4),
+    BREIT = 71,
+    HOCH = 256,
+    Y = JAHRE().filter((y) => y <= dieses + 1),
+    je = Y.map((y) => A.filter((z) => z.pay.startsWith(y))),
+    v = je.map((l) => sum(l)),
+    mx = Math.max(1, ...v),
+    saeule = je.map((l) => stapel(l, mx, 150)),
+    wuchs = v.map((x, i) => (i && v[i - 1] > 0 && x > 0 ? x / v[i - 1] - 1 : null)),
+    // Mitte jeder Säule und Oberkante ihrer Beschriftung, zwischen den Teilen einer Säule sind 2 px Abstand
+    mitte = (i) => i * BREIT + BREIT / 2,
+    oben = v.map((x, i) => HOCH - (x / mx) * 150 - (saeule[i].match(/<i /g) || []).length * 2 - 22);
+  const pfeil = (w, i) => {
+    if (w == null) return '';
+    const a = mitte(i - 1) + 9,
+      b = mitte(i) - 9,
+      hoehe = Math.min(oben[i - 1], oben[i]) - 26,
+      farbe = w < 0 ? 'var(--ann)' : 'var(--akz)',
+      // höchster Punkt des Bogens
+      gipfel = (oben[i - 1] + oben[i] + 6 * hoehe) / 8;
+    return `<path d="M${a} ${oben[i - 1]}C${a} ${hoehe} ${b} ${hoehe} ${b} ${oben[i] - 1}" stroke="${farbe}"/><path d="M${b - 5} ${oben[i] - 7}l5 6 5-6" stroke="${farbe}"/><text x="${(a + b) / 2}" y="${gipfel - 7}">${VZ(w, Math.abs(w) < 0.1 ? 1 : 0)}</text>`;
+  };
+  const knopf = (y, i) =>
+      `<button data-a="det" data-v="yr|${y}" aria-label="${y}: ${eur(v[i], 0)}${wuchs[i] == null ? '' : `, ${VZ(wuchs[i])} gegenüber ${y - 1}`}">${eur(v[i], 0)}${saeule[i]}</button>`,
+    offen = sum(je[Y.indexOf(dieses)].filter((z) => z.st !== 'paid')),
+    prognose = Y.at(-1) > dieses;
+  return `<section><h2>Wie viel kam in welchem Jahr?</h2><p class="les">Die Pfeile zeigen die Veränderung zum Vorjahr, ${bnWort()}.${offen > 0 ? ` In ${dieses} sind ${eur(offen, 0)} enthalten, die noch kommen.` : ''}${prognose ? ` ${dieses + 1} ist eine Prognose mit deinen heutigen Stückzahlen.` : ''}</p>
+  <div class="roll ende" tabindex="0" aria-label="Dividenden je Jahr"><div class="wt" style="width:${Y.length * BREIT}px"><svg viewBox="0 0 ${Y.length * BREIT} ${HOCH}" width="${Y.length * BREIT}" height="${HOCH}" aria-hidden="true">${wuchs.map(pfeil).join('')}</svg><div class="sb" style="height:${HOCH}px">${Y.map(knopf).join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}${y > dieses ? '<br>Prognose' : ''}</span>`).join('')}</div></div></div>${prognose ? legende() : ''}${Y.length > 5 ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : ''}</section>`;
+}
+// Alles seit dem ersten Kauf: A sind alle Zahlungen, L nur die schon gezahlten
+function gesamtAna(A, L) {
   const g = sum(L),
     G = g || 1,
     Y = JAHRE().filter((y) => y <= +heute.slice(0, 4)),
@@ -129,14 +164,10 @@ function gesamtAna(L) {
       .filter((p) => p.div > 0)
       .sort((a, b) => b.div - a.div),
     je = Y.map((y) => L.filter((z) => z.pay.startsWith(y))),
-    mx = Math.max(1, ...je.map((l) => sum(l))),
     best = je.reduce((a, l, i) => (sum(l) > sum(je[a]) ? i : a), 0);
   return `<section class="ganz">${anaTab()}<div style="margin-bottom:14px">${jahre()}</div><div class="fl" style="margin-bottom:8px"><h1>Dividenden gesamt</h1>${bn()}</div><p class="les">${seitKauf()}</p>
   <div class="kz"><button data-a="det" data-v="yrs|">Gezahlt, ${bnWort()}<b>${eur(g, 0)}</b></button><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / monate(), 0)}</b></button><button data-a="det" data-v="yr|${Y[best]}">Bestes Jahr<b>${Y[best]}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(sum(P.slice(0, 3), 'div') / G, 0)}</b></button></div></section>
-  <section><h2>Wie viel kam in welchem Jahr?</h2>${jahrSaeulen(
-    je.map((l, i) => `<button data-a="det" data-v="yr|${Y[i]}">${eur(sum(l), 0)}${stapel(l, mx, 164)}</button>`),
-    Y,
-  )}</section>
+  ${wachstumTeil(A)}
   <section><h2>Wer hat am meisten gezahlt?</h2>${P.map((p) => `<button class="bz" data-a="det" data-v="dw|${esc(p.id)}"><span>${esc(p.w.n)}<small>${PZ(p.div / G)} davon${p.s > 0 ? '' : ', verkauft'}</small></span><b>${eur(p.div, 0)}</b><i style="width:${(p.div / P[0].div) * 100}%${fb(p.id)}"></i></button>`).join('')}</section>
   ${woherTeil(P)}
   ${angenommen() ? '<section class="ganz"><p class="mu">Bei einigen Aktien ist der Kauftag nur angenommen. Dividenden aus der Zeit davor fehlen deshalb.</p></section>' : ''}`;
