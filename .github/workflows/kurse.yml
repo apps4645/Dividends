@@ -1,14 +1,22 @@
 name: Kurse holen
 on:
-  schedule: [{cron: '40 21 * * 1-5'}]
+  schedule: [{ cron: '40 21 * * 1-5' }]
   workflow_dispatch:
-permissions: {contents: read}
+# „actions: write“ nur für den letzten Schritt
+permissions: { contents: read, actions: write }
+concurrency: kurse
 jobs:
   kurse:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
-        with: {node-version: 22}
+        with: { node-version: 22 }
       - run: node kurse.mjs
-        env: {AIRTABLE_TOKEN: '${{ secrets.AIRTABLE_TOKEN }}'}
+        env: { AIRTABLE_TOKEN: '${{ secrets.AIRTABLE_TOKEN }}' }
+      # GitHub schaltet Zeitpläne ab, wenn sich im Repository 60 Tage nichts tut. Das hier hält ihn wach.
+      - if: always()
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/kurse.yml/enable"
+        env: { GH_TOKEN: '${{ github.token }}' }
