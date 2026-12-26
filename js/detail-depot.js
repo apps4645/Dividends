@@ -116,7 +116,9 @@ function renditeFenster(x, p, art, name) {
     inhalt:
       bloecke(
         [
-          [j ? 'Wert vor einem Jahr' : 'Kaufwert', eur(e.ein)],
+          !j && ['Kaufwert', eur(e.ein)],
+          j && e.start > 0 && ['Wert vor einem Jahr', eur(e.start)],
+          j && e.zukauf > 0 && ['Käufe seitdem', eur(e.zukauf)],
           kt.erloes > 0 && ['Verkaufswert', eur(kt.erloes)],
           kt.v > 0 && ['Wert heute', eur(kt.v)],
         ],

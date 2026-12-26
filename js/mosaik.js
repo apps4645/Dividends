@@ -241,15 +241,13 @@ function renditeJahr(A) {
       .map((id) => {
         const p = posEnde(id, j),
           Z = L.filter((z) => z.id === id),
-          dps = dpsJahr(id, j),
-          teil = teilNetto(Z, L),
-          basis = !jahrKomplett(id, j) ? 0 : kauf ? (p.ohne ? 0 : p.c / p.s) : kursJahr(p.w, j);
-        return { id, ...p, div: sum(Z), je: dps * teil, basis };
+          basis = kauf ? (p.ohne ? 0 : p.c) : p.v;
+        return { id, ...p, div: sum(Z), basis };
       })
       .filter((p) => p.s > 0)
       .sort((a, b) => b.div - a.div || b.v - a.v),
     mit = P.filter((p) => p.basis > 0),
-    ges = mit.reduce((a, p) => a + p.s * p.je, 0) / (mit.reduce((a, p) => a + p.s * p.basis, 0) || 1),
+    ges = sum(mit, 'div') / (sum(mit, 'basis') || 1),
     bez = kauf ? 'an deinem durchschnittlichen Kaufkurs' : j < jetzt ? `am Kurs Ende ${j}` : 'am heutigen Kurs';
   return `<section class="ganz"><div class="fl" style="margin-bottom:12px"><h2 style="margin:0;font-size:22px">Dividendenrendite ${j}</h2>${bn()}</div>${jahre()}${wahl(
     'bezug',
@@ -261,7 +259,7 @@ function renditeJahr(A) {
     ],
     'margin-top:8px',
   )}
-  <p class="les" style="margin-top:12px">${mit.length ? `Im Schnitt <b>${PZ(ges)}</b>, ${bnWort()}, gemessen ${bez}.` : `Für ${j} fehlen noch Kurse oder Dividenden.`}${
+  <p class="les" style="margin-top:12px">${mit.length ? `Im Schnitt <b>${PZ(ges)}</b>, ${bnWort()}, gemessen ${bez}.` : `Für ${j} fehlen noch Kurse.`}${
     mit.length && mit.length < P.length
       ? ` Ohne ${esc(
           P.filter((p) => !(p.basis > 0))
@@ -270,7 +268,7 @@ function renditeJahr(A) {
         )}, weil dort Angaben für ${j} fehlen.`
       : ''
   }${j < jetzt ? ` Gerechnet mit den Aktien, die du Ende ${j} hattest.` : ''}</p>
-  <div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.basis ? PZ(p.je / p.basis) : '–'}</strong>${eur(p.div, 0)} im Jahr<br>${p.basis ? `${kauf ? 'Kaufkurs' : j < jetzt ? 'Kurs Ende ' + j : 'Kurs'} ${eur(p.basis)}` : kauf && herkunft(p.id) ? 'ohne Kaufpreis erhalten' : kauf && p.ohne ? 'Kaufkurs fehlt' : `Für ${j} unvollständig`}<br>${stk(p)}<br>Wert ${j < jetzt ? 'damals ' : ''}${eur(p.v, 0)}</span></button>`).join('')}</div></section>`;
+  <div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.basis ? PZ(p.div / p.basis) : '–'}</strong>${eur(p.div, 0)} im Jahr<br>${p.basis ? `${kauf ? 'Kaufkurs' : j < jetzt ? 'Kurs Ende ' + j : 'Kurs'} ${eur(p.basis / p.s)}` : kauf && herkunft(p.id) ? 'ohne Kaufpreis erhalten' : kauf && p.ohne ? 'Kaufkurs fehlt' : `Kurs für ${j} fehlt`}<br>${stk(p)}<br>Wert ${j < jetzt ? 'damals ' : ''}${eur(p.v, 0)}</span></button>`).join('')}</div></section>`;
 }
 // Alle gezahlten Dividenden seit dem ersten Kauf, gemessen am Geld für alle Käufe
 function renditeGesamt() {

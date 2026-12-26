@@ -93,7 +93,7 @@ Object.assign(V, {
     const kopf = `<section class="ganz">${anaTab()}<div style="margin-bottom:14px">${jahre()}</div><div class="fl" style="margin-bottom:14px"><h1>Dividenden ${J}</h1>${bn()}</div>`;
     if (!(g > 0)) return `${kopf}<p>In diesem Jahr gibt es keine Dividenden.</p></section>`;
     return `${kopf}
-  <div class="kz"><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / 12, 0)}</b></button><button data-a="det" data-v="ren|">Dividendenrendite auf ${depotwertWort()}<b>${kursLuecke(P) ? 'offen' : PZ(g / wert)}</b></button><button data-a="det" data-v="vj|">Gegenüber ${J - 1}<b>${hat ? VZ(g / vg - 1) : '–'}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(drei / (g || 1), 0)}</b></button></div><p class="mu" style="margin-top:8px">Tippe auf Zahlen und Balken, um zu sehen, wie sie sich zusammensetzen.</p></section>
+  <div class="kz"><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / 12, 0)}</b></button><button data-a="det" data-v="ren|">Dividendenrendite auf ${depotwertWort()}<b>${kursLuecke(P) ? 'offen' : PZ(P.reduce((a, p) => a + (p.v > 0 ? p.div : 0), 0) / wert)}</b></button><button data-a="det" data-v="vj|">Gegenüber ${J - 1}<b>${hat ? VZ(g / vg - 1) : '–'}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(drei / (g || 1), 0)}</b></button></div><p class="mu" style="margin-top:8px">Tippe auf Zahlen und Balken, um zu sehen, wie sie sich zusammensetzen.</p></section>
   ${abhaengigTeil(P, g, wert)}
   ${gleichmaessigTeil(L, g)}
   ${verlaufTeil(L, VJ, hat)}

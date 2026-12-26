@@ -16,10 +16,8 @@ V.wert = (A) => {
     oft = imJahr(T, heute.slice(0, 4)).length,
     h = (l) => l.reduce((a, t) => a + t.dps, 0),
     mx = Math.max(0.01, ...js.map(h));
-  const nJ = (l) => imJahr(l, S.jahr),
-    vor = (js[S.jahr - J0] ? h(js[S.jahr - J0]) : 0) * teilNetto(nJ(Z), nJ(A));
   return `<section class="ganz kopf" style="${fb(id).slice(1)}"><div class="fl"><button class="b" data-a="tab" data-v="depot">‹ Depot</button>${w.profil ? `<button class="b info" data-a="det" data-v="firma|${esc(id)}" aria-label="Über ${esc(w.n)}">i</button>` : ''}</div><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${!(p.s > 0) ? 'verkauft' : oft ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[oft] || oft + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
-${p.s > 0 ? bestandTeil(p, vor, jahrKomplett(id, S.jahr)) : verkauftKopf(id)}
+${p.s > 0 ? bestandTeil(id, p, sum(imJahr(Z, S.jahr))) : verkauftKopf(id)}
 ${tilgungTeil(id, p.s > 0)}
 ${renditeTeil(id, p.s > 0)}
 ${newsWert(id)}
@@ -112,10 +110,10 @@ function zahlungenTeil(T, Z, Y) {
 // Kacheln oben auf der Seite einer Aktie: [Name, Wert, Zusatz]
 const kennKacheln = (l) =>
   `<section><div class="kachel">${l.map(([n, v, z]) => `<div>${n}<b>${v}</b>${z ? `<span class="mu">${z}</span>` : ''}</div>`).join('')}</div></section>`;
-// je = Dividende je Aktie im gewählten Jahr, brutto oder netto; ganz = sind alle Zahlungen des Jahres bekannt
-function bestandTeil(p, je, ganz) {
+// div = eigene Dividenden im gewählten Jahr, brutto oder netto
+function bestandTeil(id, p, div) {
   const w = p.w,
-    basis = kursJahr(w, S.jahr),
+    e = posEnde(id, S.jahr),
     boerse = w.u && w.u !== '€' ? `${de(w.kurs / FX[w.u])} ${w.u}` : '',
     name = (auf) => `Dividendenrendite ${S.jahr} auf ${auf}, ${bnWort()}`;
   return kennKacheln([
@@ -132,8 +130,8 @@ function bestandTeil(p, je, ganz) {
       w.kurs ? eur(p.v) : 'offen',
       w.kurs && p.c > 0 && !p.ohne && `${VZ(p.v / p.c - 1)} gegenüber Kaufwert`,
     ],
-    [name('Kaufkurs'), p.ohne || !(p.c > 0) || !ganz ? 'offen' : PZ((je * p.s) / p.c)],
-    [name(S.jahr < DIESES ? 'Jahresendkurs' : 'Kurs'), basis && ganz ? PZ(je / basis) : 'offen'],
+    [name('Kaufkurs'), e.ohne || !(e.c > 0) ? 'offen' : PZ(div / e.c)],
+    [name(S.jahr < DIESES ? 'Jahresendkurs' : 'Kurs'), e.v > 0 ? PZ(div / e.v) : 'offen'],
   ]);
 }
 function verkauftKopf(id) {

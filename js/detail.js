@@ -209,29 +209,37 @@ const FENSTER = {
       : balken(M.map((n, i) => ({ n, v: sum(imMonat(L, i + 1)), ziel: zuFenster('mo', i + 1) }))),
   }),
   // Dividendenrendite auf den Depotwert
-  ren: (x, { J, g, P, E0 }) => ({
-    titel: `Dividendenrendite auf ${depotwertWort()}`,
-    wert: kursLuecke(ids().map((id) => posEnde(id, wertJahr()))) ? 'offen' : PZ(g / E0),
-    unter: `Dividenden ${J}, ${bnWort()}`,
-    inhalt:
-      zeilen([
-        [`Dividenden ${J}`, eur(g)],
-        [`geteilt durch ${depotwertWort()}`, eur(E0)],
-      ]) +
-      zwischen('Dividendenrendite je Aktie') +
-      balken(
-        P.filter((q) => q.ende > 0)
-          .map((q) => ({
-            n: q.w.n,
-            z: `${eur(q.div, 0)} von ${eur(q.ende, 0)}`,
-            v: q.div / q.ende,
-            id: q.id,
-            ziel: zuFenster('dw', q.id),
-          }))
-          .sort((a, b) => b.v - a.v),
-        (v) => PZ(v),
-      ),
-  }),
+  ren(x, { J, g, P, E0 }) {
+    // nur Aktien, die am Ende noch da waren, sonst passen Dividenden und Depotwert nicht zusammen
+    const da = sum(
+      P.filter((q) => q.ende > 0),
+      'div',
+    );
+    return {
+      titel: `Dividendenrendite auf ${depotwertWort()}`,
+      wert: kursLuecke(ids().map((id) => posEnde(id, wertJahr()))) ? 'offen' : PZ(da / E0),
+      unter: `Dividenden ${J}, ${bnWort()}`,
+      inhalt:
+        zeilen([
+          [`Dividenden ${J}`, eur(g)],
+          g - da >= 0.005 && ['davon aus verkauften Aktien', VE(da - g, 2)],
+          [`geteilt durch ${depotwertWort()}`, eur(E0)],
+        ]) +
+        zwischen('Dividendenrendite je Aktie') +
+        balken(
+          P.filter((q) => q.ende > 0)
+            .map((q) => ({
+              n: q.w.n,
+              z: `${eur(q.div, 0)} von ${eur(q.ende, 0)}`,
+              v: q.div / q.ende,
+              id: q.id,
+              ziel: zuFenster('dw', q.id),
+            }))
+            .sort((a, b) => b.v - a.v),
+          (v) => PZ(v),
+        ),
+    };
+  },
   // Jahr gegenüber Vorjahr
   vj(x, { J, VJ, g, P }) {
     const v0 = sum(VJ),

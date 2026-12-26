@@ -141,12 +141,6 @@ function posEnde(id, j) {
   return { ...p, v: p.s * kursJahr(p.w, j) };
 }
 
-// Anteil, der nach Steuern bleibt, wenn „Netto“ gewählt ist. Ohne eigene Zahlungen gilt der Schnitt aller Zahlungen.
-const teilNetto = (Z, A) => {
-  if (!S.netto) return 1;
-  const l = sum(Z, 'brutto') ? Z : A;
-  return sum(l, 'brutto') ? sum(l, 'netto') / sum(l, 'brutto') : 1;
-};
 const bnWort = () => (S.netto ? 'netto' : 'brutto');
 // Steuern auf Verkäufe, wie die Bank rechnet: zuerst gekaufte Stücke gelten zuerst als verkauft, Gebühren mindern den Gewinn.
 // Verluste aus Aktien zählen nur gegen Gewinne aus Aktien, im selben Jahr auch rückwirkend, der Rest geht ins nächste Jahr. Fonds haben einen eigenen Topf.
@@ -227,22 +221,27 @@ function ertrag(id, art, G = grundlage()) {
     const b = bilanz(mitAbspaltungen([id]), G);
     return b.ein > 0 ? { id, w, ...b, pz: b.ges / b.ein } : null;
   }
-  if (!w.alt || !(p.s > 0)) return null;
-  const jahr = (z) => z.pay > vorEinemJahr(heute) && z.pay <= heute,
-    L = G.A.filter(jahr),
-    ein = p.s * w.alt,
-    kurs = p.v - ein,
-    div =
-      p.s *
-      termine(id)
-        .filter(jahr)
-        .reduce((a, t) => a + t.dps, 0) *
-      teilNetto(
-        L.filter((z) => z.id === id),
-        L,
-      ),
-    ges = kurs + div;
-  return { id, w, v: p.v, ein, kurs, div, st: 0, ges, pz: ges / ein };
+  // Ein Jahr: was damals schon da war zum Vorjahreskurs, dazu die Käufe seitdem zum Kaufpreis. So zählen nur Kursgewinne und Dividenden, die wirklich angefallen sind.
+  const ab = vorEinemJahr(heute),
+    neu = K.filter((k) => k.w === id && k.d > ab),
+    summe = (l) => l.reduce((a, k) => a + Math.abs(konto(k)), 0),
+    s0 = p.s - neu.reduce((a, k) => a + (k.art === 'v' ? -k.s : k.s), 0),
+    start = s0 * w.alt,
+    zukauf = summe(neu.filter((k) => k.art !== 'v')),
+    erloes = summe(neu.filter((k) => k.art === 'v')),
+    ein = start + zukauf;
+  if (!(p.s > 0) || !(ein > 0) || (s0 > 0 && !w.alt) || neu.some((k) => !(k.k > 0))) return null;
+  const kurs = p.v + erloes - ein,
+    div = sum(
+      G.A.filter((z) => z.id === id && z.pay > ab && z.st === 'paid'),
+      bnWort(),
+    ),
+    st = sum(
+      G.steuern.filter((x) => x.id === id && x.d > ab),
+      'steuer',
+    ),
+    ges = kurs + div - st;
+  return { id, w, v: p.v, start, zukauf, ein, erloes, kurs, div, st, ges, pz: ges / ein };
 }
 // Summe über das Depot ('k', 'j'), die ganz verkauften Werte ('v') oder alles zusammen ('g')
 function ertraege(art, G = grundlage()) {
@@ -265,7 +264,8 @@ function ertraege(art, G = grundlage()) {
             G,
           ),
   };
-  for (const q of ['v', 'ein', 'erloes', 'kurs', 'div', 'st', 'ges']) g[q] = l.reduce((a, e) => a + (e[q] || 0), 0);
+  for (const q of ['v', 'start', 'zukauf', 'ein', 'erloes', 'kurs', 'div', 'st', 'ges'])
+    g[q] = l.reduce((a, e) => a + (e[q] || 0), 0);
   g.pz = g.ein ? g.ges / g.ein : null;
   return g;
 }
@@ -309,23 +309,35 @@ const proJahr = (l, G = grundlage()) =>
 function vergleich(l, G = grundlage()) {
   const F = fluss(l, G);
   if (!F.length) return [];
-  const raus = F.reduce((a, f) => a + f[1], 0);
+  const ab = vorEinemJahr(heute),
+    J = ertraege('j', G),
+    FJ = fluss(
+      J.l.map((e) => e.id),
+      G,
+      J.l.map((e) => e.id),
+    ).filter(([t]) => t > TAG(ab)),
+    raus = (l) => l.reduce((a, f) => a + f[1], 0);
   return INDEX.map((x) => {
-    const st = F.map(([t]) => standAm(x.l, t)),
-      [bis, jetzt] = x.l.at(-1),
+    const [bis, jetzt] = x.l.at(-1),
       tag = TAGNAME(bis),
+      // heutiger Wert, wenn alle Beträge stattdessen in den Index geflossen wären, null ohne Kurse
+      endwert = (l) => {
+        const st = l.map(([t]) => standAm(x.l, t));
+        return st.includes(null) ? null : l.reduce((a, [, b], i) => a - (b * jetzt) / st[i], 0);
+      },
+      v = endwert(F),
       // ein Jahr zurück ab dem letzten Kurs, damit auch bei veralteten Kursen ein ganzes Jahr verglichen wird
-      alt = standAm(x.l, TAG(vorEinemJahr(tag)));
-    if (st.includes(null)) return null;
-    const v = F.reduce((a, [, b], i) => a - (b * jetzt) / st[i], 0);
+      jahr = [[TAG(vorEinemJahr(tag)), -J.start], ...FJ],
+      vJahr = J.ein > 0 ? endwert(jahr) : null;
+    if (v === null) return null;
     return {
       n: x.n,
       etf: x.etf,
       tag,
       v,
-      ges: v + raus,
+      ges: v + raus(F),
       pa: zuKurz(l) ? null : zinsfuss([...F, [TAG(heute), v]]),
-      jahr: alt ? jetzt / alt - 1 : null,
+      jahr: vJahr === null ? null : (vJahr + raus(jahr)) / J.ein,
     };
   }).filter(Boolean);
 }

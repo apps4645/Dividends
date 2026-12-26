@@ -43,7 +43,7 @@ function vergleichTeil(tg, G) {
       `<button class="bz" data-a="det" data-v="vgl|"><span>${q.ich ? `<strong>${q.n}</strong>` : esc(q.n)}${j ? '' : `<small>Gewinn ${VE(q.ges)}</small>`}</span><b>${VZ(w(q))}</b><i style="width:${(Math.abs(w(q)) / mx) * 100}%${w(q) < 0 ? ';background:var(--ann)' : q.ich ? '' : ';background:var(--grau)'}"></i></button>`,
   ).join('')}<p class="mu" style="margin-top:12px">${
     j
-      ? 'Dein Depot mit den heutigen Stückzahlen und Dividenden, die Indizes mit Dividenden. Alles in Euro.'
+      ? 'Als hättest du dein Depot vor einem Jahr und alle Käufe seitdem in den Index gesteckt. Alles in Euro, mit Dividenden.'
       : 'Als hättest du an denselben Tagen dasselbe Geld in den Index gesteckt und genauso viel entnommen.'
   }</p></section>`;
 }
@@ -54,15 +54,13 @@ const trHinweis = (art, ohne, id) => {
       ? `Nicht dabei: ${ohne.map(esc).join(', ')}. Dort fehlt der ${art === 'j' ? 'Vorjahreskurs' : 'Kaufkurs'}.`
       : '',
     art === 'j'
-      ? 'Gerechnet mit deinen heutigen Stückzahlen.'
+      ? 'Käufe aus den letzten zwölf Monaten zählen ab dem Kauftag.'
       : angenommen(id)
         ? 'Einige Kauftage sind angenommen, deshalb sind die Dividenden und die Rendite pro Jahr nur ungefähr.'
         : '',
     !S.netto
       ? ''
-      : art === 'j'
-        ? 'Netto gilt hier nur für die Dividenden.'
-        : 'Netto sind die Steuern auf Dividenden und auf verkaufte Aktien abgezogen. Für Aktien, die du noch hast, fällt die Steuer auf den Kursgewinn erst beim Verkauf an.',
+      : 'Netto sind die Steuern auf Dividenden und auf verkaufte Aktien abgezogen. Für Aktien, die du noch hast, fällt die Steuer auf den Kursgewinn erst beim Verkauf an.',
   ].filter(Boolean);
   return t.length ? `<p class="mu" style="margin-top:12px">${t.join(' ')}</p>` : '';
 };

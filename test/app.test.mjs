@@ -273,7 +273,8 @@ test('Vergleich mit dem Index: gleiche Einzahlungen und Entnahmen', () => {
   // 3.000 Euro werden zu 4.500, die Entnahme von 2.000 Euro wäre 2.400 wert
   nah(v[0].v, 4500 - 2400);
   nah(v[0].ges, 2100 + 2000 - 3000);
-  nah(v[0].jahr, 150 / 110 - 1);
+  // ein Jahr: 4.000 Euro am Anfang, im Januar 2.000 Euro entnommen
+  nah(v[0].jahr, ((4000 * 150) / 110 - 2400 + 2000 - 4000) / 4000);
   // steckt das Depot selbst im Index, kommt dieselbe Rendite heraus
   x('K=[K[0]];WERTE.DE1.kurs=45');
   nah(x("vergleich(['DE1'])[0].pa"), x("proJahr(['DE1'])"));
@@ -633,4 +634,24 @@ test('Dividendenrendite früherer Jahre: Bestand und Kurs von damals', () => {
   x('WERTE.DE1.je={2025:20}');
   x("S.tab='depot'");
   assert.match(x('V.depot(alle())'), /Im Schnitt <b>5,0/);
+});
+
+test('Unterjährig gekauft: nur erhaltene Dividenden und Kursgewinne ab dem Kauf zählen', () => {
+  const x = mitDepot('2026-08-01');
+  // 100 Stück seit 2025, 100 Stück erst nach der Dividende von 20 Euro im Mai gekauft
+  x(
+    "K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'},{id:'b',w:'DE1',s:100,k:45,g:0,d:'2026-06-01',art:'k'}];S.jahr=2026;S.netto=false;S.wert='DE1'",
+  );
+  const e = x("ertrag('DE1','j')");
+  nah(e.start, 4000);
+  nah(e.zukauf, 4500);
+  nah(e.div, 2000);
+  nah(e.kurs, 10000 - 8500);
+  nah(e.pz, 3500 / 8500);
+  // 2.000 Euro auf 10.000 Euro Wert und auf 7.500 Euro Kaufwert
+  assert.match(x('V.wert(alle())'), /auf Kaufkurs, brutto<b>26,7.*auf Kurs, brutto<b>20,0/s);
+  x("S.tab='depot'");
+  assert.match(x('V.depot(alle())'), /Im Schnitt <b>20,0/);
+  x("S.bezug='kauf'");
+  assert.match(x('V.depot(alle())'), /Im Schnitt <b>26,7/);
 });

@@ -22,6 +22,12 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 
 Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge aus `index.html` geladen.
 
+## Rechenregeln
+
+- Renditen zählen nur Dividenden, die wirklich angefallen sind. Unterjährige Käufe zählen ab dem Kauftag.
+- Frühere Jahre werden am Bestand und Kurs vom Jahresende gemessen, ab dem laufenden Jahr am heutigen Wert.
+- Gebühren zählen nur für die Steuer auf Verkäufe. Abgespaltene Aktien haben den Kaufpreis 0 und zählen bei der ursprünglichen Aktie.
+
 ## Ändern und veröffentlichen
 
 1. Ändern, dann `node --test` laufen lassen.
