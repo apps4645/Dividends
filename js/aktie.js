@@ -54,7 +54,7 @@ function tilgungTeil(id, imDepot) {
 // Seite einer abgespaltenen Aktie: ihr eigenes Ergebnis und wo es mitzählt
 function abspaltTeil(id, von) {
   const b = bilanz([id], grundlage());
-  return `<section>${kopfBn('Total Return')}<div class="gross">${VE(b.ges, 0)}</div><p class="les" style="margin:8px 0">Diese Aktien kamen durch eine Abspaltung ohne Kaufpreis zu dir. Alles daraus ist Gewinn und zählt bei ${esc(holeWert(von).n)} mit.</p>${b.erloes ? zeile('Verkaufswert', eur(b.erloes)) : ''}${b.v ? zeile('Wert heute', eur(b.v)) : ''}${zeile(`Gezahlte Dividenden ${bnWort()}`, VE(b.div, 2))}${stZeile(b.st, 2)}<button class="b" data-a="wert" data-v="${esc(von)}" style="margin-top:12px">${esc(holeWert(von).n)} öffnen</button></section>`;
+  return `<section>${kopfBn('Total Return')}<div class="gross">${VE(b.ges, 0)}</div><p class="les" style="margin:8px 0">Diese Aktien kamen durch eine Abspaltung ohne Kaufpreis zu dir. Alles daraus ist Gewinn und zählt bei ${esc(holeWert(von).n)} mit.</p>${bloecke([b.erloes > 0 && ['Verkaufswert', eur(b.erloes)], b.v > 0 && ['Wert heute', eur(b.v)]], [[`Gezahlte Dividenden ${bnWort()}`, VE(b.div, 2), 'farbig'], stReihe(b.st, 2), ['Zusammen', VE(b.ges, 2), 'summe']])}<button class="b" data-a="wert" data-v="${esc(von)}" style="margin-top:12px">${esc(holeWert(von).n)} öffnen</button></section>`;
 }
 const gewinnWort = (v, imDepot) => (imDepot ? 'Kurs' : 'Verkaufs') + (v < 0 ? 'verlust' : 'gewinn');
 function renditeTeil(id, imDepot) {
@@ -67,20 +67,21 @@ function renditeTeil(id, imDepot) {
   const kt = k && kursTeile(k);
   const teile = !k
     ? '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'
-    : [
-        '<div style="height:12px"></div>',
-        zeile('Kaufwert', eur(k.ein)),
-        kt.erloes > 0 ? zeile('Verkaufswert', eur(kt.erloes)) : '',
-        imDepot ? zeile('Wert heute', eur(kt.v)) : '',
-        zeile(gewinnWort(kt.selbst, imDepot), VE(kt.selbst, 2)),
-        ...kt.ab.map((a) => zeile(`Abspaltung ${esc(a.n)}`, VE(a.kurs, 2))),
-        zeile(`Gezahlte Dividenden ${bnWort()}`, VE(k.div, 2)),
-        stZeile(k.st, 2),
-        zeile('Zusammen', VE(k.ges, 2), 1),
-        zeile('Gesamtrendite', VZ(k.pz)),
-        pa == null ? '' : zeile('Rendite pro Jahr', VZ(pa)),
-        trHinweis('k', [], id),
-      ].join('');
+    : bloecke(
+        [
+          ['Kaufwert', eur(k.ein)],
+          kt.erloes > 0 && ['Verkaufswert', eur(kt.erloes)],
+          imDepot && ['Wert heute', eur(kt.v)],
+        ],
+        [
+          [gewinnWort(kt.selbst, imDepot), VE(kt.selbst, 2), 'farbig'],
+          ...kt.ab.map((a) => [`Abspaltung ${esc(a.n)}`, VE(a.kurs, 2), 'farbig']),
+          [`Gezahlte Dividenden ${bnWort()}`, VE(k.div, 2), 'farbig'],
+          stReihe(k.st, 2),
+          ['Zusammen', VE(k.ges, 2), 'summe'],
+        ],
+        [['Gesamtrendite', VZ(k.pz)], pa != null && ['Rendite pro Jahr', VZ(pa)]],
+      ) + trHinweis('k', [], id);
   return `<section>${kopfBn('Total Return')}<div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button>${imDepot ? `<button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button>` : ''}</div>${teile}</section>`;
 }
 function kaeufeTeil(id) {

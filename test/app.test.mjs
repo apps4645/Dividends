@@ -551,7 +551,7 @@ test('Abspaltung: Kaufpreis 0, der Gewinn zählt bei der ursprünglichen Aktie',
   assert.match(x("S.wert='GB3';V.wert(alle())"), /durch eine Abspaltung ohne Kaufpreis.*Muster AG/s);
   assert.match(
     x("S.wert='DE1';V.wert(alle())"),
-    /Kaufwert<\/span><span>3\.000,00.*Verkaufswert<\/span><span>2\.800,00.*Verkaufsverlust.*200,00.*Abspaltung Probe plc<\/span><span>\+500,00.*Zusammen.*Gesamtrendite/s,
+    /Kaufwert<\/span><span>3\.000,00.*Verkaufswert<\/span><span>2\.800,00.*Verkaufsverlust.*200,00.*Abspaltung Probe plc<\/span><span class="plus">\+500,00.*Zusammen.*Gesamtrendite/s,
   );
 });
 
@@ -609,4 +609,12 @@ test('Analyse eines Jahres ohne Dividenden bleibt kurz', () => {
   x("S.tab='analyse';S.jahr=2025");
   assert.match(x('V.analyse(alle())'), /keine Dividenden/);
   assert.doesNotMatch(x('V.analyse(alle())'), /Wie abhängig/);
+});
+
+test('Depotauswertung mit Steuern auf Verkäufe lässt sich netto zeichnen', () => {
+  const x = mitDepot('2026-06-15');
+  x(
+    "K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'},{id:'b',w:'DE1',s:90,k:90,g:0,d:'2026-02-01',art:'v'}];S.tab='analyse';S.ana='w';S.netto=true",
+  );
+  assert.match(x('V.analyse(alle())'), /class="minus">− [\d.,]+/);
 });

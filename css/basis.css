@@ -21,6 +21,8 @@
   --akz: light-dark(#4b2e83, #c9a8ec);
   --grau: light-dark(#b9b3c6, #6b6480);
   --ann: #e0682f;
+  --plus: light-dark(#1c7a3e, #9bddae);
+  --minus: light-dark(#b3420f, #f2935f);
 }
 :root[data-theme='light'] {
   color-scheme: light;

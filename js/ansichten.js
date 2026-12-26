@@ -14,6 +14,18 @@ const bn = () =>
 const zeile = (n, v, fett) =>
     `<div class="zeile">${fett ? `<b>${n}</b><b>${v}</b>` : `<span>${n}</span><span>${v}</span>`}</div>`,
   kopfBn = (text) => `<div class="fl" style="margin-bottom:8px"><h2 style="margin:0">${text}</h2>${bn()}</div>`;
+// Blöcke aus Zeilen [Name, Betrag, Art]. Art „farbig“ färbt nach Vorzeichen, „summe“ hebt hervor. Leere Zeilen und Blöcke fallen weg.
+const bloecke = (...l) => {
+  const reihe = ([n, v, art]) => {
+    const farbe = art !== 'farbig' ? '' : v.startsWith('+') ? 'plus' : v.startsWith('−') ? 'minus' : '';
+    return `<div class="zeile${art === 'summe' ? ' summe' : ''}"><span>${n}</span><span${farbe && ` class="${farbe}"`}>${v}</span></div>`;
+  };
+  return `<div class="bloecke">${l
+    .map((b) => b.filter(Boolean).map(reihe).join(''))
+    .filter(Boolean)
+    .map((b) => `<div>${b}</div>`)
+    .join('')}</div>`;
+};
 const JAHRE = () => Array.from({ length: J1 - J0 + 1 }, (_, i) => J0 + i);
 // Säulen je Jahr mit den Jahreszahlen darunter, frühere Jahre erreicht man durch Wischen
 const jahrSaeulen = (saeulen, Y = JAHRE()) =>

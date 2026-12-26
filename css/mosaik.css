@@ -419,3 +419,34 @@ label.f select {
 .roll .wt .sbx {
   gap: 0;
 }
+/* Zeilen in abgesetzten Blöcken: was zusammengehört, steht zusammen */
+.bloecke {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.bloecke > div {
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.bloecke .zeile {
+  padding: 9px 0;
+  border: 0;
+}
+.bloecke .summe {
+  margin: 4px -12px 0;
+  padding: 11px 12px;
+  width: auto;
+  border-top: 1px solid var(--rand);
+  font-size: 18px;
+  font-weight: 700;
+}
+.bloecke .plus,
+.bloecke .minus {
+  color: var(--plus);
+  font-weight: 600;
+}
+.bloecke .minus {
+  color: var(--minus);
+}

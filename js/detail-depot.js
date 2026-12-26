@@ -114,17 +114,25 @@ function renditeFenster(x, p, art, name) {
     wert: VZ(e.pz),
     unter: `Total Return ${j ? 'in einem Jahr' : 'seit Kauf'}, Dividenden ${bnWort()}`,
     inhalt:
-      zeilen([
-        [j ? 'Wert vor einem Jahr' : 'Kaufwert', eur(e.ein)],
-        kt.erloes > 0 && ['Verkaufswert', eur(kt.erloes)],
-        kt.v > 0 && ['Wert heute', eur(kt.v)],
-        [gewinnWort(kt.selbst, !x || p.s > 0) + anteil(kt.selbst), VE(kt.selbst, 2)],
-        ...kt.ab.map((a) => [`Abspaltung ${esc(a.n)}${anteil(a.kurs)}`, VE(a.kurs, 2)]),
-        [`${j ? 'Dividenden, 12 Monate,' : 'Gezahlte Dividenden'} ${bnWort()}${anteil(e.div)}`, VE(e.div, 2)],
-        Math.abs(e.st) >= 0.005 && [stWort(e.st), VE(-e.st, 2)],
-        ['Zusammen', VE(e.ges, 2), 1],
-        pa != null && ['Pro Jahr', VZ(pa)],
-      ]) +
+      bloecke(
+        [
+          [j ? 'Wert vor einem Jahr' : 'Kaufwert', eur(e.ein)],
+          kt.erloes > 0 && ['Verkaufswert', eur(kt.erloes)],
+          kt.v > 0 && ['Wert heute', eur(kt.v)],
+        ],
+        [
+          [gewinnWort(kt.selbst, !x || p.s > 0) + anteil(kt.selbst), VE(kt.selbst, 2), 'farbig'],
+          ...kt.ab.map((a) => [`Abspaltung ${esc(a.n)}${anteil(a.kurs)}`, VE(a.kurs, 2), 'farbig']),
+          [
+            `${j ? 'Dividenden, 12 Monate,' : 'Gezahlte Dividenden'} ${bnWort()}${anteil(e.div)}`,
+            VE(e.div, 2),
+            'farbig',
+          ],
+          stReihe(e.st, 2),
+          ['Zusammen', VE(e.ges, 2), 'summe'],
+        ],
+        j ? [] : [['Gesamtrendite', VZ(e.pz)], pa != null && ['Rendite pro Jahr', VZ(pa)]],
+      ) +
       (x
         ? ''
         : zwischen('Beitrag der Aktien') +
