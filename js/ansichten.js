@@ -65,87 +65,20 @@ Object.assign(V, {
       L = A.filter((z) => z.pay.startsWith(J)),
       VJ = A.filter((z) => z.pay.startsWith(J - 1)),
       g = sum(L),
-      vg = sum(VJ);
+      vg = sum(VJ),
+      hat = J > J0 && vg > 0;
     const P = ids()
         .map((id) => ({ id, ...pos(id), div: sum(L.filter((z) => z.id === id)) }))
         .sort((a, b) => b.div - a.div),
       wert = sum(P, 'v') || 1,
-      G = g || 1,
-      bm = Math.max(0.001, ...P.map((p) => Math.max(p.div / G, p.v / wert)));
-    const top = P[0],
-      drei = P.slice(0, 3).reduce((a, p) => a + p.div, 0),
-      mon = (l) => M.map((m, i) => sum(l.filter((z) => +z.pay.slice(5, 7) === i + 1)));
-    const mo = mon(L),
-      mm = Math.max(1, ...mo),
-      best = mo.indexOf(Math.max(...mo)),
-      tief = mo.indexOf(Math.min(...mo));
-    const lauf = (l) => {
-        let s = 0;
-        return mon(l).map((v) => (s += v));
-      },
-      k1 = lauf(L),
-      k0 = lauf(VJ),
-      hat = J > J0 && vg > 0,
-      km = S.km ?? (J === +heute.slice(0, 4) ? +heute.slice(5, 7) - 1 : 11),
-      kx = Math.max(1, k1[11], hat ? k0[11] : 0);
-    const X = (i) => 8 + i * (334 / 11),
-      Yk = (v) => 170 - (v / kx) * 150,
-      linie = (k) => k.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Yk(v).toFixed(1)).join('');
-    const wj = Math.max(J, J0 + 1),
-      je = (id, j) =>
-        termine(id)
-          .filter((t) => t.pay.startsWith(j))
-          .reduce((a, t) => a + (t.p ?? t.dps), 0);
-    const W = P.filter((p) => jahrKomplett(p.id, wj - 1))
-        .map((p) => {
-          const a = je(p.id, wj - 1),
-            b = je(p.id, wj);
-          return { n: p.w.n, id: p.id, v: a ? b / a - 1 : 0 };
-        })
-        .sort((a, b) => b.v - a.v),
-      neg = Math.max(0, ...W.map((x) => -x.v)),
-      po = Math.max(0, ...W.map((x) => x.v)),
-      sp = neg + po || 1;
-    const auf = W.filter((x) => x.v > 0.0005).length,
-      ab = W.filter((x) => x.v < -0.0005).length;
+      drei = sum(P.slice(0, 3), 'div');
     return `<section class="ganz">${anaTab()}<div style="margin-bottom:14px">${jahre()}</div><div class="fl" style="margin-bottom:14px"><h1>Dividenden ${J}</h1>${bn()}</div>
-  <div class="kz"><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / 12, 0)}</b></button><button data-a="det" data-v="ren|">Dividendenrendite auf den Depotwert<b>${PZ(g / wert)}</b></button><button data-a="det" data-v="vj|">Gegenüber ${J - 1}<b>${hat ? VZ(g / vg - 1) : '–'}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(drei / G, 0)}</b></button></div><p class="mu" style="margin-top:8px">Tippe auf Zahlen und Balken, um zu sehen, wie sie sich zusammensetzen.</p></section>
-  <section><h2>Wie abhängig bist du von einzelnen Werten?</h2><p class="les">Fällt die Dividende von ${esc(top.w.n)} aus, fehlen dir ${eur(top.div, 0)} oder ${PZ(top.div / G, 0)}.</p>
-  ${P.map((p) => `<button class="bz" data-a="det" data-v="dw|${esc(p.id)}"><span>${esc(p.w.n)}</span><b>${PZ(p.div / G)}</b><i style="width:${(p.div / G / bm) * 100}%${fb(p.id)}" title="Anteil an der Dividende ${PZ(p.div / G)}"></i><i class="g" style="width:${(p.v / wert / bm) * 100}%" title="Anteil am Depotwert ${PZ(p.v / wert)}"></i></button>`).join('')}
-  <div class="leg"><span><i style="background:var(--akz)"></i>Anteil an der Dividende</span><span><i style="background:var(--grau)"></i>Anteil am Depotwert</span></div></section>
-  <section><h2>Wie gleichmäßig kommt das Geld?</h2><p class="les">Am meisten kommt im ${M[best]} (${eur(mo[best], 0)}), am wenigsten im ${M[tief]} (${eur(mo[tief], 0)}).</p>
-  <div class="ms">${mo
-    .map(
-      (v, i) =>
-        `<button data-a="det" data-v="mo|${i + 1}" aria-label="${M[i]}: ${eur(v, 0)}" title="${M[i]}: ${eur(v, 0)}">${stapel(
-          L.filter((z) => +z.pay.slice(5, 7) === i + 1),
-          mm,
-          180 - 6,
-        )}</button>`,
-    )
-    .join(
-      '',
-    )}<u style="bottom:${(g / 12 / mm) * 180}px"></u></div><div class="mx">${M.map((m) => `<span>${m[0]}</span>`).join('')}</div>
-  <div class="leg"><span><i style="height:0;border-radius:0;border-top:2px dashed var(--ann)"></i>Durchschnitt ${eur(g / 12, 0)}</span></div></section>
-  <section><h2>Wie läuft das Jahr?</h2><p class="les">Bis Ende ${M[km]}: <b>${eur(k1[km], 0)}</b>${hat ? `, ein Jahr zuvor ${eur(k0[km], 0)}` : ''}. Tippe auf einen Monat.</p>
-  <svg class="ku" viewBox="0 0 350 196" role="img" aria-label="Aufgelaufene Dividenden ${J}: ${eur(k1[11], 0)} bis Dezember${hat ? `, Vorjahr ${eur(k0[11], 0)}` : ''}"><path d="M0 170H350" stroke="var(--rand)" stroke-width="1.5"/>${hat ? `<path d="${linie(k0)}" fill="none" stroke="var(--grau)" stroke-width="2" stroke-dasharray="5 4"/>` : ''}<path d="${linie(k1)}" fill="none" stroke="var(--akz)" stroke-width="2.5" stroke-linejoin="round"/><path d="M${X(km)} 12V170" stroke="var(--ann)" stroke-width="1.5"/>${hat ? `<circle cx="${X(km)}" cy="${Yk(k0[km])}" r="4" fill="var(--grau)"/>` : ''}<circle cx="${X(km)}" cy="${Yk(k1[km])}" r="5" fill="var(--akz)" stroke="var(--bg)" stroke-width="2"/>${M.map((m, i) => `<text x="${X(i)}" y="190" text-anchor="middle">${m[0]}</text><rect data-a="km" data-v="${i}" x="${X(i) - 15}" y="0" width="30" height="196" fill="transparent" style="cursor:pointer"/>`).join('')}</svg>
-  <div class="leg"><span><i style="background:var(--akz);height:4px"></i>${J}</span>${hat ? `<span><i style="height:0;border-radius:0;border-top:2px dashed var(--grau)"></i>${J - 1}</span>` : ''}</div><button class="b" data-a="det" data-v="bis|${km}" style="margin-top:12px">Bis ${M[km]} aufschlüsseln</button></section>
-  <section><h2>Woher kommt das Geld?</h2>${wahl(
-    'auf',
-    'Aufteilung',
-    S.auf === 'w' ? 'w' : 'b',
-    [
-      ['b', 'Branche'],
-      ['w', 'Währung'],
-    ],
-    'margin-bottom:12px',
-  )}
-  ${kacheln(
-    gruppenK(P, S.auf === 'w' ? 'w' : 'b', 'div', 'dg', (v) => eur(v, 0)),
-    300,
-  )}</section>
-  <section><h2>Wer erhöht, wer kürzt?</h2><p class="les">Dividende je Aktie ${wj} gegenüber ${wj - 1}, ohne Währungseffekt: ${auf} höher, ${ab} niedriger, ${W.length - auf - ab} gleich.</p>
-  ${W.map((x) => `<button class="dv" data-a="det" data-v="je|${esc(x.id)}"><span>${esc(x.n)}${HIN[x.id + wj] ? `<br><span class="mu">${esc(HIN[x.id + wj])}</span>` : ''}</span><div style="border:0"><i style="left:${(neg / sp) * 100}%;width:1.5px;background:var(--rand);border-radius:0;top:-5px;bottom:-5px"></i><i style="${x.v < 0 ? 'right' : 'left'}:${((x.v < 0 ? po : neg) / sp) * 100}%;width:${(Math.abs(x.v) / sp) * 100}%;background:var(${x.v < 0 ? '--ann' : '--akz'})${fb(x.id)}"></i></div><b>${Math.abs(x.v) < 0.0005 ? '0 %' : VZ(x.v)}</b></button>`).join('')}</section>
+  <div class="kz"><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / 12, 0)}</b></button><button data-a="det" data-v="ren|">Dividendenrendite auf den Depotwert<b>${PZ(g / wert)}</b></button><button data-a="det" data-v="vj|">Gegenüber ${J - 1}<b>${hat ? VZ(g / vg - 1) : '–'}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(drei / (g || 1), 0)}</b></button></div><p class="mu" style="margin-top:8px">Tippe auf Zahlen und Balken, um zu sehen, wie sie sich zusammensetzen.</p></section>
+  ${abhaengigTeil(P, g, wert)}
+  ${gleichmaessigTeil(L, g)}
+  ${verlaufTeil(L, VJ, hat)}
+  ${woherTeil(P)}
+  ${erhoehtTeil(P)}
   ${angenommen() ? '<section class="ganz"><p class="mu">Bei einigen Aktien ist der Kauftag nur angenommen. Vergleiche mit früheren Jahren können deshalb abweichen.</p></section>' : ''}`;
   },
   wert(A) {
@@ -167,13 +100,7 @@ Object.assign(V, {
       vor = (js[S.jahr - J0] ? h(js[S.jahr - J0]) : 0) * teilNetto(nJ(Z), nJ(A));
     return `<section class="ganz kopf" style="${fb(id).slice(1)}"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${!(p.s > 0) ? 'verkauft' : oft ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[oft] || oft + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
   ${p.s > 0 ? bestandTeil(p, vor, jahrKomplett(id, S.jahr)) : verkauftKopf(id)}
-  ${(() => {
-    const G = grundlage(),
-      k = ertrag(id, 'k', G),
-      j = ertrag(id, 'j', G),
-      pa = k ? proJahr([id], G) : null;
-    return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Total Return</h2>${bn()}</div><div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button>${p.s > 0 ? `<button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button>` : ''}</div>${k ? `<div class="zeile" style="margin-top:12px"><span>${k.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'} ${p.s > 0 ? 'seit Kauf' : 'bis zum Verkauf'}</span><span>${VE(k.kurs, 2)}</span></div><div class="zeile"><span>Gezahlte Dividenden ${bnWort()}</span><span>${VE(k.div, 2)}</span></div>${stZeile(k.st, 2)}<div class="zeile"><b>Zusammen</b><b>${VE(k.ges, 2)}</b></div>${pa == null ? '' : `<div class="zeile"><span>Rendite pro Jahr</span><span>${VZ(pa)}</span></div>`}${trHinweis('k', [], id)}` : '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'}</section>`;
-  })()}
+  ${renditeTeil(id, p.s > 0)}
   ${firmaTeil(w)}
   <section><h2>Dividende je Aktie in €, brutto</h2>${jahrSaeulen(
     js.map(
@@ -187,33 +114,159 @@ Object.assign(V, {
     ),
   )}${w.info ? `<p class="mu" style="margin-top:12px">${esc(w.info)}</p>` : ''}</section>
   ${WERTE[id]?.gtext ? `<section>${ueb(WERTE[id])}</section>` : ''}
-  <section><h2>Käufe und Verkäufe</h2>${((l) =>
-    l.length > 4
-      ? `<details><summary style="min-height:44px;padding:10px 0;font-weight:700;border-top:1px solid var(--ln)">${l.length} Einträge ansehen</summary>${l.join('')}</details>`
-      : l.join(''))(
-    K.filter((k) => k.w === id)
-      .sort((a, b) => b.d.localeCompare(a.d))
-      .map(
-        (k) =>
-          `<button class="zeile" data-a="edit" data-v="${esc(k.id)}"><span>${dat(k.d, 1)}${k.an ? ' (angenommen)' : ''}<br><span class="mu">${k.art === 'v' ? 'Verkauf, ' : ''}${de(k.s, k.s % 1 ? 2 : 0)} Stück${k.k > 0 ? ' zu ' + eur(k.k, k.k < 10 ? 3 : 2) : ', Kaufkurs fehlt'}</span></span><b>Ändern</b></button>`,
-      ),
-  )}</section>
-  <section><h2>Alle Zahlungen, ${bnWort()}</h2>${Y.slice()
-    .reverse()
-    .map(
-      (y) =>
-        `<details ${y === S.jahr ? 'open' : ''}><summary style="min-height:44px;padding:10px 0;font-weight:700;border-top:1px solid var(--ln)">${y}: ${eur(sum(Z.filter((z) => z.pay.startsWith(y))))}</summary>${T.filter(
-          (t) => t.pay.startsWith(y),
-        )
-          .map((t) => {
-            const z = Z.find((q) => q.pay === t.pay && q.ex === t.ex && q.dps === t.dps);
-            return `<div class="zeile"><span>${dat(t.pay)}, ${WORT[status(t)]}<br><span class="mu">${t.p ? de(t.p, +(t.p * 100).toFixed(4) % 1 && t.u !== 'Pence' ? 4 : 2) + ' ' + t.u + ', ' : ''}Ex-Tag ${dat(t.ex)}</span></span><b>${z ? eur(z.v) : 'nicht im Depot'}</b></div>`;
-          })
-          .join('')}</details>`,
-    )
-    .join('')}</section>`;
+  ${kaeufeTeil(id)}
+  ${zahlungenTeil(T, Z)}`;
   },
 });
+// ---- Analyse der Dividenden, ein Abschnitt je Funktion ----
+const jeMonat = (l) => M.map((m, i) => sum(l.filter((z) => +z.pay.slice(5, 7) === i + 1)));
+// P Werte mit ihrer Dividende, absteigend; g Dividenden des Jahres; wert Depotwert
+function abhaengigTeil(P, g, wert) {
+  const G = g || 1,
+    top = P[0],
+    bm = Math.max(0.001, ...P.map((p) => Math.max(p.div / G, p.v / wert)));
+  return `<section><h2>Wie abhängig bist du von einzelnen Werten?</h2><p class="les">Fällt die Dividende von ${esc(top.w.n)} aus, fehlen dir ${eur(top.div, 0)} oder ${PZ(top.div / G, 0)}.</p>
+  ${P.map((p) => `<button class="bz" data-a="det" data-v="dw|${esc(p.id)}"><span>${esc(p.w.n)}</span><b>${PZ(p.div / G)}</b><i style="width:${(p.div / G / bm) * 100}%${fb(p.id)}" title="Anteil an der Dividende ${PZ(p.div / G)}"></i><i class="g" style="width:${(p.v / wert / bm) * 100}%" title="Anteil am Depotwert ${PZ(p.v / wert)}"></i></button>`).join('')}
+  <div class="leg"><span><i style="background:var(--akz)"></i>Anteil an der Dividende</span><span><i style="background:var(--grau)"></i>Anteil am Depotwert</span></div></section>`;
+}
+function gleichmaessigTeil(L, g) {
+  const mo = jeMonat(L),
+    mm = Math.max(1, ...mo),
+    best = mo.indexOf(Math.max(...mo)),
+    tief = mo.indexOf(Math.min(...mo));
+  return `<section><h2>Wie gleichmäßig kommt das Geld?</h2><p class="les">Am meisten kommt im ${M[best]} (${eur(mo[best], 0)}), am wenigsten im ${M[tief]} (${eur(mo[tief], 0)}).</p>
+  <div class="ms">${mo
+    .map(
+      (v, i) =>
+        `<button data-a="det" data-v="mo|${i + 1}" aria-label="${M[i]}: ${eur(v, 0)}" title="${M[i]}: ${eur(v, 0)}">${stapel(
+          L.filter((z) => +z.pay.slice(5, 7) === i + 1),
+          mm,
+          180 - 6,
+        )}</button>`,
+    )
+    .join(
+      '',
+    )}<u style="bottom:${(g / 12 / mm) * 180}px"></u></div><div class="mx">${M.map((m) => `<span>${m[0]}</span>`).join('')}</div>
+  <div class="leg"><span><i style="height:0;border-radius:0;border-top:2px dashed var(--ann)"></i>Durchschnitt ${eur(g / 12, 0)}</span></div></section>`;
+}
+// Aufgelaufene Dividenden als Linie, VJ sind die Zahlungen des Vorjahres
+function verlaufTeil(L, VJ, hat) {
+  const J = S.jahr,
+    lauf = (l) => {
+      let s = 0;
+      return jeMonat(l).map((v) => (s += v));
+    },
+    k1 = lauf(L),
+    k0 = lauf(VJ),
+    km = S.km ?? (J === +heute.slice(0, 4) ? +heute.slice(5, 7) - 1 : 11),
+    kx = Math.max(1, k1[11], hat ? k0[11] : 0);
+  const X = (i) => 8 + i * (334 / 11),
+    Yk = (v) => 170 - (v / kx) * 150,
+    linie = (k) => k.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Yk(v).toFixed(1)).join('');
+  const bild = [
+    '<path d="M0 170H350" stroke="var(--rand)" stroke-width="1.5"/>',
+    hat && `<path d="${linie(k0)}" fill="none" stroke="var(--grau)" stroke-width="2" stroke-dasharray="5 4"/>`,
+    `<path d="${linie(k1)}" fill="none" stroke="var(--akz)" stroke-width="2.5" stroke-linejoin="round"/>`,
+    `<path d="M${X(km)} 12V170" stroke="var(--ann)" stroke-width="1.5"/>`,
+    hat && `<circle cx="${X(km)}" cy="${Yk(k0[km])}" r="4" fill="var(--grau)"/>`,
+    `<circle cx="${X(km)}" cy="${Yk(k1[km])}" r="5" fill="var(--akz)" stroke="var(--bg)" stroke-width="2"/>`,
+    ...M.map(
+      (m, i) =>
+        `<text x="${X(i)}" y="190" text-anchor="middle">${m[0]}</text><rect data-a="km" data-v="${i}" x="${X(i) - 15}" y="0" width="30" height="196" fill="transparent" style="cursor:pointer"/>`,
+    ),
+  ];
+  return `<section><h2>Wie läuft das Jahr?</h2><p class="les">Bis Ende ${M[km]}: <b>${eur(k1[km], 0)}</b>${hat ? `, ein Jahr zuvor ${eur(k0[km], 0)}` : ''}. Tippe auf einen Monat.</p>
+  <svg class="ku" viewBox="0 0 350 196" role="img" aria-label="Aufgelaufene Dividenden ${J}: ${eur(k1[11], 0)} bis Dezember${hat ? `, Vorjahr ${eur(k0[11], 0)}` : ''}">${bild.filter(Boolean).join('')}</svg>
+  <div class="leg"><span><i style="background:var(--akz);height:4px"></i>${J}</span>${hat ? `<span><i style="height:0;border-radius:0;border-top:2px dashed var(--grau)"></i>${J - 1}</span>` : ''}</div><button class="b" data-a="det" data-v="bis|${km}" style="margin-top:12px">Bis ${M[km]} aufschlüsseln</button></section>`;
+}
+const woherTeil = (P) => `<section><h2>Woher kommt das Geld?</h2>${wahl(
+  'auf',
+  'Aufteilung',
+  S.auf === 'w' ? 'w' : 'b',
+  [
+    ['b', 'Branche'],
+    ['w', 'Währung'],
+  ],
+  'margin-bottom:12px',
+)}
+  ${kacheln(
+    gruppenK(P, S.auf === 'w' ? 'w' : 'b', 'div', 'dg', (v) => eur(v, 0)),
+    300,
+  )}</section>`;
+// Dividende je Aktie gegen das Jahr davor, links gekürzt, rechts erhöht
+function erhoehtTeil(P) {
+  const wj = Math.max(S.jahr, J0 + 1),
+    je = (id, j) =>
+      termine(id)
+        .filter((t) => t.pay.startsWith(j))
+        .reduce((a, t) => a + (t.p ?? t.dps), 0);
+  const W = P.filter((p) => jahrKomplett(p.id, wj - 1))
+    .map((p) => {
+      const a = je(p.id, wj - 1);
+      return { n: p.w.n, id: p.id, v: a ? je(p.id, wj) / a - 1 : 0 };
+    })
+    .sort((a, b) => b.v - a.v);
+  const neg = Math.max(0, ...W.map((x) => -x.v)),
+    po = Math.max(0, ...W.map((x) => x.v)),
+    sp = neg + po || 1,
+    auf = W.filter((x) => x.v > 0.0005).length,
+    ab = W.filter((x) => x.v < -0.0005).length;
+  const zeile = (x) => {
+    const runter = x.v < 0,
+      hinweis = HIN[x.id + wj] ? `<br><span class="mu">${esc(HIN[x.id + wj])}</span>` : '',
+      mitte = `<i style="left:${(neg / sp) * 100}%;width:1.5px;background:var(--rand);border-radius:0;top:-5px;bottom:-5px"></i>`,
+      balken = `<i style="${runter ? 'right' : 'left'}:${((runter ? po : neg) / sp) * 100}%;width:${(Math.abs(x.v) / sp) * 100}%;background:var(${runter ? '--ann' : '--akz'})${fb(x.id)}"></i>`;
+    return `<button class="dv" data-a="det" data-v="je|${esc(x.id)}"><span>${esc(x.n)}${hinweis}</span><div style="border:0">${mitte}${balken}</div><b>${Math.abs(x.v) < 0.0005 ? '0 %' : VZ(x.v)}</b></button>`;
+  };
+  return `<section><h2>Wer erhöht, wer kürzt?</h2><p class="les">Dividende je Aktie ${wj} gegenüber ${wj - 1}, ohne Währungseffekt: ${auf} höher, ${ab} niedriger, ${W.length - auf - ab} gleich.</p>
+  ${W.map(zeile).join('')}</section>`;
+}
+// ---- Seite einer Aktie, ein Abschnitt je Funktion ----
+function renditeTeil(id, imDepot) {
+  const G = grundlage(),
+    k = ertrag(id, 'k', G),
+    j = ertrag(id, 'j', G),
+    pa = k ? proJahr([id], G) : null,
+    zeile = (n, v) => `<div class="zeile"><span>${n}</span><span>${v}</span></div>`;
+  const teile = !k
+    ? '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'
+    : [
+        `<div class="zeile" style="margin-top:12px"><span>${k.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'} ${imDepot ? 'seit Kauf' : 'bis zum Verkauf'}</span><span>${VE(k.kurs, 2)}</span></div>`,
+        zeile(`Gezahlte Dividenden ${bnWort()}`, VE(k.div, 2)),
+        stZeile(k.st, 2),
+        `<div class="zeile"><b>Zusammen</b><b>${VE(k.ges, 2)}</b></div>`,
+        pa == null ? '' : zeile('Rendite pro Jahr', VZ(pa)),
+        trHinweis('k', [], id),
+      ].join('');
+  return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Total Return</h2>${bn()}</div><div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button>${imDepot ? `<button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button>` : ''}</div>${teile}</section>`;
+}
+function kaeufeTeil(id) {
+  const zeile = (k) =>
+    `<button class="zeile" data-a="edit" data-v="${esc(k.id)}"><span>${dat(k.d, 1)}${k.an ? ' (angenommen)' : ''}<br><span class="mu">${k.art === 'v' ? 'Verkauf, ' : ''}${de(k.s, k.s % 1 ? 2 : 0)} Stück${k.k > 0 ? ' zu ' + eur(k.k, k.k < 10 ? 3 : 2) : ', Kaufkurs fehlt'}</span></span><b>Ändern</b></button>`;
+  const l = K.filter((k) => k.w === id)
+      .sort((a, b) => b.d.localeCompare(a.d))
+      .map(zeile),
+    alles = l.join('');
+  return `<section><h2>Käufe und Verkäufe</h2>${l.length > 4 ? `<details>${klapp(`${l.length} Einträge ansehen`)}${alles}</details>` : alles}</section>`;
+}
+const klapp = (t) =>
+  `<summary style="min-height:44px;padding:10px 0;font-weight:700;border-top:1px solid var(--ln)">${t}</summary>`;
+// T alle Termine der Aktie, Z die eigenen Zahlungen daraus
+function zahlungenTeil(T, Z) {
+  const zeile = (t) => {
+    const z = Z.find((q) => q.pay === t.pay && q.ex === t.ex && q.dps === t.dps),
+      krumm = t.u !== 'Pence' && +(t.p * 100).toFixed(4) % 1,
+      betrag = t.p ? `${de(t.p, krumm ? 4 : 2)} ${t.u}, ` : '';
+    return `<div class="zeile"><span>${dat(t.pay)}, ${WORT[status(t)]}<br><span class="mu">${betrag}Ex-Tag ${dat(t.ex)}</span></span><b>${z ? eur(z.v) : 'nicht im Depot'}</b></div>`;
+  };
+  const jahr = (y) =>
+    `<details ${y === S.jahr ? 'open' : ''}>${klapp(`${y}: ${eur(sum(Z.filter((z) => z.pay.startsWith(y))))}`)}${T.filter(
+      (t) => t.pay.startsWith(y),
+    )
+      .map(zeile)
+      .join('')}</details>`;
+  return `<section><h2>Alle Zahlungen, ${bnWort()}</h2>${JAHRE().reverse().map(jahr).join('')}</section>`;
+}
 // Kacheln oben auf der Seite einer Aktie: [Name, Wert, Zusatz]
 const kennKacheln = (l) =>
   `<section><div class="kachel">${l.map(([n, v, z]) => `<div>${n}<b>${v}</b>${z ? `<span class="mu">${z}</span>` : ''}</div>`).join('')}</div></section>`;
@@ -290,6 +343,9 @@ function zeig() {
     (!DATEN && !TOKEN ? erst : ids().length ? V[S.tab](A) : leer) +
     (DATEN && fehlt()
       ? `<p class="mu ganz">${fehlt()} deiner Werte stehen nicht in der Tabelle „Aktien“ und fehlen hier.</p>`
+      : '') +
+    (VERWAIST
+      ? `<p class="mu ganz">${VERWAIST} Zeilen in „Dividenden“ passen zu keiner Aktie und zählen nicht mit.</p>`
       : '') +
     (UNLESBAR > 0
       ? `<p class="mu ganz">${UNLESBAR} Zeilen in „Transaktionen“ sind unvollständig und zählen nicht mit.</p>`

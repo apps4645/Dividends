@@ -236,15 +236,22 @@ function ertraege(art, G = grundlage()) {
 }
 // Rendite pro Jahr: der Zinssatz, mit dem alle Käufe, Verkäufe und Dividenden den heutigen Wert ergeben (interner Zinsfuß)
 function zinsfuss(F) {
-  const t0 = Math.min(...F.map((f) => f[0])),
-    wert = (z) => F.reduce((a, [t, b]) => a + b / Math.pow(1 + z, (t - t0) / 365), 0);
   if (!F.some((f) => f[1] < 0) || !F.some((f) => f[1] > 0)) return null;
+  const t0 = Math.min(...F.map((f) => f[0])),
+    L = F.map(([t, b]) => [(t - t0) / 365, b]),
+    wert = (z) => {
+      const q = -Math.log(1 + z);
+      let a = 0;
+      for (const [t, b] of L) a += b * Math.exp(q * t);
+      return a;
+    };
   let u = -0.99,
     o = 10;
-  if (wert(u) * wert(o) > 0) return null;
-  for (let i = 0; i < 100; i++) {
+  const links = wert(u);
+  if (links * wert(o) > 0) return null;
+  while (o - u > 1e-10) {
     const m = (u + o) / 2;
-    if (wert(u) * wert(m) <= 0) o = m;
+    if (links * wert(m) <= 0) o = m;
     else u = m;
   }
   return (u + o) / 2;
@@ -267,18 +274,19 @@ const proJahr = (l, G = grundlage()) =>
 function vergleich(l, G = grundlage()) {
   const F = fluss(l, G);
   if (!F.length) return [];
-  const raus = F.reduce((a, f) => a + f[1], 0),
-    vorJahr = TAG(vorEinemJahr(heute));
+  const raus = F.reduce((a, f) => a + f[1], 0);
   return INDEX.map((x) => {
     const st = F.map(([t]) => standAm(x.l, t)),
-      jetzt = x.l.at(-1)[1],
-      alt = standAm(x.l, vorJahr);
+      [bis, jetzt] = x.l.at(-1),
+      tag = TAGNAME(bis),
+      // ein Jahr zurück ab dem letzten Kurs, damit auch bei veralteten Kursen ein ganzes Jahr verglichen wird
+      alt = standAm(x.l, TAG(vorEinemJahr(tag)));
     if (st.includes(null)) return null;
     const v = F.reduce((a, [, b], i) => a - (b * jetzt) / st[i], 0);
     return {
       n: x.n,
       etf: x.etf,
-      tag: new Date(x.l.at(-1)[0] * 864e5).toISOString().slice(0, 10),
+      tag,
       v,
       ges: v + raus,
       pa: zuKurz(l) ? null : zinsfuss([...F, [TAG(heute), v]]),

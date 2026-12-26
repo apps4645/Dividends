@@ -5,12 +5,13 @@
 const BASIS = 'appM0aYNN0tbdqS6Y',
   LS = 'dividenden-v1',
   EINH = { USD: '$', EUR: '€', Pence: 'Pence' };
-// FX: Euro je Einheit heute, FX_ALT: Verlauf in Einheiten je Euro
+// FX: Euro je Einheit heute, FX_ALT: Verlauf in Einheiten je Euro, VERWAIST: Dividenden ohne passende Aktie
 let FX_ALT = {},
   FX = { '€': 1, $: 1, Pence: 1 },
   WERTE = {},
   HIN = {},
   INDEX = [],
+  VERWAIST = 0,
   KURSE = { tag: '', alt: 0 },
   KURSINFO = '',
   TOKEN = '',
@@ -24,7 +25,8 @@ const kursText = () =>
     : 'Noch keine Kurse';
 const istTag = (x) => /^\d{4}-\d\d-\d\d$/.test(x || '');
 // Zeilen „2026-12-23: 111,4“ -> [[Tageszahl, Wert], …]
-const TAG = (d) => Date.parse(d + 'T12:00Z') / 864e5;
+const TAG = (d) => Date.parse(d + 'T12:00Z') / 864e5,
+  TAGNAME = (t) => new Date(t * 864e5).toISOString().slice(0, 10);
 const verlauf = (text) =>
   [...String(text || '').matchAll(/(20\d\d-\d\d-\d\d): *([\d.,]+)/g)].map((m) => [TAG(m[1]), num(m[2])]);
 // Stand eines Verlaufs [[Tag, Wert], …] an einem Tag, zwischen zwei Wochenwerten gleichmäßig verteilt. Vor dem Beginn gibt es keinen.
@@ -42,7 +44,8 @@ function standAm(l, t) {
     [b, y] = l[u];
   return x * Math.pow(y / x, (t - a) / (b - a));
 }
-const vorEinemJahr = (tag) => tag.slice(0, 4) - 1 + tag.slice(4);
+// Am 29. Februar zählt der 28. Februar des Vorjahres
+const vorEinemJahr = (tag) => tag.slice(0, 4) - 1 + tag.slice(4).replace('-02-29', '-02-28');
 // Was eine Einheit der Währung an einem Tag in Euro wert war. Für heute und später gilt der aktuelle EZB-Kurs.
 const inEuro = (tag, u) => {
   const l = FX_ALT[u];
@@ -77,6 +80,7 @@ function uebernimm(d) {
     H = {},
     name = {},
     T = [];
+  let verwaist = 0;
   for (const a of d.aktien) {
     const id = String(a.ISIN || '').trim(),
       u = EINH[a['Kurswährung']];
@@ -129,6 +133,7 @@ function uebernimm(d) {
             .toLowerCase()
         ]
       ];
+    if (!w && z.Betrag > 0) verwaist++;
     if (!w || !istTag(z['Ex-Tag']) || !istTag(z.Zahltag) || !(z.Betrag > 0)) continue;
     const u = EINH[z['Währung']] || w.u;
     w.z.push([z['Ex-Tag'], z.Zahltag, z.Betrag, z.Status === 'geschätzt' ? 's' : '', u]);
@@ -136,6 +141,7 @@ function uebernimm(d) {
   for (const w of Object.values(W)) w.z.sort((a, b) => (a[1] < b[1] ? -1 : 1));
   WERTE = W;
   HIN = H;
+  VERWAIST = verwaist;
   T.sort();
   KURSE = { tag: T.at(-1) || '', alt: T.length && T[0] < T.at(-1) ? T[0] : 0 };
   KURSINFO = `1 € = ${de(gbp['Kurs je Euro'], 5)} £ und ${de(usd['Kurs je Euro'], 4)} $`;
@@ -171,7 +177,9 @@ const M = [
 const $ = (q) => document.querySelector(q),
   esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 // \u00a0 ist ein Leerzeichen, an dem die Zeile nicht umbricht
-const de = (v, n = 2) => v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }),
+const FORMAT = [];
+const de = (v, n = 2) =>
+    (FORMAT[n] ??= new Intl.NumberFormat('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n })).format(v),
   eur = (v, n = 2) => de(v, n) + '\u00a0€';
 const num = (x) => {
   x = String(x).trim();
@@ -190,7 +198,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.5.1';
+const VERSION = '2.6';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

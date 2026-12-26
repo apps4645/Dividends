@@ -403,3 +403,61 @@ test('Firmenprofil: Anteile aus Zeilen, Quelle nur als sichere Adresse', () => {
   assert.ok(!x('firmaTeil(WERTE.XX2)').includes('href'));
   assert.equal(x('firmaTeil(WERTE.GB3)'), '');
 });
+
+test('Ein Jahr zurück: Schalttag und veraltete Indexkurse', () => {
+  const x = app('2028-02-29');
+  assert.equal(x("vorEinemJahr('2028-02-29')"), '2027-02-28');
+  assert.equal(x("vorEinemJahr('2027-03-01')"), '2026-03-01');
+  const d = structuredClone(DATEN);
+  d.vgl = [{ Index: 'Alt', Kurse: '2024-12-31: 100\n2025-07-31: 120\n2026-07-31: 150' }];
+  x(`uebernimm(${JSON.stringify(d)});K=[{id:'a',w:'DE1',s:1,k:30,g:0,d:'2025-01-01',art:'k'}]`);
+  // auch lange nach dem letzten Kurs steht hier ein ganzes Jahr und nicht 0 %
+  nah(x("vergleich(['DE1'])[0].jahr"), 0.25);
+});
+
+test('Dividenden ohne passende Aktie werden gezählt', () => {
+  assert.equal(mitDepot()('VERWAIST'), 1);
+});
+
+test('Zufällige Depots: Summen, Steuern und Zinsfuß bleiben stimmig', () => {
+  let zahl = 7;
+  const R = () => (zahl = (zahl * 48271) % 2147483647) / 2147483647,
+    tag = (von, tage) => new Date(Date.parse(von) + R() * tage * 864e5).toISOString().slice(0, 10);
+  for (let n = 0; n < 100; n++) {
+    const x = app(),
+      d = { ...structuredClone(DATEN), div: [] },
+      K = [];
+    d.aktien.forEach((a, i) => {
+      a.Quellensteuer = [0, 0.15, 0.25][i];
+      a.Teilfreistellung = R() < 0.3 ? 0.3 : 0;
+      for (let k = 0; k < 8; k++) {
+        const ex = tag('2022-01-01', 2000);
+        d.div.push({ ISIN: a.ISIN, 'Ex-Tag': ex, Zahltag: ex, Betrag: R() * 9 + 0.1, Währung: a['Kurswährung'] });
+      }
+      let da = 0;
+      for (const t of Array.from({ length: 5 }, () => tag('2022-01-01', 1500)).sort()) {
+        const v = da > 0 && R() < 0.4,
+          s = v ? Math.ceil(da * R()) : Math.ceil(R() * 200);
+        da += v ? -s : s;
+        K.push({ id: a.ISIN + t + s, w: a.ISIN, s, k: R() * 80 + 1, g: R() * 9, d: t, art: v ? 'v' : 'k' });
+      }
+    });
+    x(`uebernimm(${JSON.stringify(d)});K=${JSON.stringify(K)}`);
+    const gesamt = {};
+    for (const netto of [false, true]) {
+      x(`S.netto=${netto};G=grundlage()`);
+      const [k, v, g] = ['k', 'v', 'g'].map((a) => x(`ertraege('${a}',G)`));
+      for (const q of ['v', 'ein', 'kurs', 'div', 'st', 'ges']) nah(k[q] + v[q], g[q]);
+      nah(g.kurs + g.div - g.st, g.ges);
+      assert.ok(g.st > -0.005);
+      // mit der Rendite pro Jahr verzinst heben sich alle Ein- und Auszahlungen auf
+      const F = [...x('fluss(ids(),G)'), [x('TAG(heute)'), g.v]];
+      if (g.pa > -0.5) nah(F.reduce((a, [t, b]) => a + b / (1 + g.pa) ** ((t - F[0][0]) / 365), 0) / g.ein, 0);
+      gesamt[netto] = g.ges;
+    }
+    assert.ok(gesamt.true <= gesamt.false + 0.005);
+    const frei = {};
+    for (const z of x('alle()')) frei[z.pay.slice(0, 4)] = (frei[z.pay.slice(0, 4)] || 0) + z.frei;
+    for (const j in frei) assert.ok(frei[j] <= (j < '2023' ? 801 : 1000) + 0.005);
+  }
+});
