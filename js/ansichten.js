@@ -12,12 +12,8 @@ const bn = () =>
   ]);
 const JAHRE = () => Array.from({ length: J1 - J0 + 1 }, (_, i) => J0 + i);
 // Säulen je Jahr mit den Jahreszahlen darunter, frühere Jahre erreicht man durch Wischen
-const jahrSaeulen = (saeulen) =>
-  `<div class="roll ende" tabindex="0" aria-label="Säulen je Jahr"><div class="sb">${saeulen.join('')}</div><div class="sbx">${JAHRE()
-    .map((y) => `<span>${y}</span>`)
-    .join(
-      '',
-    )}</div></div>${legende()}${JAHRE().length > 5 ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : ''}`;
+const jahrSaeulen = (saeulen, Y = JAHRE()) =>
+  `<div class="roll ende" tabindex="0" aria-label="Säulen je Jahr"><div class="sb">${saeulen.join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}</span>`).join('')}</div></div>${legende()}${Y.length > 5 ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : ''}`;
 // „Gesamt“ zählt alles vom ersten Kauf bis heute. Kalender und Aktienseite zeigen immer ein Jahr.
 const gesamt = () => S.gesamt && ['start', 'analyse', 'depot'].includes(S.tab);
 const imZeitraum = (A) => A.filter((z) => (gesamt() ? z.st === 'paid' : z.pay.startsWith(S.jahr)));
@@ -94,7 +90,7 @@ Object.assign(V, {
     const p = pos(id),
       T = termine(id),
       Z = A.filter((z) => z.id === id),
-      Y = JAHRE(),
+      Y = jahreVon(id),
       js = Y.map((y) => T.filter((t) => t.pay.startsWith(y))),
       oft = imJahr(T, heute.slice(0, 4)).length,
       h = (l) => l.reduce((a, t) => a + t.dps, 0),
@@ -116,10 +112,11 @@ Object.assign(V, {
           })
           .join('')}</button>`,
     ),
+    Y,
   )}${w.info ? `<p class="mu" style="margin-top:12px">${esc(w.info)}</p>` : ''}</section>
   ${WERTE[id]?.gtext ? `<section>${ueb(WERTE[id])}</section>` : ''}
   ${kaeufeTeil(id)}
-  ${zahlungenTeil(T, Z)}`;
+  ${zahlungenTeil(T, Z, Y)}`;
   },
 });
 // ---- Analyse der Dividenden, ein Abschnitt je Funktion ----
@@ -181,7 +178,12 @@ function abhaengigTeil(P, g, wert) {
     top = P[0],
     bm = Math.max(0.001, ...P.map((p) => Math.max(p.div / G, p.v / wert)));
   return `<section><h2>Wie abhängig bist du von einzelnen Werten?</h2><p class="les">Fällt die Dividende von ${esc(top.w.n)} aus, fehlen dir ${eur(top.div, 0)} oder ${PZ(top.div / G, 0)}.</p>
-  ${P.map((p) => `<button class="bz" data-a="det" data-v="dw|${esc(p.id)}"><span>${esc(p.w.n)}</span><b>${PZ(p.div / G)}</b><i style="width:${(p.div / G / bm) * 100}%${fb(p.id)}" title="Anteil an der Dividende ${PZ(p.div / G)}"></i><i class="g" style="width:${(p.v / wert / bm) * 100}%" title="Anteil am Depotwert ${PZ(p.v / wert)}"></i></button>`).join('')}
+  ${P.filter((p) => p.div > 0 || p.v > 0)
+    .map(
+      (p) =>
+        `<button class="bz" data-a="det" data-v="dw|${esc(p.id)}"><span>${esc(p.w.n)}</span><b>${PZ(p.div / G)}</b><i style="width:${(p.div / G / bm) * 100}%${fb(p.id)}" title="Anteil an der Dividende ${PZ(p.div / G)}"></i><i class="g" style="width:${(p.v / wert / bm) * 100}%" title="Anteil am Depotwert ${PZ(p.v / wert)}"></i></button>`,
+    )
+    .join('')}
   <div class="leg"><span><i style="background:var(--akz)"></i>Anteil an der Dividende</span><span><i style="background:var(--grau)"></i>Anteil am Depotwert</span></div></section>`;
 }
 function gleichmaessigTeil(L, g) {
@@ -255,10 +257,10 @@ function erhoehtTeil(P) {
       termine(id)
         .filter((t) => t.pay.startsWith(j))
         .reduce((a, t) => a + (t.p ?? t.dps), 0);
-  const W = P.filter((p) => jahrKomplett(p.id, wj - 1))
+  // nur Aktien, die in beiden Jahren vergleichbar sind und im ersten etwas gezahlt haben
+  const W = P.filter((p) => gehalten(p.id, wj) && jahrKomplett(p.id, wj - 1) && je(p.id, wj - 1) > 0)
     .map((p) => {
-      const a = je(p.id, wj - 1);
-      return { n: p.w.n, id: p.id, v: a ? je(p.id, wj) / a - 1 : 0 };
+      return { n: p.w.n, id: p.id, v: je(p.id, wj) / je(p.id, wj - 1) - 1 };
     })
     .sort((a, b) => b.v - a.v);
   const neg = Math.max(0, ...W.map((x) => -x.v)),
@@ -329,7 +331,7 @@ function kaeufeTeil(id) {
 const klapp = (t) =>
   `<summary style="min-height:44px;padding:10px 0;font-weight:700;border-top:1px solid var(--ln)">${t}</summary>`;
 // T alle Termine der Aktie, Z die eigenen Zahlungen daraus
-function zahlungenTeil(T, Z) {
+function zahlungenTeil(T, Z, Y) {
   const zeile = (t) => {
     const z = Z.find((q) => q.pay === t.pay && q.ex === t.ex && q.dps === t.dps),
       krumm = t.u !== 'Pence' && +(t.p * 100).toFixed(4) % 1,
@@ -342,7 +344,7 @@ function zahlungenTeil(T, Z) {
     )
       .map(zeile)
       .join('')}</details>`;
-  return `<section><h2>Alle Zahlungen, ${bnWort()}</h2>${JAHRE().reverse().map(jahr).join('')}</section>`;
+  return `<section><h2>Alle Zahlungen, ${bnWort()}</h2>${[...Y].reverse().map(jahr).join('')}</section>`;
 }
 // Kacheln oben auf der Seite einer Aktie: [Name, Wert, Zusatz]
 const kennKacheln = (l) =>

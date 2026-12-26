@@ -580,3 +580,17 @@ test('Gesamt: Jahre mit erwarteten Zahlungen, Prognose fürs nächste Jahr und V
   // oben zählt weiter nur, was schon gezahlt ist
   assert.match(x('V.analyse(alle())'), /Gezahlt, brutto<b>2\.100/);
 });
+
+test('Wer erhöht, wer kürzt: verkaufte Aktien und solche ohne Dividende bleiben draußen', () => {
+  const x = mitDepot('2027-09-01');
+  x(
+    "WERTE.DE1.z.push(['2027-05-04','2027-05-06',25,'','€']);WERTE.XX2.z=[];S.jahr=2027;S.tab='analyse';S.ana='d';K.push({id:'v',w:'GB3',s:100,k:5,g:0,d:'2026-12-01',art:'v'})",
+  );
+  const teil = () => x('V.analyse(alle())').split('Wer erhöht, wer kürzt?')[1];
+  assert.match(teil(), /Muster AG.*\+25,0\u00a0%/s);
+  assert.ok(!teil().includes('Probe plc'));
+  assert.ok(!teil().includes('Sample Inc'));
+  // auf der Seite der verkauften Aktie enden die Jahre mit dem Verkauf
+  assert.equal(x("jahreVon('GB3').at(-1)"), 2026);
+  assert.equal(x("jahreVon('DE1').at(-1)"), x('J1'));
+});

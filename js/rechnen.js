@@ -61,6 +61,14 @@ function jahrKomplett(id, j) {
     n = (y) => T.filter((t) => t.pay.startsWith(y)).length;
   return +j > erstes || (+j === erstes && n(erstes) >= n(erstes + 1));
 }
+// Lag die Aktie am Ende des Jahres noch im Depot? Nach dem Verkauf sind keine Dividenden mehr eingetragen, ein Vergleich wäre falsch.
+const gehalten = (id, j) => bestand(id, `${+j + 1}-01-01`) > 0;
+// Jahre, für die es zu einer Aktie Dividenden geben kann: bei verkauften nur bis zum Verkauf
+const jahreVon = (id) => {
+  if (bestand(id) > 0) return JAHRE();
+  const ende = Math.max(...K.filter((k) => k.w === id).map((k) => +k.d.slice(0, 4)));
+  return JAHRE().filter((y) => y <= ende);
+};
 const status = (t) => (t.pay <= heute ? 'paid' : t.s ? 'est' : 'ann');
 // bis 2022 lag der Pauschbetrag bei 801 statt 1.000 Euro
 const pauschbetrag = (jahr) => (jahr < '2023' ? E.frei * 0.801 : E.frei);
