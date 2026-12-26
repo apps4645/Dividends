@@ -1,0 +1,22 @@
+name: News holen
+on:
+  schedule: [{ cron: '10 4 * * *' }]
+  workflow_dispatch:
+# „actions: write“ nur für den letzten Schritt
+permissions: { contents: read, actions: write }
+concurrency: news
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node news.mjs
+        env: { AIRTABLE_TOKEN: '${{ secrets.AIRTABLE_TOKEN }}' }
+      # GitHub schaltet Zeitpläne ab, wenn sich im Repository 60 Tage nichts tut. Das hier hält ihn wach.
+      - if: always()
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/news.yml/enable"
+        env: { GH_TOKEN: '${{ github.token }}' }

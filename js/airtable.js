@@ -160,7 +160,7 @@ function abgleich(voll) {
   return lauf;
 }
 // Hochzählen, wenn eine neue App-Version andere Felder aus Airtable braucht. Dann lädt sie gleich nach dem Update neu.
-const FORM = 3;
+const FORM = 4;
 const veraltet = () => DATEN?.form !== FORM || new Date(DATEN.zeit).toDateString() !== new Date().toDateString();
 // Aktien, Dividenden, Wechselkurse und Indizes gleichzeitig. Airtable erlaubt fünf Abfragen je Sekunde, das bleibt darunter.
 async function ladeStamm() {
@@ -169,7 +169,9 @@ async function ladeStamm() {
     // ohne diese Tabelle fehlt nur der Vergleich mit den Indizes
     tabelle('Vergleich').catch(() => DATEN?.vgl || []),
   ]);
-  uebernimm({ aktien, div, fx, vgl, zeit: Date.now(), form: FORM });
+  // erst danach, sonst wären es zu viele Abfragen auf einmal. Ohne diese Tabelle fehlen nur die News.
+  const news = await tabelle('News').catch(() => DATEN?.news || []);
+  uebernimm({ aktien, div, fx, vgl, news, zeit: Date.now(), form: FORM });
 }
 async function einmal(voll) {
   if (!TOKEN) return;

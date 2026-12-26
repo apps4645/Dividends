@@ -42,6 +42,11 @@ const AK = {
   kz: (v) => {
     S.kz = v;
   },
+  news: (v) => {
+    if (S.tab !== 'news') scrollTo(0, 0);
+    S.tab = 'news';
+    S.news = v;
+  },
   zuana: () => {
     S.tab = 'analyse';
     S.ana = 'w';

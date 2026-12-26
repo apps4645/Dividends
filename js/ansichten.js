@@ -101,6 +101,7 @@ Object.assign(V, {
   ${p.s > 0 ? bestandTeil(p, vor, jahrKomplett(id, S.jahr)) : verkauftKopf(id)}
   ${tilgungTeil(id, p.s > 0)}
   ${renditeTeil(id, p.s > 0)}
+  ${newsWert(id)}
   <section><h2>Dividende je Aktie in €, brutto</h2>${jahrSaeulen(
     js.map(
       (l, i) =>
@@ -377,12 +378,12 @@ function zeig() {
   ]
     .map(
       ([k, n]) =>
-        `<button data-a="tab" data-v="${k}" ${k === S.tab || (k === 'depot' && S.tab === 'wert') ? 'aria-current="page"' : ''}>${n}</button>`,
+        `<button data-a="tab" data-v="${k}" ${k === S.tab || (k === 'depot' && S.tab === 'wert') || (k === 'start' && S.tab === 'news') ? 'aria-current="page"' : ''}>${n}</button>`,
     )
     .join('');
   // gewähltes Jahr in die Mitte, Säulen auf die neuesten Jahre
   document.querySelectorAll('#m .roll').forEach((e) => {
-    const b = e.querySelector(`[data-a=jahr][data-v="${S.jahr}"]`);
+    const b = e.querySelector(`[data-a=jahr][data-v="${S.jahr}"]`) || e.querySelector('[aria-pressed=true]');
     e.scrollLeft = e.matches('.ende') || !b ? e.scrollWidth : b.offsetLeft - (e.clientWidth - b.offsetWidth) / 2;
   });
   document.documentElement.classList.toggle('hell', E.modus === 'hell');

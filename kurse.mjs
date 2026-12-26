@@ -1,57 +1,11 @@
 // Holt werktags Schlusskurse und Verläufe (Yahoo Finance) und Wechselkurse (EZB) und schreibt sie in die private Airtable-Base.
-// Dieses Protokoll ist öffentlich: nie Namen, Kürzel, Kurse oder Anzahlen ausgeben, nur Zeilennummern.
-const BASIS = 'appM0aYNN0tbdqS6Y',
-  KEY = process.env.AIRTABLE_TOKEN;
+import { Info, PAUSE, lesen, rund, schreiben, start, tagVon, versuche, vorTagen, warte } from './hilfe.mjs';
+
 // Die Adressen lassen sich für Tests umlenken
-const AT = process.env.AT_URL || 'https://api.airtable.com/v0/',
-  YF = process.env.KURS_URL || 'https://query1.finance.yahoo.com/v8/finance/chart/',
-  EZB = process.env.EZB_URL || 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml',
-  PAUSE = +(process.env.PAUSE || 1500);
+const YF = process.env.KURS_URL || 'https://query1.finance.yahoo.com/v8/finance/chart/',
+  EZB = process.env.EZB_URL || 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
 const EINHEIT = { Pence: 'GBp', USD: 'USD', EUR: 'EUR' },
   BEGINN = '2018-12-24';
-
-// Fehler, deren Text ins öffentliche Protokoll darf
-class Info extends Error {}
-const kurz = (e) => (e instanceof Info ? e.message : 'nicht erreichbar oder unlesbar'),
-  warte = (ms) => new Promise((r) => setTimeout(r, ms)),
-  tagVon = (ms) => new Date(ms).toISOString().slice(0, 10),
-  vorTagen = (n) => tagVon(Date.now() - n * 864e5),
-  rund = (x) => +x.toFixed(4);
-let fehler = 0;
-async function versuche(was, f) {
-  try {
-    return await f();
-  } catch (e) {
-    fehler++;
-    console.log(`! ${was}: ${kurz(e)}`);
-  }
-}
-
-async function at(pfad, o = {}) {
-  const a = await fetch(AT + BASIS + '/' + pfad, {
-    ...o,
-    headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!a.ok) throw new Info('Airtable HTTP ' + a.status);
-  await warte(250);
-  return a.json();
-}
-async function lesen(tabelle) {
-  const l = [];
-  let ab = '';
-  do {
-    const d = await at(`${tabelle}?pageSize=100${ab && '&offset=' + encodeURIComponent(ab)}`);
-    l.push(...d.records);
-    ab = d.offset || '';
-  } while (ab);
-  return l;
-}
-// Airtable nimmt höchstens zehn Zeilen auf einmal
-async function schreiben(tabelle, zeilen, mehr = {}) {
-  for (let i = 0; i < zeilen.length; i += 10)
-    await at(tabelle, { method: 'PATCH', body: JSON.stringify({ ...mehr, records: zeilen.slice(i, i + 10) }) });
-}
 
 // Tägliche Schlusskurse seit BEGINN als [[Tag, Kurs], …], bereinigt um Aktiensplits
 async function verlauf(symbol, waehrung) {
@@ -139,11 +93,4 @@ async function wechselkurse() {
   console.log('Wechselkurse eingetragen');
 }
 
-if (!KEY) console.log('Es fehlt noch das Secret AIRTABLE_TOKEN. Nichts zu tun.');
-else {
-  await versuche('Aktien', aktien);
-  await versuche('Vergleich', indizes);
-  await versuche('Wechselkurse', wechselkurse);
-  // GitHub meldet einen roten Lauf per E-Mail
-  if (fehler) process.exitCode = 1;
-}
+await start(['Aktien', aktien], ['Vergleich', indizes], ['Wechselkurse', wechselkurse]);

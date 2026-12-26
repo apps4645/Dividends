@@ -312,7 +312,8 @@ label.f select {
   color: #fff;
 }
 /* „Gesamt“ bleibt beim Wischen durch die Jahre links stehen */
-.jahre.roll button[data-v='alle'] {
+.jahre.roll button[data-v='alle'],
+.jahre.roll button[data-v=''] {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -322,7 +323,7 @@ label.f select {
     0 0 0 3px var(--card),
     12px 0 10px var(--card);
 }
-.jahre.roll button[data-v='alle'][aria-pressed='true'] {
+.jahre.roll button:is([data-v='alle'], [data-v=''])[aria-pressed='true'] {
   background: var(--btn);
 }
 .b.info {
@@ -353,4 +354,29 @@ label.f select {
   display: block;
   height: 100%;
   border-radius: 8px;
+}
+.jahre button[data-a='news'] {
+  white-space: nowrap;
+}
+.nw {
+  display: grid;
+  gap: 4px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--ln);
+  color: inherit;
+  font-weight: 400;
+  text-decoration: none;
+}
+.nw b {
+  line-height: 1.35;
+}
+.nw em {
+  margin-right: 8px;
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 600;
 }

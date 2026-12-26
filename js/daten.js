@@ -12,6 +12,7 @@ let FX_ALT = {},
   HIN = {},
   INDEX = [],
   VERWAIST = 0,
+  NEWS = [],
   KURSE = { tag: '', alt: 0 },
   KURSINFO = '',
   TOKEN = '',
@@ -77,6 +78,17 @@ function profil(a) {
   if (!Object.values(p).some((l) => l.length)) return null;
   return { ...p, quelle: /^https:\/\//.test(a.Profilquelle || '') ? a.Profilquelle : '' };
 }
+// Zeilen „Tag, Thema, Quelle, Titel, Adresse“ mit Tabulatoren dazwischen, neueste zuerst
+const schlagzeilen = (l) =>
+  l
+    .flatMap((z) =>
+      String(z.Meldungen || '')
+        .split('\n')
+        .map((x) => x.split('\t'))
+        .filter((x) => istTag(x[0]) && x[3] && /^https:\/\//.test(x[4]))
+        .map(([tag, thema, quelle, titel, url]) => ({ id: z.ISIN, tag, thema, quelle, titel, url })),
+    )
+    .sort((a, b) => (a.tag < b.tag ? 1 : a.tag > b.tag ? -1 : 0));
 function uebernimm(d) {
   const [usd, gbp] = ['USD', 'GBP'].map((c) => d.fx.find((z) => z['Währung'] === c && z['Kurs je Euro'] > 0));
   if (!usd || !gbp) throw Error('In der Tabelle „Wechselkurse“ fehlen USD oder GBP.');
@@ -149,6 +161,7 @@ function uebernimm(d) {
   WERTE = W;
   HIN = H;
   VERWAIST = verwaist;
+  NEWS = schlagzeilen(d.news || []).filter((m) => W[m.id]);
   T.sort();
   KURSE = { tag: T.at(-1) || '', alt: T.length && T[0] < T.at(-1) ? T[0] : 0 };
   KURSINFO = `1 € = ${de(gbp['Kurs je Euro'], 5)} £ und ${de(usd['Kurs je Euro'], 4)} $`;
@@ -205,7 +218,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.8';
+const VERSION = '2.9';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

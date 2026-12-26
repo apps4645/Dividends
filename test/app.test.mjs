@@ -342,12 +342,13 @@ test('Texte aus Airtable können keinen Code einschleusen', () => {
     ])
       a[f] = (a[f] || '') + (f === 'Auffällig' ? '\n2026: ' + boese + '\n' : '') + boese;
   d.div.forEach((z, i) => (z.Aktie = d.aktien[i % 3].Aktie));
+  d.news = [{ ISIN: 'DE1', Meldungen: `2026-06-10\t${boese}\t${boese}\t${boese}\thttps://x.example/${boese}` }];
   d.vgl = [{ Index: boese, ETF: boese, Kurse: '2024-12-31: 1\n2026-06-12: 2' }];
   x(`uebernimm(${JSON.stringify(d)});K=Object.keys(WERTE).map((w,i)=>({id:w+i,w,s:9,k:3,g:0,d:'2025-01-01',art:'k'}))`);
   const html = x(`(() => {
     const o = [], el = { style: {}, focus() {}, showModal() {}, open: true };
     document.querySelector = () => el;
-    for (const t of ['start','kalender','depot','analyse','ausblick']) o.push(V[t](alle()));
+    for (const t of ['start','kalender','depot','analyse','ausblick','news']) o.push(V[t](alle()));
     for (const k of ['kgv','ren','aus','ver']) { S.ana = 'w'; S.kz = k; o.push(V.analyse(alle())); }
     for (const w of ids()) { S.wert = w; o.push(V.wert(alle())); }
     for (const f of Object.keys(FENSTER)) for (const w of ['mo','bis','yr','wy','mon'].includes(f) ? ['5'] : f === 'dg' || f === 'pg' ? ids().map((i) => WERTE[i].b) : ['trv','trg','trp','vgl','ren','vj','top'].includes(f) ? [''] : ids()) { detail(f + '|' + w); o.push(el.innerHTML); }
@@ -498,4 +499,28 @@ test('Tilgung: gezahlte Dividenden gemessen am Kaufwert, brutto und netto', () =
   assert.match(x("S.netto=true;tilgungTeil('DE1',true)"), /57,9\u00a0%.*1\.736\u00a0€.*netto/s);
   assert.match(x("K[0].k=10;tilgungTeil('DE1',true)"), /width:100%.*ganz bezahlt/s);
   assert.match(x("tilgungTeil('XX2',true)"), /fehlt der Kaufkurs/);
+});
+
+test('News: Filter nach Aktie, nur sichere Adressen, verkaufte Aktien fehlen', () => {
+  const x = app(),
+    d = structuredClone(DATEN);
+  d.news = [
+    {
+      ISIN: 'DE1',
+      Meldungen:
+        '2026-06-10\tZahlen\tBlatt\tErste\thttps://a.example\n2026-06-14\t\tBlatt\tZweite\thttps://b.example\n2026-06-14\t\tBlatt\tBöse\tjavascript:alert(1)',
+    },
+    { ISIN: 'XX2', Meldungen: '2026-06-12\t\tBlatt\tDritte\thttps://c.example' },
+    { ISIN: 'GB3', Meldungen: '2026-06-12\t\tBlatt\tVerkauft\thttps://d.example' },
+  ];
+  x(
+    `uebernimm(${JSON.stringify(d)});K=[['DE1','k'],['XX2','k'],['GB3','k'],['GB3','v']].map(([w,art],i)=>({id:'t'+i,w,s:5,k:9,g:0,d:'2025-01-0'+(i+1),art}))`,
+  );
+  const titel = (h) => [...h.matchAll(/<b>(.*?)<\/b><span class="mu">/g)].map((m) => m[1]).join();
+  assert.equal(titel(x("S.news='';V.news()")), 'Zweite,Dritte,Erste');
+  assert.equal(titel(x("S.news='XX2';V.news()")), 'Dritte');
+  // Meldungen mit Thema zuerst, je Aktie eine
+  assert.equal(titel(x('newsTeil()')), 'Erste,Dritte');
+  assert.equal(titel(x("newsWert('DE1')")), 'Zweite,Erste');
+  assert.equal(x("newsWert('GB3')"), '');
 });

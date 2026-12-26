@@ -158,6 +158,7 @@ const V = {
     470,
   )}</section>
   <section><h2>Kommt als Nächstes</h2>${n.map((z) => zz(z, 1)).join('') || '<p class="mu">Nichts in Sicht.</p>'}</section>
+  ${newsTeil()}
   ${steuerTeil(L)}${rechenTeil()}`;
   },
   // Zeitleiste: je Monat die Summe und jede Zahlung als Kachel, breiter und größer bei mehr Geld
