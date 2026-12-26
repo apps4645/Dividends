@@ -14,13 +14,25 @@ const fehlt = () => new Set(K.map((k) => k.w)).size - ids().length;
 // Werte, von denen heute noch Aktien im Depot liegen, und solche, die ganz verkauft sind
 const aktiv = () => ids().filter((id) => bestand(id) > 0);
 const verkauft = () => ids().filter((id) => !(bestand(id) > 0));
+// EZB-Jahresdurchschnitt je Euro (Dollar, Pfund) für Jahre vor dem Kalender der App. Ab 2024 gilt der heutige Kurs.
+const ALTKURS = {
+  2019: [1.1195, 0.87777],
+  2020: [1.1422, 0.8897],
+  2021: [1.1827, 0.8596],
+  2022: [1.053, 0.85276],
+  2023: [1.0813, 0.86979],
+};
+const fxAm = (tag, u) => {
+  const a = ALTKURS[tag.slice(0, 4)];
+  return a && u === '$' ? 1 / a[0] : a && u === 'Pence' ? 1 / a[1] / 100 : FX[u];
+};
 function termine(id) {
   const w = holeWert(id);
   if (!w) return [];
   if (w.z)
     return w.z
       .filter((z) => !(w.ab && E.ueb && z[1] >= w.ab))
-      .map(([ex, pay, p, s, u]) => ({ ex, pay, p, dps: p * FX[u || w.u], s, u: u || w.u }));
+      .map(([ex, pay, p, s, u]) => ({ ex, pay, p, dps: p * fxAm(pay, u || w.u), s, u: u || w.u }));
   const r = [];
   for (let j = J0; j <= J1; j++)
     for (const m of w.mon) {
@@ -32,12 +44,12 @@ function termine(id) {
 const bestand = (id, tag) =>
   K.filter((k) => k.w === id && (!tag || k.d < tag)).reduce((a, k) => a + (k.art === 'v' ? -k.s : k.s), 0);
 const status = (t) => (t.pay <= heute ? 'paid' : t.s ? 'est' : 'ann');
-function alle() {
+function alle(ab = J0 + '') {
   const r = [];
   for (const id of ids())
     for (const t of termine(id)) {
       const s = bestand(id, t.ex);
-      if (s > 0 && t.pay >= J0 + '') r.push({ ...t, id, s_: s, st: status(t), brutto: s * t.dps });
+      if (s > 0 && t.pay >= ab) r.push({ ...t, id, s_: s, st: status(t), brutto: s * t.dps });
     }
   r.sort((a, b) => (a.pay < b.pay ? -1 : 1));
   // Bei Fonds bleibt zuerst die Teilfreistellung außen vor. Dann der Freibetrag, dann 25 % mit Anrechnung der Quellensteuer (Überhang bleibt im Jahrestopf), Soli und Kirchensteuer darauf
@@ -45,7 +57,8 @@ function alle() {
     topf = {};
   for (const z of r) {
     const j = z.pay.slice(0, 4);
-    rest[j] ??= E.frei;
+    // bis 2022 lag der Pauschbetrag bei 801 statt 1.000 Euro
+    rest[j] ??= j < '2023' ? E.frei * 0.801 : E.frei;
     topf[j] ??= 0;
     z.teil = z.brutto * (holeWert(z.id).tf || 0);
     z.frei = Math.min(rest[j], z.brutto - z.teil);
@@ -86,10 +99,17 @@ function pos(id) {
   return { s, c, o, v: s * w.kurs, w, ohne: K.some((k) => k.w === id && !(k.k > 0)) };
 }
 
-// Total Return vor Steuern: Kursgewinn plus gezahlte Dividenden, seit Kauf ('k') oder in einem Jahr ('j').
+// Anteil, der nach Steuern bleibt, wenn „Netto“ gewählt ist. Ohne eigene Zahlungen gilt der Schnitt aller Zahlungen.
+const teilNetto = (Z, A) => {
+  if (!S.netto) return 1;
+  const l = sum(Z, 'brutto') ? Z : A;
+  return sum(l, 'brutto') ? sum(l, 'netto') / sum(l, 'brutto') : 1;
+};
+const bnWort = () => (S.netto ? 'netto' : 'brutto');
+// Total Return, Dividenden brutto oder netto, Kursgewinne vor Steuern: Kursgewinn plus gezahlte Dividenden, seit Kauf ('k') oder in einem Jahr ('j').
 // Gibt null zurück, wenn Kaufkurs oder Vorjahreskurs fehlen.
 const vorEinemJahr = () => +heute.slice(0, 4) - 1 + heute.slice(4);
-function ertrag(id, art, A = alle()) {
+function ertrag(id, art, A = alle('2000')) {
   const p = pos(id),
     w = p.w;
   let ein, kurs, div, erloes;
@@ -97,11 +117,16 @@ function ertrag(id, art, A = alle()) {
     if (!w.alt || !(p.s > 0)) return null;
     ein = p.s * w.alt;
     kurs = p.v - ein;
+    const jahr = (z) => z.pay > vorEinemJahr() && z.pay <= heute;
     div =
       p.s *
       termine(id)
-        .filter((t) => t.pay > vorEinemJahr() && t.pay <= heute)
-        .reduce((a, t) => a + t.dps, 0);
+        .filter(jahr)
+        .reduce((a, t) => a + t.dps, 0) *
+      teilNetto(
+        A.filter((z) => z.id === id && jahr(z)),
+        A.filter(jahr),
+      );
   } else {
     if (p.ohne) return null;
     const l = (v) => K.filter((k) => k.w === id && (k.art === 'v') === v);
@@ -111,17 +136,17 @@ function ertrag(id, art, A = alle()) {
     kurs = p.v + erloes - ein;
     div = sum(
       A.filter((z) => z.id === id && z.st === 'paid'),
-      'brutto',
+      bnWort(),
     );
   }
   return { id, w, v: p.v, ein, erloes, kurs, div, ges: kurs + div, pz: (kurs + div) / ein };
 }
-// Summe über das Depot ('k', 'j') oder über die ganz verkauften Werte ('v')
+// Summe über das Depot ('k', 'j'), die ganz verkauften Werte ('v') oder alles zusammen ('g')
 function ertraege(art) {
-  const A = alle(),
+  const A = alle('2000'),
     l = [],
     ohne = [];
-  for (const id of art === 'v' ? verkauft() : aktiv()) {
+  for (const id of art === 'v' ? verkauft() : art === 'g' ? ids() : aktiv()) {
     const e = ertrag(id, art, A);
     if (e) l.push(e);
     else ohne.push(holeWert(id).n);
@@ -129,9 +154,53 @@ function ertraege(art) {
   l.sort((a, b) => b.ges - a.ges);
   const g = { v: sum(l, 'v'), ein: sum(l, 'ein'), kurs: sum(l, 'kurs'), div: sum(l, 'div'), ges: sum(l, 'ges') };
   g.erloes = l.reduce((a, e) => a + (e.erloes || 0), 0);
-  return { ...g, pz: g.ein ? g.ges / g.ein : null, l, ohne };
+  return {
+    ...g,
+    pz: g.ein ? g.ges / g.ein : null,
+    l,
+    ohne,
+    pa:
+      art === 'j'
+        ? null
+        : proJahr(
+            l.map((e) => e.id),
+            A,
+          ),
+  };
 }
-const vorJ0 = (id) => K.some((k) => (!id || k.w === id) && k.d < J0 + '');
+// Rendite pro Jahr: der Zinssatz, mit dem alle Käufe, Verkäufe und Dividenden den heutigen Wert ergeben (interner Zinsfuß)
+const TAG = (d) => Date.parse(d + 'T12:00Z') / 864e5;
+function zinsfuss(F) {
+  const t0 = Math.min(...F.map((f) => f[0])),
+    wert = (z) => F.reduce((a, [t, b]) => a + b / Math.pow(1 + z, (t - t0) / 365), 0);
+  if (!F.some((f) => f[1] < 0) || !F.some((f) => f[1] > 0)) return null;
+  let u = -0.99,
+    o = 10;
+  if (wert(u) * wert(o) > 0) return null;
+  for (let i = 0; i < 100; i++) {
+    const m = (u + o) / 2;
+    if (wert(u) * wert(m) <= 0) o = m;
+    else u = m;
+  }
+  return (u + o) / 2;
+}
+const ersterKauf = (l) =>
+  K.filter((k) => l.includes(k.w) && k.art !== 'v')
+    .map((k) => k.d)
+    .sort()[0];
+function proJahr(l, A = alle('2000')) {
+  // unter einem Jahr wäre die Hochrechnung irreführend
+  if (!l.length || TAG(heute) - TAG(ersterKauf(l)) < 365) return null;
+  return zinsfuss([
+    ...K.filter((k) => l.includes(k.w)).map((k) => [
+      TAG(k.d),
+      k.art === 'v' ? k.s * k.k - (k.g || 0) : -k.s * k.k - (k.g || 0),
+    ]),
+    ...A.filter((z) => l.includes(z.id) && z.st === 'paid').map((z) => [TAG(z.pay), z.v]),
+    [TAG(heute), l.reduce((a, id) => a + pos(id).v, 0)],
+  ]);
+}
+const angenommen = (id) => K.some((k) => (!id || k.w === id) && k.an);
 
 const gruppe = (w, art) =>
   art === 'n'
@@ -140,4 +209,6 @@ const gruppe = (w, art) =>
       ? { Pence: 'Britisches Pfund', $: 'US-Dollar', '€': 'Euro' }[w.u || '€']
       : w.b || 'Sonstige';
 
+// Kurs, an dem die Dividende eines Jahres gemessen wird: Jahresendkurs, ab dem laufenden Jahr der heutige
+const kursJahr = (w, j) => (j >= +heute.slice(0, 4) ? w.kurs : w.je?.[j] || 0);
 const stk = (p) => de(p.s, p.s % 1 ? 2 : 0) + ' Stück';

@@ -11,9 +11,10 @@ const trHinweis = (art, ohne, id) => {
       : '',
     art === 'j'
       ? 'Gerechnet mit deinen heutigen Stückzahlen und Wechselkursen.'
-      : vorJ0(id)
-        ? `Dividenden zählen hier erst ab ${J0}. Mit denen aus früheren Jahren ist dein echter Total Return höher.`
+      : angenommen(id)
+        ? 'Einige Kauftage sind angenommen, deshalb sind die Dividenden und die Rendite pro Jahr nur ungefähr.'
         : '',
+    S.netto ? 'Netto gilt für die Dividenden. Steuern auf Kursgewinne sind nicht abgezogen.' : '',
   ].filter(Boolean);
   return t.length ? `<p class="mu" style="margin-top:12px">${t.join(' ')}</p>` : '';
 };
@@ -29,7 +30,7 @@ const verkauftTeil = () => {
   }));
   l.sort((a, b) => (a.d < b.d ? 1 : -1));
   return l.length
-    ? `<section class="ganz"><h2>Verkauft</h2>${l.map((q) => `<button class="zeile" data-a="wert" data-v="${esc(q.id)}"><span><b>${pkt(q.id)}${esc(q.w.n)}</b><br><span class="mu">verkauft am ${dat(q.d, 1)}</span></span><span style="text-align:right"><b>${q.e ? VE(q.e.ges) : 'offen'}</b><br><span class="mu">${q.e ? VZ(q.e.pz) : 'Kaufkurs fehlt'}</span></span></button>`).join('')}<p class="mu">Kursgewinn und Dividenden seit ${J0} zusammen, vor Steuern. Sie zählen nicht zum Depotwert.</p></section>`
+    ? `<section class="ganz"><h2>Verkauft</h2>${l.map((q) => `<button class="zeile" data-a="wert" data-v="${esc(q.id)}"><span><b>${pkt(q.id)}${esc(q.w.n)}</b><br><span class="mu">verkauft am ${dat(q.d, 1)}</span></span><span style="text-align:right"><b>${q.e ? VE(q.e.ges) : 'offen'}</b><br><span class="mu">${q.e ? VZ(q.e.pz) : 'Kaufkurs fehlt'}</span></span></button>`).join('')}<p class="mu">Kursgewinn und Dividenden ${bnWort()} zusammen. Sie zählen nicht zum Depotwert.</p></section>`
     : '';
 };
 function depotAna() {
@@ -63,6 +64,7 @@ function depotAna() {
     div = sum(P, 'div');
   const tk = ertraege('k'),
     tv = ertraege('v'),
+    tg = ertraege('g'),
     ta = S.tr === 'j' ? 'j' : 'k',
     tr = ta === 'j' ? ertraege('j') : tk,
     tm = Math.max(0.001, ...tr.l.map((e) => Math.abs(e.pz)));
@@ -83,7 +85,7 @@ function depotAna() {
       auf: 1,
     },
     ren: {
-      n: 'Rendite',
+      n: 'Div.-Rendite',
       f: (v) => PZ(v),
       t: `Erwartete Dividende ${nj} vor Steuern, gemessen am heutigen Kurs.`,
       g: div / V0,
@@ -109,7 +111,8 @@ function depotAna() {
     g3 = P.slice(0, 3);
   return `<section class="ganz">${anaTab()}<p>Dein Depot ist heute wert</p><div class="gross">${eur(V0, 0)}</div><p style="margin:6px 0 16px">${alt ? `Das sind ${eur(Math.abs(plus), 0)} ${plus >= 0 ? 'mehr' : 'weniger'} als vor einem Jahr, gerechnet mit deinen heutigen Stückzahlen und Wechselkursen.` : ''}</p>
   <div class="kz"><button data-a="det" data-v="ver|">Kursänderung in einem Jahr<b>${alt ? VZ(plus / alt) : '–'}</b></button><button data-a="det" data-v="kgv|">KGV des Depots<b>${kgv ? de(kgv, 1) : '–'}</b></button><button data-a="det" data-v="renk|">Dividendenrendite ${nj}<b>${PZ(div / V0)}</b></button><button data-a="det" data-v="trk|">Total Return seit Kauf<b>${tk.pz == null ? 'offen' : VZ(tk.pz)}</b></button></div></section>
-  <section><h2>Total Return</h2><p class="les">Kursgewinn und gezahlte Dividenden zusammen, vor Steuern.</p><div class="jahre" role="group" aria-label="Zeitraum" style="margin:8px 0 12px">${[
+  ${tg.l.length ? `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Gesamtrendite</h2>${bn()}</div><p class="les">Alles seit dem ersten Kauf im ${M[+ersterKauf(tg.l.map((e) => e.id)).slice(5, 7) - 1]} ${ersterKauf(tg.l.map((e) => e.id)).slice(0, 4)}, auch die verkauften Aktien.</p><div class="kz"><button data-a="det" data-v="trg|">Insgesamt<b>${VZ(tg.pz)}</b></button><button data-a="det" data-v="trp|">Pro Jahr<b>${tg.pa == null ? '–' : VZ(tg.pa)}</b></button></div><div class="zeile" style="margin-top:12px"><span>Kursgewinne im Depot</span><span>${VE(tk.kurs)}</span></div>${tv.l.length ? `<div class="zeile"><span>Kursgewinne aus Verkäufen</span><span>${VE(tv.kurs)}</span></div>` : ''}<div class="zeile"><span>Gezahlte Dividenden ${bnWort()}</span><span>${VE(tg.div)}</span></div><div class="zeile"><b>Zusammen</b><b>${VE(tg.ges)}</b></div>${trHinweis('k', tg.ohne)}</section>` : ''}
+  <section><h2>Total Return je Aktie im Depot</h2><p class="les">Kursgewinn und gezahlte Dividenden ${bnWort()} zusammen.</p><div class="jahre" role="group" aria-label="Zeitraum" style="margin:8px 0 12px">${[
     ['k', 'Seit Kauf'],
     ['j', 'Ein Jahr'],
   ]
@@ -117,7 +120,7 @@ function depotAna() {
     .join('')}</div>${
     tr.l.length
       ? `<div class="gross">${VZ(tr.pz)}</div>
-  <div class="drei"><div><b>${VE(tr.kurs)}</b><br>Kurs</div><div><b>${VE(tr.div)}</b><br>Dividenden</div><div><b>${VE(tr.ges)}</b><br>zusammen</div></div>
+  <div class="drei"><div><b>${VE(tr.kurs)}</b><br>Kurs</div><div><b>${VE(tr.div)}</b><br>Dividenden ${bnWort()}</div><div><b>${VE(tr.ges)}</b><br>zusammen</div></div>
   ${[...tr.l]
     .sort((a, b) => b.pz - a.pz)
     .map(
@@ -141,7 +144,7 @@ function depotAna() {
   ]
     .map(([i, n]) => `<button data-a="dauf" data-v="${i}" aria-pressed="${art === i}">${n}</button>`)
     .join('')}</div>
-  ${MO() ? kacheln(art === 'n' ? P.map((p) => ({ n: p.w.n, v: p.v, c: farbe(p.id), z: `data-a="det" data-v="pw|${esc(p.id)}"`, f: (v) => eur(v, 0) })) : gruppenK(P, art, 'v', 'pg', (v) => eur(v, 0)), art === 'n' ? 430 : 320) : GR.map(([n, v]) => `<button class="bz" data-a="det" data-v="${art === 'n' ? 'pw|' + esc(P.find((p) => p.w.n === n).id) : 'pg|' + esc(n)}"><span>${esc(n)}</span><b>${PZ(v / V0, 0)}, ${eur(v, 0)}</b><i style="width:${(v / GR[0][1]) * 100}%"></i></button>`).join('')}${art === 'w' && fremd ? `<p class="les" style="margin-top:12px">Verliert ${fremd[0] === 'US-Dollar' ? 'der US-Dollar' : 'das Britische Pfund'} 10 % gegenüber dem Euro, sinkt dein Depotwert rechnerisch um ${eur(fremd[1] * 0.1, 0)}.</p>` : ''}</section>
+  ${kacheln(art === 'n' ? P.map((p) => ({ n: p.w.n, v: p.v, c: farbe(p.id), z: `data-a="det" data-v="pw|${esc(p.id)}"`, f: (v) => eur(v, 0) })) : gruppenK(P, art, 'v', 'pg', (v) => eur(v, 0)), art === 'n' ? 430 : 320)}${art === 'w' && fremd ? `<p class="les" style="margin-top:12px">Verliert ${fremd[0] === 'US-Dollar' ? 'der US-Dollar' : 'das Britische Pfund'} 10 % gegenüber dem Euro, sinkt dein Depotwert rechnerisch um ${eur(fremd[1] * 0.1, 0)}.</p>` : ''}</section>
   <section><h2>Wie sind die Aktien bewertet?</h2><div class="jahre" role="group" aria-label="Kennzahl" style="margin:8px 0 12px">${Object.entries(
     K,
   )

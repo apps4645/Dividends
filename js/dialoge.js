@@ -58,7 +58,7 @@ function feld() {
   $('#fe').innerHTML =
     $('#fa').value === 'v'
       ? `Erlös<b>${eur(s * k)}</b>`
-      : `Bringt voraussichtlich<b>${eur(s * d)} im Jahr ${nj}</b>${s * k ? eur(s * k + num($('#fg').value)) + ' Einsatz' : 'Kaufkurs fehlt'}${s * k ? `, ${de(((s * d) / (s * k)) * 100, 1)} % Rendite` : ''}, brutto`;
+      : `Bringt voraussichtlich<b>${eur(s * d)} im Jahr ${nj}</b>${s * k ? eur(s * k + num($('#fg').value)) + ' Einsatz' : 'Kaufkurs fehlt'}${s * k ? `, ${de(((s * d) / (s * k)) * 100, 1)} % Dividendenrendite` : ''}, brutto`;
 }
 function speichern(e) {
   e.preventDefault();
@@ -214,14 +214,7 @@ function einst() {
   <h2 class="erst">App</h2><div style="display:grid;gap:8px"><button type="button" class="b" data-a="app">App aktualisieren</button><p class="mu">Installiert ist Version ${VERSION}.</p><div class="pruef" id="erg2" role="status"></div></div>
   <h2>Airtable</h2><div style="display:grid;gap:8px"><button type="button" class="b" data-a="aktu">Daten aktualisieren</button><p class="mu" id="est">${stand()}</p><button type="button" class="b" data-a="pruef">Verbindung prüfen</button><div class="pruef" id="erg" role="status"></div></div>
   <label class="f">Airtable-Schlüssel<input id="eto" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(TOKEN)}"></label>
-  <h2>Aussehen</h2><div role="group" aria-label="Layout"><b>Layout</b><div class="jahre" style="margin-top:6px">${[
-    ['kupon', 'Kuponbogen'],
-    ['mosaik', 'Mosaik'],
-  ]
-    .map(
-      ([v, n]) => `<button type="button" data-a="layout" data-v="${v}" aria-pressed="${E.layout === v}">${n}</button>`,
-    )
-    .join('')}</div></div>
+  <h2>Aussehen</h2>
   <div role="group" aria-label="Farben"><b>Farben</b><div class="jahre" style="margin-top:6px">${[
     ['auto', 'Auto'],
     ['hell', 'Hell'],

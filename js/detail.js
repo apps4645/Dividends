@@ -163,18 +163,19 @@ function detail(v, zurueck) {
         )
         .join('');
     fuss = x;
-  } else if (['trk', 'trj', 'trv'].includes(art)) {
+  } else if (['trk', 'trj', 'trv', 'trg'].includes(art)) {
     const j = art === 'trj',
       ve = art === 'trv',
-      e = x ? ertrag(x, j ? 'j' : 'k', A) : ertraege(j ? 'j' : ve ? 'v' : 'k');
+      e = x ? ertrag(x, j ? 'j' : 'k') : ertraege({ trj: 'j', trv: 'v', trg: 'g' }[art] || 'k');
+    const pa = !e || j ? null : x ? proJahr([x]) : e.pa;
     if (!e || e.pz == null) {
-      t = p ? esc(p.w.n) : ve ? 'Verkaufte Aktien' : 'Total Return';
+      t = p ? esc(p.w.n) : ve ? 'Verkaufte Aktien' : art === 'trg' ? 'Gesamtrendite' : 'Total Return';
       k = 'offen';
       u = `Es fehlt noch der ${j ? 'Vorjahreskurs' : 'Kaufkurs'}.`;
     } else {
-      t = p ? esc(p.w.n) : ve ? 'Verkaufte Aktien' : 'Total Return';
+      t = p ? esc(p.w.n) : ve ? 'Verkaufte Aktien' : art === 'trg' ? 'Gesamtrendite' : 'Total Return';
       k = VZ(e.pz);
-      u = `Total Return ${j ? 'in einem Jahr' : 'seit Kauf'}, vor Steuern`;
+      u = `Total Return ${j ? 'in einem Jahr' : 'seit Kauf'}, Dividenden ${bn}`;
       h =
         zeilen([
           [j ? 'Wert vor einem Jahr' : 'Kaufpreis mit Gebühren', eur(e.ein)],
@@ -185,10 +186,11 @@ function detail(v, zurueck) {
             VE(e.kurs, 2),
           ],
           [
-            `${j ? 'Dividenden, 12 Monate' : 'Gezahlte Dividenden'}<br><span class="mu">${VZ(e.div / e.ein)}</span>`,
+            `${j ? 'Dividenden, 12 Monate,' : 'Gezahlte Dividenden'} ${bn}<br><span class="mu">${VZ(e.div / e.ein)}</span>`,
             VE(e.div, 2),
           ],
           ['Zusammen', VE(e.ges, 2), 1],
+          !j && pa != null && ['Pro Jahr', VZ(pa)],
         ]) +
         (x
           ? ''
@@ -200,6 +202,29 @@ function detail(v, zurueck) {
         trHinweis(j ? 'j' : 'k', e.ohne || [], x);
     }
     fuss = x;
+  } else if (art === 'trp') {
+    const e = ertraege('g'),
+      l = e.l.map((q) => q.id);
+    t = 'Rendite pro Jahr';
+    k = e.pa == null ? '–' : VZ(e.pa);
+    u = `Im Schnitt seit ${dat(ersterKauf(l), 1)}, Dividenden ${bn}`;
+    h =
+      '<p>So viel Zinsen pro Jahr hätte ein Konto zahlen müssen, damit du mit denselben Ein- und Auszahlungen heute genauso viel hättest. Geld, das erst kurz investiert ist, zählt dabei weniger.</p>' +
+      '<h2 style="margin:0">Je Aktie</h2>' +
+      balken(
+        e.l
+          .map((q) => [
+            q.w.n,
+            q.v > 0 ? '' : 'verkauft',
+            proJahr([q.id]),
+            q.id,
+            `data-a="det" data-v="trk|${esc(q.id)}"`,
+          ])
+          .filter((q) => q[2] != null)
+          .sort((a, b) => b[2] - a[2]),
+        (b) => VZ(b),
+      ) +
+      trHinweis('k', e.ohne);
   } else if (['kgv', 'renk', 'aus', 'ver'].includes(art)) {
     const D0 = P.filter((q) => q.s > 0),
       mit = D0.filter((q) => (art === 'renk' ? 1 : art === 'ver' ? q.w.alt : q.w.gw)),
@@ -311,7 +336,7 @@ function detail(v, zurueck) {
       ]),
     );
   } else if (art === 'ren') {
-    t = 'Rendite auf den Depotwert';
+    t = 'Dividendenrendite auf den Depotwert';
     k = PZ(g / V0);
     u = `Dividenden ${J}, ${bn}`;
     h =
@@ -319,7 +344,7 @@ function detail(v, zurueck) {
         [`Dividenden ${J}`, eur(g)],
         ['geteilt durch Depotwert', eur(V0)],
       ]) +
-      '<h2 style="margin:0">Rendite je Aktie</h2>' +
+      '<h2 style="margin:0">Dividendenrendite je Aktie</h2>' +
       balken(
         P.filter((q) => q.v > 0)
           .map((q) => [

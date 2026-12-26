@@ -61,8 +61,12 @@ function uebernimm(d) {
       gebot: (a.Angebotspreis || 0) * f,
       gtext: a.Angebotstext || '',
       ab: a['Dividende entfällt ab'] || '',
+      je: {},
       z: [],
     };
+    // Zeilen „2024: 28,79“. Fehlt das Vorjahr, dient im Dezember der Kurs von vor einem Jahr.
+    for (const m of String(a.Jahresendkurse || '').matchAll(/(20\d\d): *([\d.,]+)/g)) W[id].je[m[1]] = num(m[2]) * f;
+    if (W[id].alt && /-12-/.test(a.Kurstag)) W[id].je[a.Kurstag.slice(0, 4) - 1] ||= W[id].alt;
     name[a.Aktie.trim().toLowerCase()] = id;
     if (a.Kurs > 0 && istTag(a.Kurstag)) T.push(a.Kurstag);
   }
@@ -125,7 +129,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '1.9';
+const VERSION = '2.0';
 const J0 = 2024,
   J1 = 2028;
 let S = {
@@ -135,7 +139,7 @@ let S = {
   wert: null,
   netto: false,
 };
-let E = { modus: 'auto', layout: 'kupon', farben: {}, frei: 1000, ki: 0, ueb: false },
+let E = { modus: 'auto', farben: {}, frei: 1000, ki: 0, ueb: false },
   K = [],
   OFFEN = [],
   TZEIT = 0,

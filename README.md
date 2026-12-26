@@ -4,19 +4,19 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 
 ## Aufbau
 
-| Datei | Aufgabe |
-| --- | --- |
-| `js/daten.js` | Zustand, Zahlenformate, Einlesen der Airtable-Tabellen |
-| `js/rechnen.js` | Bestand, Termine, Steuern. Zeichnet nichts |
-| `js/ansichten.js`, `js/auswertung.js` | Ansichten im Layout Kuponbogen, Depotauswertung |
-| `js/mosaik.js` | Layout Mosaik: Farben, Kacheln, eigene Ansichten |
-| `js/detail.js` | Detailfenster zu Balken und Kennzahlen |
-| `js/airtable.js` | Speichern auf dem Gerät, Abgleich mit Airtable samt Warteschlange |
-| `js/dialoge.js`, `js/version.js` | Kauf eintragen, Einstellungen, App-Aktualisierung |
-| `js/start.js` | Klicks und Programmstart, wird zuletzt geladen |
-| `css/` | `basis.css` für alles, `mosaik.css` nur für das Mosaik |
-| `sw.js` | hält die App auf dem Gerät bereit |
-| `kurse.mjs` | täglicher Lauf bei GitHub: Kurse und Wechselkurse nach Airtable |
+| Datei                                 | Aufgabe                                                           |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| `js/daten.js`                         | Zustand, Zahlenformate, Einlesen der Airtable-Tabellen            |
+| `js/rechnen.js`                       | Bestand, Termine, Steuern. Zeichnet nichts                        |
+| `js/ansichten.js`, `js/auswertung.js` | Analyse, Ausblick, Aktie, Depotauswertung                         |
+| `js/mosaik.js`                        | Farben, Kacheln, Übersicht, Kalender, Depot                       |
+| `js/detail.js`                        | Detailfenster zu Balken und Kennzahlen                            |
+| `js/airtable.js`                      | Speichern auf dem Gerät, Abgleich mit Airtable samt Warteschlange |
+| `js/dialoge.js`, `js/version.js`      | Kauf eintragen, Einstellungen, App-Aktualisierung                 |
+| `js/start.js`                         | Klicks und Programmstart, wird zuletzt geladen                    |
+| `css/`                                | `basis.css` für alles, `mosaik.css` für Kacheln und Kalender      |
+| `sw.js`                               | hält die App auf dem Gerät bereit                                 |
+| `kurse.mjs`                           | täglicher Lauf bei GitHub: Kurse und Wechselkurse nach Airtable   |
 
 Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge aus `index.html` geladen.
 

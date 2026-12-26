@@ -52,6 +52,27 @@ async function kurs(z) {
   if (d[0].tag <= vor(350)) f.Vorjahreskurs = rund(d[0].k);
   return f;
 }
+// Letzter Kurs jedes abgeschlossenen Jahres seit 2019, eine Zeile je Jahr
+const VORJAHR = new Date().getUTCFullYear() - 1;
+async function jahresenden(z) {
+  await warte(PAUSE);
+  const a = await fetch(YF + encodeURIComponent(z.Symbol) + '?range=10y&interval=1mo', {
+    headers: { 'User-Agent': 'Mozilla/5.0' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!a.ok) throw new Info('Jahresenden HTTP ' + a.status);
+  const e = (await a.json()).chart?.result?.[0],
+    c = e?.indicators?.quote?.[0]?.close || [],
+    l = [];
+  if (e?.meta?.currency !== EINHEIT[z['Kurswährung']]) throw new Info('Währung passt nicht');
+  (e.timestamp || []).forEach((t, i) => {
+    // halber Monat dazu, damit Zeitzonen den Monatsanfang nicht verschieben
+    const d = new Date(t * 1000 + 10 * 864e5);
+    if (d.getUTCMonth() === 11 && d.getUTCFullYear() >= 2019 && d.getUTCFullYear() <= VORJAHR && c[i] > 0)
+      l.push(`${d.getUTCFullYear()}: ${rund(c[i])}`);
+  });
+  return l.join('\n');
+}
 try {
   const zeilen = [];
   let off = '';
@@ -66,7 +87,12 @@ try {
     if (!z.fields.Symbol) continue;
     n++;
     try {
-      neu.push({ id: z.id, fields: await kurs(z.fields) });
+      const f = await kurs(z.fields);
+      neu.push({ id: z.id, fields: f });
+      if (!String(z.fields.Jahresendkurse || '').includes(VORJAHR + ':')) {
+        const j = await jahresenden(z.fields);
+        if (j) f.Jahresendkurse = j;
+      }
     } catch (e) {
       console.log(`! Zeile ${i + 1}: ${kurz(e)}`);
     }

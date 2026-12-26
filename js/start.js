@@ -119,10 +119,8 @@ const AK = {
     $('#d').close();
     if (S.tab === 'wert' && !ids().includes(S.wert)) S.tab = 'depot';
   },
-  layout: (v) => {
-    E.layout = v;
-    document.querySelectorAll('[data-a=layout]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
-    if (bereit) merke();
+  bezug: (v) => {
+    S.bezug = v;
   },
   modus: (v) => {
     E.modus = v;

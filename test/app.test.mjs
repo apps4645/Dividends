@@ -106,11 +106,11 @@ test('Transaktion: Airtable-Zeile und App-Eintrag passen in beide Richtungen', (
   assert.equal(x("ausZeile({id:'r',fields:{Aktie:'Muster AG'}})"), null);
 });
 
-test('Alle Ansichten lassen sich in beiden Layouts und in jedem Jahr zeichnen', () => {
+test('Alle Ansichten lassen sich in jedem Jahr zeichnen', () => {
   for (const heute of ['2026-06-15', '2027-01-02', '2029-03-01']) {
     const x = mitDepot(heute);
-    for (const lay of ['kupon', 'mosaik']) {
-      x(`E.layout='${lay}';farben()`);
+    for (const lay of ['kurs', 'kauf']) {
+      x(`S.bezug='${lay}';farben()`);
       for (let j = 2024; j <= 2028; j++)
         for (const [t, a] of [
           ['start'],
@@ -121,7 +121,7 @@ test('Alle Ansichten lassen sich in beiden Layouts und in jedem Jahr zeichnen', 
           ['analyse', 'w'],
           ['wert'],
         ]) {
-          const h = x(`S.jahr=${j};S.ana='${a}';S.wert='XX2';(MO()&&VM.${t}||V.${t})(alle())`);
+          const h = x(`S.jahr=${j};S.ana='${a}';S.wert='XX2';V.${t}(alle())`);
           assert.ok(!/NaN|undefined|Infinity/.test(h), `${heute} ${lay} ${t} ${a || ''} ${j}`);
         }
     }
@@ -178,4 +178,54 @@ test('Durchschnittskurs ohne, Kaufpreis mit Gebühren', () => {
   const x = mitDepot();
   nah(x("pos('DE1').o"), 3000);
   nah(x("pos('DE1').c"), 3010);
+});
+
+test('Rendite pro Jahr als interner Zinsfuß', () => {
+  const x = app('2026-06-15');
+  nah(x('zinsfuss([[0,-100],[365,110]])') * 100, 10);
+  nah(x('zinsfuss([[0,-100],[365,10],[730,110]])') * 100, 10);
+  assert.equal(x('zinsfuss([[0,100],[365,110]])'), null);
+});
+
+test('Gesamtrendite enthält Depot und verkaufte Werte, alte Dividenden nur dort', () => {
+  const x = mitDepot('2026-08-01');
+  x("K.push({id:'v',w:'GB3',s:100,k:6,g:0,d:'2026-07-20',art:'v'})");
+  const g = x("ertraege('g')");
+  assert.equal(
+    g.l
+      .map((e) => e.id)
+      .sort()
+      .join(),
+    'DE1,GB3',
+  );
+  nah(g.ges, 3990 + 300 + 100);
+  x(
+    "WERTE.DE1.z.unshift(['2025-05-02','2025-05-05',10,'','€']);WERTE.DE1.z.unshift(['2023-05-02','2023-05-05',10,'','$']);K[0].d='2022-01-01'",
+  );
+  nah(x("alle().filter((z)=>z.pay<'2025').length"), 0);
+  nah(x("ertrag('DE1','k').div"), 2000 + 1000 + 1000 / 1.0813);
+});
+
+test('Jahresendkurse: aus Airtable, im Dezember ersatzweise der Vorjahreskurs', () => {
+  const x = app('2026-12-20'),
+    d = structuredClone(DATEN);
+  d.aktien[0].Jahresendkurse = '2024: 40.5\n2025: 45';
+  d.aktien[1].Kurstag = '2026-12-18';
+  d.aktien[1].Vorjahreskurs = 100;
+  x(`uebernimm(${JSON.stringify(d)})`);
+  nah(x('kursJahr(WERTE.DE1,2024)'), 40.5);
+  nah(x('kursJahr(WERTE.DE1,2026)'), 50);
+  nah(x('kursJahr(WERTE.XX2,2025)'), 80);
+  assert.equal(x('kursJahr(WERTE.XX2,2024)'), 0);
+});
+
+test('Total Return netto rechnet mit den Dividenden nach Steuern', () => {
+  const x = mitDepot('2026-08-01');
+  const b = x("ertrag('DE1','k')");
+  x('S.netto=true');
+  const n = x("ertrag('DE1','k')");
+  nah(b.div, 2000);
+  nah(n.div, 1736.25);
+  nah(n.kurs, b.kurs);
+  nah(x("ertrag('DE1','j').div"), 1736.25);
 });

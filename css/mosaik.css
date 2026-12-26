@@ -1,133 +1,109 @@
-/* Layout „Mosaik“, gilt nur mit der Klasse „mosaik“ am html-Element */
-@font-face {
-  font-family: Mosaik;
-  src: url(../schrift.woff2) format('woff2');
-  font-weight: 200 800;
-  font-display: swap;
-}
-:root.mosaik {
-  --bg: light-dark(#ffffff, #17141f);
-  --card: light-dark(#f1eff5, #241f31);
-  --ink: light-dark(#1d1828, #f4f1fa);
-  --mu: light-dark(#625c70, #b0a9c0);
-  --ln: light-dark(#e2dfe8, #39334a);
-  --rand: light-dark(#c9c4d4, #4b445e);
-  --btn: light-dark(#1d1828, #f4f1fa);
-  --onbtn: light-dark(#ffffff, #17141f);
-  --paid: light-dark(#4b2e83, #6d4fb0);
-  --auf: #1d1828;
-  --akz: light-dark(#4b2e83, #c9a8ec);
-  --grau: light-dark(#b9b3c6, #6b6480);
-}
-.mosaik body {
+/* Mosaik: Kacheln, Kalender und Feinheiten, lädt nach basis.css */
+body {
   font-family: Mosaik, system-ui, sans-serif;
 }
-.mosaik h1 {
+h1 {
   font-weight: 800;
   letter-spacing: -0.02em;
   font-stretch: normal;
 }
-.mosaik .gross {
+.gross {
   font-size: 52px;
   font-weight: 800;
   letter-spacing: -0.03em;
   font-stretch: normal;
 }
-.mosaik .b,
-.mosaik .jahre,
-.mosaik .kz,
-.mosaik .kachel,
-.mosaik .kal {
+.b,
+.jahre,
+.kz,
+.kachel {
   border-color: transparent;
 }
-.mosaik .b {
+.b {
   border-radius: 12px;
 }
-.mosaik .jahre {
+.jahre {
   border-radius: 12px;
   padding: 3px;
   background: var(--card);
 }
-.mosaik .jahre button {
+.jahre button {
   border-radius: 9px;
   height: 42px;
   background: none;
 }
-.mosaik .jahre button[aria-pressed='true'] {
+.jahre button[aria-pressed='true'] {
   background: var(--btn);
 }
-.mosaik .kz,
-.mosaik .kachel {
+.kz,
+.kachel {
   gap: 6px;
   background: none;
   border: 0;
   border-radius: 0;
 }
-.mosaik .kz > *,
-.mosaik .kachel > * {
+.kz > *,
+.kachel > * {
   border-radius: 14px;
 }
-.mosaik .kz b,
-.mosaik .kachel b {
+.kz b,
+.kachel b {
   font-weight: 800;
 }
-.mosaik nav {
+nav {
   border: 0;
   gap: 4px;
   padding: 8px 10px 10px;
   background: var(--bg);
 }
-.mosaik nav button {
+nav button {
   height: 46px;
   border-radius: 12px;
   background: var(--card);
   font-size: 13px;
   font-weight: 500;
 }
-.mosaik nav button[aria-current='page'] {
+nav button[aria-current='page'] {
   background: var(--btn);
   color: var(--onbtn);
   box-shadow: none;
   font-weight: 700;
 }
-.mosaik .bz i {
+.bz i {
   height: 18px;
   border-radius: 5px;
 }
-.mosaik .bz i.g {
+.bz i.g {
   height: 6px;
 }
-.mosaik .dv i {
+.dv i {
   border-radius: 5px;
 }
-.mosaik .ms,
-.mosaik .sb {
+.ms,
+.sb {
   border-bottom-color: var(--ln);
 }
-.mosaik .ms i,
-.mosaik .sb i {
+.ms i,
+.sb i {
   border-radius: 3px;
   margin-top: 1px;
 }
-.mosaik .sb {
+.sb {
   gap: 7px;
 }
-.mosaik .sb > button {
+.sb > button {
   gap: 1px;
 }
-.mosaik .teil i {
-  border-radius: 5px;
-}
-.mosaik dialog {
+dialog {
   border: 0;
   border-radius: 20px;
 }
-.mosaik label.f input,
-.mosaik label.f select {
+label.f input,
+label.f select {
   border-radius: 12px;
 }
-.mosaik .warn,
-.mosaik .erg {
+.warn,
+.erg {
   border-radius: 14px;
 }
 .ges {
