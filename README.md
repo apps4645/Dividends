@@ -1,3 +1,29 @@
 # Dividenden-App
 
-Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer privaten Airtable-Base. Hier liegt nur der Programmcode.
+Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer privaten Airtable-Base, hier liegt nur der Programmcode. Reines HTML, CSS und JavaScript, ohne Baukasten und ohne Übersetzungsschritt.
+
+## Aufbau
+
+| Datei | Aufgabe |
+| --- | --- |
+| `js/daten.js` | Zustand, Zahlenformate, Einlesen der Airtable-Tabellen |
+| `js/rechnen.js` | Bestand, Termine, Steuern. Zeichnet nichts |
+| `js/ansichten.js`, `js/auswertung.js` | Ansichten im Layout Kuponbogen, Depotauswertung |
+| `js/mosaik.js` | Layout Mosaik: Farben, Kacheln, eigene Ansichten |
+| `js/detail.js` | Detailfenster zu Balken und Kennzahlen |
+| `js/airtable.js` | Speichern auf dem Gerät, Abgleich mit Airtable samt Warteschlange |
+| `js/dialoge.js`, `js/version.js` | Kauf eintragen, Einstellungen, App-Aktualisierung |
+| `js/start.js` | Klicks und Programmstart, wird zuletzt geladen |
+| `css/` | `basis.css` für alles, `mosaik.css` nur für das Mosaik |
+| `sw.js` | hält die App auf dem Gerät bereit |
+| `kurse.mjs` | täglicher Lauf bei GitHub: Kurse und Wechselkurse nach Airtable |
+
+Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge aus `index.html` geladen.
+
+## Ändern und veröffentlichen
+
+1. Ändern, dann `node --test` laufen lassen.
+2. `node version.mjs 1.7` setzt die Versionsnummer an allen Stellen. Ohne neue Nummer bekommen installierte Apps die Änderung nicht.
+3. Neue Dateien in `index.html` und in der Liste in `sw.js` eintragen. Der Test prüft das.
+
+In dieses Repository gehören keine Aktiennamen, Stückzahlen oder Schlüssel. Testdaten sind erfunden.

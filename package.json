@@ -1,0 +1,1 @@
+{ "name": "dividenden-app", "private": true, "type": "module", "scripts": { "test": "node --test", "format": "npx prettier@3 --write \"js/*.js\" \"css/*.css\" \"test/*.mjs\" *.mjs sw.js" } }

@@ -1,0 +1,268 @@
+/* Layout „Mosaik“, gilt nur mit der Klasse „mosaik“ am html-Element */
+@font-face {
+  font-family: Mosaik;
+  src: url(../schrift.woff2) format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root.mosaik {
+  --bg: light-dark(#ffffff, #17141f);
+  --card: light-dark(#f1eff5, #241f31);
+  --ink: light-dark(#1d1828, #f4f1fa);
+  --mu: light-dark(#625c70, #b0a9c0);
+  --ln: light-dark(#e2dfe8, #39334a);
+  --rand: light-dark(#c9c4d4, #4b445e);
+  --btn: light-dark(#1d1828, #f4f1fa);
+  --onbtn: light-dark(#ffffff, #17141f);
+  --paid: light-dark(#4b2e83, #6d4fb0);
+  --auf: #1d1828;
+  --akz: light-dark(#4b2e83, #c9a8ec);
+  --grau: light-dark(#b9b3c6, #6b6480);
+}
+.mosaik body {
+  font-family: Mosaik, system-ui, sans-serif;
+}
+.mosaik h1 {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-stretch: normal;
+}
+.mosaik .gross {
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-stretch: normal;
+}
+.mosaik .b,
+.mosaik .jahre,
+.mosaik .kz,
+.mosaik .kachel,
+.mosaik .kal {
+  border-color: transparent;
+}
+.mosaik .b {
+  border-radius: 12px;
+}
+.mosaik .jahre {
+  border-radius: 12px;
+  padding: 3px;
+  background: var(--card);
+}
+.mosaik .jahre button {
+  border-radius: 9px;
+  height: 42px;
+  background: none;
+}
+.mosaik .jahre button[aria-pressed='true'] {
+  background: var(--btn);
+}
+.mosaik .kz,
+.mosaik .kachel {
+  gap: 6px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.mosaik .kz > *,
+.mosaik .kachel > * {
+  border-radius: 14px;
+}
+.mosaik .kz b,
+.mosaik .kachel b {
+  font-weight: 800;
+}
+.mosaik nav {
+  border: 0;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  background: var(--bg);
+}
+.mosaik nav button {
+  height: 46px;
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 500;
+}
+.mosaik nav button[aria-current='page'] {
+  background: var(--btn);
+  color: var(--onbtn);
+  box-shadow: none;
+  font-weight: 700;
+}
+.mosaik .bz i {
+  height: 18px;
+  border-radius: 5px;
+}
+.mosaik .bz i.g {
+  height: 6px;
+}
+.mosaik .dv i {
+  border-radius: 5px;
+}
+.mosaik .ms,
+.mosaik .sb {
+  border-bottom-color: var(--ln);
+}
+.mosaik .ms i,
+.mosaik .sb i {
+  border-radius: 3px;
+  margin-top: 1px;
+}
+.mosaik .sb {
+  gap: 7px;
+}
+.mosaik .sb > button {
+  gap: 1px;
+}
+.mosaik .teil i {
+  border-radius: 5px;
+}
+.mosaik dialog {
+  border: 0;
+  border-radius: 20px;
+}
+.mosaik label.f input,
+.mosaik label.f select {
+  border-radius: 12px;
+}
+.mosaik .warn,
+.mosaik .erg {
+  border-radius: 14px;
+}
+.ges {
+  background-image: repeating-linear-gradient(135deg, #ffffff8c 0 3px, transparent 3px 7px);
+}
+.ks {
+  position: relative;
+}
+.ka {
+  position: absolute;
+  border: 2px solid var(--bg);
+  background-clip: padding-box;
+  border-radius: 13px;
+  padding: 8px 9px;
+  color: #1d1828;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  line-height: 1.12;
+}
+.ka span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 600;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.ka b {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ka u {
+  display: flex;
+  height: 8px;
+  gap: 2px;
+  margin-top: 5px;
+  text-decoration: none;
+}
+.ka u i {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #1d182833;
+}
+.pkt {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 5px;
+  margin-right: 9px;
+  vertical-align: -2px;
+}
+.mz {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 66px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  text-align: left;
+}
+.mz[aria-pressed='true'] {
+  background: var(--card);
+  font-weight: 700;
+}
+.mz > span:nth-child(2) {
+  display: flex;
+  gap: 2px;
+}
+.mz i {
+  height: 24px;
+  border-radius: 4px;
+  min-width: 3px;
+}
+.mz b {
+  text-align: right;
+  white-space: nowrap;
+}
+.feld {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.feld .zeile {
+  border-top-color: var(--ln);
+}
+.dk {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.dk button {
+  min-height: 146px;
+  padding: 12px;
+  border: 0;
+  border-radius: 15px;
+  color: #1d1828;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.dk b {
+  font-size: 17px;
+  line-height: 1.15;
+}
+.dk strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+@media (min-width: 860px) {
+  .dk {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.kopf {
+  border-radius: 18px;
+  padding: 16px;
+  color: #1d1828;
+}
+.kopf .mu {
+  color: inherit;
+}
+.kopf .b {
+  background: #1d1828;
+  color: #fff;
+}

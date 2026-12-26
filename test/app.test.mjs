@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { app, lies, DATEN } from './laden.mjs';
+
+const nah = (a, b) => assert.ok(Math.abs(a - b) < 0.005, `${a} statt ${b}`);
+function mitDepot(heute) {
+  const x = app(heute);
+  x(
+    `uebernimm(${JSON.stringify(DATEN)});K=[{id:'a',w:'DE1',s:100,k:30,g:10,d:'2025-01-01',art:'k'},{id:'b',w:'XX2',s:50,k:0,g:0,d:'2025-01-01',art:'k'},{id:'c',w:'GB3',s:100,k:3,g:0,d:'2025-01-01',art:'k'}]`,
+  );
+  return x;
+}
+
+test('Kurse und Dividenden werden in Euro umgerechnet', () => {
+  const x = mitDepot();
+  nah(x('WERTE.XX2.kurs'), 100);
+  nah(x('WERTE.GB3.kurs'), 5);
+  nah(x("termine('XX2')[0].dps"), 10);
+  nah(x("termine('GB3')[0].dps"), 1);
+  assert.equal(x("termine('XX2')[0].u"), '$');
+  assert.equal(x('KURSE.tag'), '2026-06-12');
+  assert.equal(x('KURSE.alt'), '2026-06-11');
+});
+
+test('Steuer: Pauschbetrag zuerst, dann 25 % mit Anrechnung der Quellensteuer und Soli', () => {
+  const l = mitDepot()('alle().filter((z)=>z.pay<"2027")');
+  assert.equal(l.map((z) => z.id).join(), 'DE1,GB3,XX2');
+  nah(l[0].frei, 1000);
+  nah(l[0].kest, 250);
+  nah(l[0].soli, 13.75);
+  nah(l[0].netto, 1736.25);
+  nah(l[2].quelle, 75);
+  nah(l[2].kest, 50);
+  nah(l[2].netto, 500 - 75 - 50 - 2.75);
+});
+
+test('Kirchensteuer senkt die Kapitalertragsteuer', () => {
+  const x = mitDepot();
+  x('E.ki=.09');
+  const z = x('alle()[0]');
+  nah(z.kest, 1000 / 4.09);
+  nah(z.kirche, (1000 / 4.09) * 0.09);
+});
+
+test('Bestand zählt nur Käufe vor dem Ex-Tag und zieht Verkäufe ab', () => {
+  const x = mitDepot();
+  x("K.push({id:'d',w:'DE1',s:40,k:60,g:0,d:'2026-05-04',art:'v'})");
+  assert.equal(x("bestand('DE1','2026-05-04')"), 100);
+  assert.equal(x("bestand('DE1')"), 60);
+  nah(x("pos('DE1').c"), 3010 * 0.6);
+});
+
+test('Status richtet sich nach dem heutigen Tag', () => {
+  assert.equal(mitDepot('2026-06-15')('alle().map((z)=>z.st).join()'), 'paid,ann,est,est');
+  assert.equal(mitDepot('2026-08-01')('alle().map((z)=>z.st).join()'), 'paid,paid,est,est');
+});
+
+test('Übernahme streicht spätere Dividenden nur, wenn sie eingeschaltet ist', () => {
+  const x = mitDepot();
+  assert.equal(x("termine('GB3').length"), 2);
+  x('E.ueb=true');
+  assert.equal(x("termine('GB3').length"), 1);
+});
+
+test('Kacheln füllen die Fläche ohne Überlappung', () => {
+  const x = mitDepot();
+  const h = x("kacheln([50,30,12,5,2,1].map((v,i)=>({n:'A'+i,v,c:'#fff',z:'',f:(v)=>v+' €'})),400)");
+  const k = [...h.matchAll(/left:([\d.e-]+)%;top:([\d.e-]+)%;width:([\d.]+)%;height:([\d.]+)%/g)].map((m) =>
+    m.slice(1).map(Number),
+  );
+  assert.equal(k.length, 6);
+  nah(k.reduce((a, q) => a + q[2] * q[3], 0) / 100, 100);
+  for (const [i, a] of k.entries())
+    for (const b of k.slice(i + 1))
+      assert.ok(
+        a[0] + a[2] <= b[0] + 0.01 ||
+          b[0] + b[2] <= a[0] + 0.01 ||
+          a[1] + a[3] <= b[1] + 0.01 ||
+          b[1] + b[3] <= a[1] + 0.01,
+      );
+});
+
+test('Transaktion: Airtable-Zeile und App-Eintrag passen in beide Richtungen', () => {
+  const x = mitDepot();
+  const k = x(
+    "ausZeile({id:'rec1',fields:{Aktie:'muster ag',Art:'Verkauf',Datum:'2026-01-02','Stückzahl':5,'Kurs in Euro':12.5}})",
+  );
+  assert.equal(JSON.stringify([k.id, k.rid, k.w, k.s, k.k, k.art]), '["rec1","rec1","DE1",5,12.5,"v"]');
+  const z = x("zuZeile({id:'x',w:'DE1',s:5,k:0,g:0,d:'2026-01-02',art:'k'})");
+  assert.equal(z.Aktie, 'Muster AG');
+  assert.equal(z['Kurs in Euro'], null);
+  assert.equal(z.Art, 'Kauf');
+  assert.equal(x("ausZeile({id:'r',fields:{Aktie:'Muster AG'}})"), null);
+});
+
+test('Alle Ansichten lassen sich in beiden Layouts und in jedem Jahr zeichnen', () => {
+  for (const heute of ['2026-06-15', '2027-01-02', '2029-03-01']) {
+    const x = mitDepot(heute);
+    for (const lay of ['kupon', 'mosaik']) {
+      x(`E.layout='${lay}';farben()`);
+      for (let j = 2024; j <= 2028; j++)
+        for (const [t, a] of [
+          ['start'],
+          ['kalender'],
+          ['depot'],
+          ['ausblick'],
+          ['analyse', 'd'],
+          ['analyse', 'w'],
+          ['wert'],
+        ]) {
+          const h = x(`S.jahr=${j};S.ana='${a}';S.wert='XX2';(MO()&&VM.${t}||V.${t})(alle())`);
+          assert.ok(!/NaN|undefined|Infinity/.test(h), `${heute} ${lay} ${t} ${a || ''} ${j}`);
+        }
+    }
+  }
+});
+
+test('Versionsnummer ist überall gleich, und der Offline-Speicher kennt alle Dateien', () => {
+  const v = JSON.parse(lies('version.json')).version;
+  assert.match(lies('js/daten.js'), new RegExp(`const VERSION = '${v}'`));
+  assert.match(lies('sw.js'), new RegExp(`const VERSION = '${v}'`));
+  const html = lies('index.html'),
+    sw = lies('sw.js');
+  for (const o of ['js', 'css'])
+    for (const d of readdirSync(new URL(`../${o}`, import.meta.url)))
+      for (const t of [html, sw]) assert.ok(t.includes(`${o}/${d}`), `${o}/${d}`);
+});

@@ -1,0 +1,119 @@
+'use strict';
+// Auswertung des Depots (Reiter „Analyse“, Ansicht „Depot“).
+
+const anaTab = () =>
+  `<div class="jahre" role="group" aria-label="Analyse" style="margin-bottom:18px"><button data-a="ana" data-v="d" aria-pressed="${S.ana !== 'w'}">Dividenden</button><button data-a="ana" data-v="w" aria-pressed="${S.ana === 'w'}">Depot</button></div>`;
+function depotAna() {
+  const nj = naechstesJahr();
+  const P = ids()
+    .map((id) => {
+      const p = pos(id),
+        w = p.w,
+        d = termine(id)
+          .filter((t) => t.pay.startsWith(nj))
+          .reduce((a, t) => a + t.dps, 0);
+      return {
+        id,
+        ...p,
+        d,
+        div: d * p.s,
+        kgv: w.gw ? w.kurs / w.gw : null,
+        aus: w.gw ? d / w.gw : null,
+        ren: d / w.kurs,
+        ver: w.alt ? w.kurs / w.alt - 1 : null,
+      };
+    })
+    .sort((a, b) => b.v - a.v);
+  const V0 = sum(P, 'v') || 1,
+    mg = P.filter((p) => p.kgv),
+    gew = mg.reduce((a, p) => a + p.s * p.w.gw, 0),
+    kgv = gew ? sum(mg, 'v') / gew : 0,
+    ma = P.filter((p) => p.ver != null),
+    alt = ma.reduce((a, p) => a + p.s * p.w.alt, 0),
+    plus = sum(ma, 'v') - alt,
+    div = sum(P, 'div');
+  const ohne = P.some((p) => p.ohne),
+    c = sum(P, 'c');
+  const art = S.dauf || 'n',
+    gr = {};
+  for (const p of P) {
+    const n = gruppe(p.w, art);
+    gr[n] = (gr[n] || 0) + p.v;
+  }
+  const GR = Object.entries(gr).sort((a, b) => b[1] - a[1]),
+    fremd = GR.filter(([n]) => n !== 'Euro')[0];
+  const K = {
+    kgv: {
+      n: 'KGV',
+      f: (v) => de(v, 1),
+      t: 'Kurs geteilt durch den erwarteten Gewinn je Aktie. Niedrig heißt günstig, oft aber auch, dass der Markt sinkende Gewinne erwartet.',
+      g: kgv,
+      auf: 1,
+    },
+    ren: {
+      n: 'Rendite',
+      f: (v) => PZ(v),
+      t: `Erwartete Dividende ${nj} vor Steuern, gemessen am heutigen Kurs.`,
+      g: div / V0,
+    },
+    aus: {
+      n: 'Quote',
+      f: (v) => PZ(v, 0),
+      t: `Ausschüttungsquote: Anteil des erwarteten Gewinns, der ${nj} als Dividende fließt. Über 100 % zahlt eine Firma mehr aus, als sie verdient.`,
+      g: gew ? sum(mg, 'div') / gew : 0,
+    },
+    ver: {
+      n: '1 Jahr',
+      f: (v) => VZ(v),
+      t: 'Kursveränderung in rund einem Jahr, ohne Dividenden und ohne Währungseffekt.',
+      g: alt ? plus / alt : 0,
+    },
+  };
+  const q = S.kz || 'kgv',
+    k = K[q],
+    R = P.filter((p) => p[q] != null).sort((a, b) => (k.auf ? a[q] - b[q] : b[q] - a[q])),
+    mx = Math.max(0.001, ...R.map((p) => Math.abs(p[q])));
+  const hoch = mg.filter((p) => p.aus > 1),
+    g3 = P.slice(0, 3);
+  return `<section class="ganz">${anaTab()}<p>Dein Depot ist heute wert</p><div class="gross">${eur(V0, 0)}</div><p style="margin:6px 0 16px">${alt ? `Das sind ${eur(Math.abs(plus), 0)} ${plus >= 0 ? 'mehr' : 'weniger'} als vor einem Jahr, gerechnet mit deinen heutigen Stückzahlen und Wechselkursen.` : ''}</p>
+  <div class="kz"><button data-a="det" data-v="ver|">Kursänderung in einem Jahr<b>${alt ? VZ(plus / alt) : '–'}</b></button><button data-a="det" data-v="kgv|">KGV des Depots<b>${kgv ? de(kgv, 1) : '–'}</b></button><button data-a="det" data-v="renk|">Dividendenrendite ${nj}<b>${PZ(div / V0)}</b></button><div>${ohne ? 'Gewinn seit Kauf' : (V0 >= c ? 'Gewinn' : 'Verlust') + ' seit Kauf'}<b>${ohne ? 'offen' : VZ(V0 / c - 1)}</b></div></div>${ohne ? '<p class="mu" style="margin-top:8px">Für den Gewinn seit Kauf fehlen die Kaufkurse.</p>' : ''}</section>
+  <section><h2>Worin steckt dein Geld?</h2><p class="les">${
+    P.length > 3
+      ? `${g3
+          .map((p) => esc(p.w.n))
+          .join(', ')
+          .replace(/, ([^,]*)$/, ' und $1')} machen ${PZ(sum(g3, 'v') / V0, 0)} des Depots aus.`
+      : ''
+  }</p><div class="jahre" role="group" aria-label="Aufteilung" style="margin-bottom:12px">${[
+    ['n', 'Wert'],
+    ['b', 'Branche'],
+    ['w', 'Währung'],
+  ]
+    .map(([i, n]) => `<button data-a="dauf" data-v="${i}" aria-pressed="${art === i}">${n}</button>`)
+    .join('')}</div>
+  ${MO() ? kacheln(art === 'n' ? P.map((p) => ({ n: p.w.n, v: p.v, c: farbe(p.id), z: `data-a="det" data-v="pw|${esc(p.id)}"`, f: (v) => eur(v, 0) })) : gruppenK(P, art, 'v', 'pg', (v) => eur(v, 0)), art === 'n' ? 430 : 320) : GR.map(([n, v]) => `<button class="bz" data-a="det" data-v="${art === 'n' ? 'pw|' + esc(P.find((p) => p.w.n === n).id) : 'pg|' + esc(n)}"><span>${esc(n)}</span><b>${PZ(v / V0, 0)}, ${eur(v, 0)}</b><i style="width:${(v / GR[0][1]) * 100}%"></i></button>`).join('')}${art === 'w' && fremd ? `<p class="les" style="margin-top:12px">Verliert ${fremd[0] === 'US-Dollar' ? 'der US-Dollar' : 'das Britische Pfund'} 10 % gegenüber dem Euro, sinkt dein Depotwert rechnerisch um ${eur(fremd[1] * 0.1, 0)}.</p>` : ''}</section>
+  <section><h2>Wie sind die Aktien bewertet?</h2><div class="jahre" role="group" aria-label="Kennzahl" style="margin:8px 0 12px">${Object.entries(
+    K,
+  )
+    .map(
+      ([i, x]) => `<button data-a="kz" data-v="${i}" aria-pressed="${q === i}" style="padding:0 4px">${x.n}</button>`,
+    )
+    .join('')}</div><p class="les">${k.t}</p>
+  <button class="bz" style="font-weight:700" data-a="det" data-v="${q === 'ren' ? 'renk' : q}|"><span>Dein Depot</span><b>${k.f(k.g)}</b></button>
+  ${R.map((p) => `<button class="bz" data-a="det" data-v="${q === 'ren' ? 'renk' : q}|${esc(p.id)}"><span>${esc(p.w.n)}${p.w.art && (q === 'kgv' || q === 'aus') ? ` <span class="mu">(${esc(p.w.art)})</span>` : ''}</span><b>${k.f(p[q])}</b><i style="width:${(Math.abs(p[q]) / mx) * 100}%${p[q] < 0 || (q === 'aus' && p[q] > 1) ? ';background:var(--ann)' : ''}${fb(p.id)}"></i></button>`).join('')}
+  ${(q === 'kgv' || q === 'aus') && P.some((p) => p.w.art === 'FFO') ? '<p class="mu" style="margin-top:10px">FFO ist die übliche Gewinngröße für Immobilienfirmen und steht dort statt des Gewinns.</p>' : ''}</section>
+  <section><h2>Was auffällt</h2>${[
+    ...hoch.map(
+      (p) =>
+        `<b>${esc(p.w.n)}</b> dürfte ${nj} mehr ausschütten, als für die Firma an Gewinn erwartet wird (${PZ(p.aus, 0)}).`,
+    ),
+    ...P.flatMap((p) => (p.w.merk || []).map((x) => `<b>${esc(p.w.n)}:</b> ${esc(x)}`)),
+    ...P.filter((p) => p.w.gebot > 0).map(
+      (p) =>
+        `<b>${esc(p.w.n)}:</b> Zum Angebotspreis wären deine Aktien ${eur(p.s * p.w.gebot, 0)} wert, das sind ${eur(Math.abs(p.s * p.w.gebot - p.v), 0)} ${p.s * p.w.gebot >= p.v ? 'mehr' : 'weniger'} als heute.`,
+    ),
+  ]
+    .map((t) => `<p style="padding:10px 0;border-top:1px solid var(--ln)">${t}</p>`)
+    .join('')}
+  <p class="mu" style="padding-top:10px;border-top:1px solid var(--ln)">${kursText()}. Schätzungen können falsch liegen. Das ist keine Anlageberatung.</p></section>`;
+}

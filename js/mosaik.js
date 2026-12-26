@@ -1,0 +1,180 @@
+'use strict';
+// Layout „Mosaik“: Farben je Aktie, Kachelflächen, eigene Ansichten.
+
+// ---- Layout Mosaik: jede Aktie hat überall dieselbe Farbe ----
+const MO = () => E.layout === 'mosaik';
+const FARB = [
+  '#8CC4F0',
+  '#F5BE4B',
+  '#C6A6EE',
+  '#8FD3A0',
+  '#F59BBF',
+  '#F28E6B',
+  '#E0D45C',
+  '#76CFC6',
+  '#B9C2D9',
+  '#D9A679',
+  '#A9D65C',
+  '#E3A0E0',
+  '#9FB0F5',
+  '#F2CDB0',
+  '#7FBE9B',
+  '#DCCBF7',
+  '#F3A3A3',
+  '#BFE3F2',
+  '#C9BE94',
+  '#F7D3EA',
+];
+const farbe = (id) => FARB[(E.farben?.[id] ?? 0) % FARB.length],
+  fb = (id) => (MO() ? `;background-color:${farbe(id)}` : '');
+function farben() {
+  const f = E.farben || (E.farben = {});
+  let neu = false;
+  for (const id of ids().sort((a, b) => holeWert(a).n.localeCompare(holeWert(b).n)))
+    if (f[id] == null) {
+      const u = new Set(Object.values(f));
+      let i = 0;
+      while (u.has(i)) i++;
+      f[id] = i;
+      neu = true;
+    }
+  if (neu && bereit) merke();
+}
+const pkt = (id) => (MO() ? `<i class="pkt" style="background:${farbe(id)}"></i>` : '');
+// Flächen im Verhältnis zum Betrag (squarified treemap), Maße in einem gedachten Feld von 350 px Breite
+function kacheln(l, H, W = 350) {
+  l = l.filter((q) => q.v > 0).sort((a, b) => b.v - a.v);
+  const T = l.reduce((a, q) => a + q.v, 0);
+  if (!T) return '<p class="mu">Hier gibt es noch nichts zu zeigen.</p>';
+  const F = (W * H) / T,
+    R = [];
+  let x = 0,
+    y = 0,
+    w = W,
+    h = H,
+    i = 0;
+  while (i < l.length) {
+    const k = Math.min(w, h);
+    let row = [],
+      su = 0,
+      best = Infinity;
+    while (i < l.length) {
+      const a = l[i].v * F,
+        s2 = su + a,
+        g = Math.max(...row.map((q) => q.a), a),
+        m = Math.min(...row.map((q) => q.a), a),
+        z = Math.max((k * k * g) / (s2 * s2), (s2 * s2) / (k * k * m));
+      if (row.length && z > best) break;
+      best = z;
+      row.push({ q: l[i], a });
+      su = s2;
+      i++;
+    }
+    const d = su / k;
+    let o = 0;
+    for (const { q, a } of row) {
+      const e = a / d;
+      R.push(w >= h ? { q, x, y: y + o, w: d, h: e } : { q, x: x + o, y, w: e, h: d });
+      o += e;
+    }
+    if (w >= h) {
+      x += d;
+      w -= d;
+    } else {
+      y += d;
+      h -= d;
+    }
+  }
+  return `<div class="ks" style="height:${H}px">${R.map(({ q, x, y, w, h }) => {
+    const gr = w > 150 && h > 95 ? 2 : w > 92 && h > 66 ? 1 : 0,
+      n = q.f(q.v),
+      fs = w < 62 ? 11.5 : [12.5, 15, 19][gr],
+      fa = Math.max(12, Math.min([15, 20, 32][gr], (w - 24) / (n.length * 0.56))),
+      zeigt = h > 44 && w * 0.9 - 22 >= n.length * 6.3,
+      eng = w < 62 || h < 40,
+      li = Math.max(1, Math.floor((h - 22 - (zeigt ? fa * 1.15 : 0) - (q.teile && h > 80 ? 14 : 0)) / (fs * 1.12)));
+    return `<button class="ka" ${q.z} aria-label="${esc(q.n)}, ${esc(n)}" title="${esc(q.n)}, ${esc(n)}" style="left:${(x / W) * 100}%;top:${(y / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%;background-color:${q.c}${eng ? ';padding:7px 5px' : ''}"><span style="font-size:${fs}px;${eng ? 'display:block;white-space:nowrap;text-overflow:ellipsis;hyphens:manual;overflow-wrap:normal' : `-webkit-line-clamp:${li}`}">${esc(eng ? q.n.split(' ')[0] : q.n)}</span>${zeigt ? `<div><b style="font-size:${fa}px">${n}</b>${q.teile && h > 80 ? `<u>${q.teile.map((t) => `<i style="flex:${t.v};background:${farbe(t.id)}"></i>`).join('')}</u>` : ''}</div>` : ''}</button>`;
+  }).join('')}</div>`;
+}
+// Gruppen (Branche, Währung) tragen die Farbe ihrer größten Aktie, der Streifen unten zeigt alle Aktien darin
+const gruppenK = (P, art, feld, z, f) => {
+  const g = {};
+  for (const p of P) if (p[feld] > 0) (g[gruppe(p.w, art)] ??= []).push({ id: p.id, v: p[feld] });
+  return Object.entries(g).map(([n, t]) => {
+    t.sort((a, b) => b.v - a.v);
+    return {
+      n,
+      v: t.reduce((a, q) => a + q.v, 0),
+      c: farbe(t[0].id),
+      teile: t.length > 1 ? t : null,
+      z: `data-a="det" data-v="${z}|${esc(n)}"`,
+      f,
+    };
+  });
+};
+const stapel = (l, mx, H) => {
+  const g = {};
+  for (const z of l) {
+    const k = z.id + '|' + (z.st === 'est' ? 1 : 0);
+    g[k] = (g[k] || 0) + z.v;
+  }
+  return Object.entries(g)
+    .map(([k, v]) => {
+      const i = k.lastIndexOf('|');
+      return { id: k.slice(0, i), e: k.slice(i + 1) === '1', v };
+    })
+    .sort((a, b) => b.e - a.e || (E.farben[b.id] || 0) - (E.farben[a.id] || 0))
+    .map(
+      (q) =>
+        `<i class="${q.e ? 'ges' : ''}" style="height:${Math.max(1, (q.v / mx) * H)}px;background-color:${farbe(q.id)}"></i>`,
+    )
+    .join('');
+};
+
+// ---- Ansichten im Mosaik, der Rest teilt sich den Aufbau mit dem Kuponbogen ----
+const VM = {
+  start(A) {
+    const L = A.filter((z) => z.pay.startsWith(S.jahr)),
+      g = sum(L),
+      n = A.filter((z) => z.st !== 'paid').slice(0, 4),
+      t = (s) => sum(L.filter((z) => z.st === s));
+    return `<section>${jahre()}<div class="fl" style="margin-top:16px"><div><h2 style="font-weight:500;font-size:16px;margin:0">Wer dir ${S.jahr} wie viel zahlt</h2><div class="gross">${eur(g, 0)}</div></div>${bn()}</div><p class="mu" style="margin:6px 0 12px">${[
+      ['paid', 'gezahlt'],
+      ['ann', 'angekündigt'],
+      ['est', 'geschätzt'],
+    ]
+      .filter(([s]) => t(s))
+      .map(([s, w]) => eur(t(s), 0) + ' ' + w)
+      .join(', ')}</p>
+  ${kacheln(
+    ids().map((id) => ({
+      n: holeWert(id).n,
+      v: sum(L.filter((z) => z.id === id)),
+      c: farbe(id),
+      z: `data-a="det" data-v="dw|${esc(id)}"`,
+      f: (v) => eur(v, 0),
+    })),
+    470,
+  )}</section>
+  <section><h2>Kommt als Nächstes</h2>${n.map((z) => zz(z, 1)).join('') || '<p class="mu">Nichts in Sicht.</p>'}</section>
+  ${steuerTeil(L)}${rechenTeil()}`;
+  },
+  kalender(A) {
+    const L = A.filter((z) => z.pay.startsWith(S.jahr)),
+      Q = M.map((m, i) => L.filter((z) => +z.pay.slice(5, 7) === i + 1)),
+      mx = Math.max(1, ...Q.map((l) => sum(l))),
+      l = Q[S.mon - 1],
+      X = A.filter((z) => z.ex.startsWith(S.jahr + '-' + String(S.mon).padStart(2, '0')));
+    return `<section><div class="fl" style="margin-bottom:12px"><h1>Kalender ${S.jahr}</h1>${bn()}</div>${jahre()}<div style="margin-top:12px">${M.map((m, i) => `<button class="mz" data-a="mwahl" data-v="${i + 1}" aria-pressed="${S.mon === i + 1}"><span>${m.slice(0, 3)}</span><span>${Q[i].map((z) => `<i class="${z.st === 'est' ? 'ges' : ''}" style="width:${(z.v / mx) * 100}%;background-color:${farbe(z.id)}"></i>`).join('')}</span><b>${Q[i].length ? eur(sum(Q[i]), 0) : '–'}</b></button>`).join('')}</div>${legende()}</div></section>
+  <section class="feld"><div class="fl"><h2 style="margin:0;font-size:22px">${M[S.mon - 1]}</h2><b style="font-size:22px">${eur(sum(l))}</b></div>${l.map((z) => zz(z)).join('') || '<p class="mu">In diesem Monat zahlt keiner deiner Werte.</p>'}${X.length ? `<h2 style="margin:18px 0 6px">Ex-Tage</h2>${X.map((z) => `<div class="zeile"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">Zahlung am ${dat(z.pay, 1)}</span></span><b>${dat(z.ex)}</b></div>`).join('')}<p class="mu">Wer am Tag vor dem Ex-Tag Aktien besitzt, bekommt die Dividende.</p>` : ''}</section>`;
+  },
+  depot(A) {
+    const P = ids()
+        .map((id) => ({ id, ...pos(id), div: sum(A.filter((z) => z.id === id && z.pay.startsWith(S.jahr))) }))
+        .sort((a, b) => b.div - a.div),
+      v = sum(P, 'v'),
+      c = sum(P, 'c');
+    return `<section class="ganz"><div class="fl"><div><h2 style="font-weight:500;font-size:16px;margin:0">${P.length} Werte im Depot</h2><div class="gross">${eur(v, 0)}</div></div>${bn()}</div><p style="margin-top:6px">${P.some((p) => p.ohne) ? 'Kaufkurse fehlen noch' : eur(c, 0) + ' eingesetzt, ' + (v >= c ? 'plus ' : 'minus ') + eur(Math.abs(v - c), 0)}</p><p class="mu">${kursText()}, umgerechnet in Euro.</p><button class="b" data-a="zuana" style="margin-top:12px">Depot auswerten</button></section>
+  <section class="ganz"><h2 style="margin-bottom:10px">Dividende ${S.jahr}</h2><div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${de(p.ohne ? (p.v ? (p.div / p.v) * 100 : 0) : (p.div / p.c) * 100, 1)} %</strong>${eur(p.div, 0)} im Jahr<br>${de(p.s, p.s % 1 ? 2 : 0)} Stück${p.ohne ? '' : ' zu ' + eur(p.s ? p.c / p.s : 0)}<br>Wert ${eur(p.v, 0)}</span></button>`).join('')}</div><p class="mu" style="margin-top:10px">Prozent: Dividende im Jahr, gemessen am ${P.some((p) => p.ohne) ? 'heutigen Kurs, solange der Kaufkurs fehlt' : 'Kaufpreis'}.</p></section>`;
+  },
+};
