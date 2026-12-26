@@ -230,7 +230,7 @@ function einst() {
     .map(([v, n]) => `<button type="button" data-a="modus" data-v="${v}" aria-pressed="${E.modus === v}">${n}</button>`)
     .join('')}</div></div>
   <h2>Steuern</h2><label class="f">Sparer-Pauschbetrag (Freistellungsauftrag) in €<input id="efr" inputmode="numeric" value="${E.frei}"></label><label class="sch"><input type="checkbox" id="eka" ${E.ki ? 'checked' : ''}>Kirchensteuer abziehen</label><label class="f" id="ekl" ${E.ki ? '' : 'hidden'}>Satz<select id="eki"><option value="0.09">9 %, meiste Länder</option><option value="0.08">8 %, Bayern und BW</option></select></label>
-  <p class="mu">Netto zieht 25 % Kapitalertragsteuer, 5,5 % Solidaritätszuschlag darauf und Kirchensteuer ab, sobald der Freistellungsauftrag verbraucht ist. Ausländische Quellensteuer rechnet die App so an, wie sie je Aktie in Airtable steht. Es gilt für ein Privatdepot und ersetzt keine Steuerberatung.</p><button class="b v" style="height:52px">Fertig</button></form>`;
+  <p class="mu">Netto zieht 25 % Kapitalertragsteuer, 5,5 % Solidaritätszuschlag darauf und Kirchensteuer ab, sobald der Freistellungsauftrag verbraucht ist. Ausländische Quellensteuer rechnet die App so an, wie sie je Aktie in Airtable steht. Bei Aktienfonds und ETFs bleiben 30 % der Ausschüttung steuerfrei. Es gilt für ein Privatdepot und ersetzt keine Steuerberatung.</p><button class="b v" style="height:52px">Fertig</button></form>`;
   $('#eki').value = String(E.ki || 0.09);
   $('#eka').onchange = () => {
     $('#ekl').hidden = !$('#eka').checked;

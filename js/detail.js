@@ -163,6 +163,42 @@ function detail(v, zurueck) {
         )
         .join('');
     fuss = x;
+  } else if (art === 'trk' || art === 'trj') {
+    const j = art === 'trj',
+      e = x ? ertrag(x, j ? 'j' : 'k', A) : ertraege(j ? 'j' : 'k');
+    if (!e || e.pz == null) {
+      t = p ? esc(p.w.n) : 'Total Return';
+      k = 'offen';
+      u = `Es fehlt noch der ${j ? 'Vorjahreskurs' : 'Kaufkurs'}.`;
+    } else {
+      t = p ? esc(p.w.n) : 'Total Return';
+      k = VZ(e.pz);
+      u = `Total Return ${j ? 'in einem Jahr' : 'seit Kauf'}, vor Steuern`;
+      h =
+        zeilen([
+          [j ? 'Wert vor einem Jahr' : 'Kaufpreis', eur(e.ein)],
+          ['Wert heute', eur(e.v)],
+          e.erloes > 0 && ['Erlös aus Verkäufen', eur(e.erloes)],
+          [
+            `${e.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'}<br><span class="mu">${VZ(e.kurs / e.ein)}</span>`,
+            VE(e.kurs, 2),
+          ],
+          [
+            `${j ? 'Dividenden, 12 Monate' : 'Gezahlte Dividenden'}<br><span class="mu">${VZ(e.div / e.ein)}</span>`,
+            VE(e.div, 2),
+          ],
+          ['Zusammen', VE(e.ges, 2), 1],
+        ]) +
+        (x
+          ? ''
+          : '<h2 style="margin:0">Beitrag der Aktien</h2>' +
+            balken(
+              e.l.map((q) => [q.w.n, VZ(q.pz), q.ges, q.id, `data-a="det" data-v="${art}|${esc(q.id)}"`]),
+              (b) => VE(b),
+            )) +
+        trHinweis(j ? 'j' : 'k', e.ohne || [], x);
+    }
+    fuss = x;
   } else if (['kgv', 'renk', 'aus', 'ver'].includes(art)) {
     const mit = P.filter((q) => (art === 'renk' ? 1 : art === 'ver' ? q.w.alt : q.w.gw)),
       W = sum(mit, 'v'),
@@ -330,7 +366,7 @@ function detail(v, zurueck) {
       (l.length > 3 ? zeilen([[`Die übrigen ${l.length - 3}`, eur(g - s)]]) : '');
   }
   if (!t) return;
-  if (fuss === x) fuss = `<button class="b" ${zu(x)}>Aktie öffnen</button>`;
+  if (fuss && fuss === x) fuss = `<button class="b" ${zu(x)}>Aktie öffnen</button>`;
   $('#d').innerHTML =
     `<div class="det"><div><h1 id="dt" tabindex="-1" style="outline:none">${p ? pkt(p.id) : ''}${t}</h1><div class="gross" style="font-size:36px;margin-top:4px">${k}</div><p class="mu">${u}</p></div>${h}<div class="fuss">${fuss}${WEG.length > 1 ? '<button class="b" data-a="dzur">Zurück</button>' : ''}<button class="b v" data-a="zu">Schließen</button></div></div>`;
   if (!$('#d').open) $('#d').showModal();

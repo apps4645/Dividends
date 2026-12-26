@@ -15,7 +15,7 @@ const legende = () =>
     ? '<div class="leg"><span><i class="ges" style="background-color:var(--grau)"></i>gestreift: geschätzt</span>'
     : `<div class="leg"><span><i class="paid"></i>gezahlt</span><span><i class="ann"></i>angekündigt</span><span><i class="est"></i>geschätzt</span>`;
 const steuerTeil = (L) =>
-  `<section><h2>Steuern ${S.jahr}</h2>${[['Dividenden brutto', 'brutto', 1], ['davon steuerfrei durch Pauschbetrag', 'frei', 1], ...(sum(L, 'quelle') ? [['Quellensteuer im Ausland, 15 %', 'quelle', -1]] : []), [sum(L, 'quelle') ? 'Kapitalertragsteuer, Rest auf 25 %' : 'Kapitalertragsteuer, 25 %', 'kest', -1], ['Solidaritätszuschlag, 5,5 % davon', 'soli', -1], ...(E.ki ? [['Kirchensteuer, ' + de(E.ki * 100, 0) + ' %', 'kirche', -1]] : [])].map(([n, q, f]) => `<div class="zeile"><span>${n}</span><span>${f < 0 && sum(L, q) ? '− ' : ''}${eur(sum(L, q))}</span></div>`).join('')}<div class="zeile"><b>Netto</b><b>${eur(sum(L, 'netto'))}</b></div><button class="b" data-a="ein">Steuern einstellen</button></section>`;
+  `<section><h2>Steuern ${S.jahr}</h2>${[['Dividenden brutto', 'brutto', 1], ['davon steuerfrei durch Pauschbetrag', 'frei', 1], ...(sum(L, 'teil') ? [['davon steuerfrei bei Fonds (Teilfreistellung)', 'teil', 1]] : []), ...(sum(L, 'quelle') ? [['Quellensteuer im Ausland, 15 %', 'quelle', -1]] : []), [sum(L, 'quelle') ? 'Kapitalertragsteuer, Rest auf 25 %' : 'Kapitalertragsteuer, 25 %', 'kest', -1], ['Solidaritätszuschlag, 5,5 % davon', 'soli', -1], ...(E.ki ? [['Kirchensteuer, ' + de(E.ki * 100, 0) + ' %', 'kirche', -1]] : [])].map(([n, q, f]) => `<div class="zeile"><span>${n}</span><span>${f < 0 && sum(L, q) ? '− ' : ''}${eur(sum(L, q))}</span></div>`).join('')}<div class="zeile"><b>Netto</b><b>${eur(sum(L, 'netto'))}</b></div><button class="b" data-a="ein">Steuern einstellen</button></section>`;
 const rechenTeil = () =>
   `<section><h2>Womit gerechnet wird</h2><p class="mu">Alle Jahre sind mit den heutigen EZB-Kursen umgerechnet: ${KURSINFO}. Deine Bank hat früher andere Kurse genommen.${K.some((k) => k.an) ? ' Kauftage fehlen noch. Die App tut so, als hättest du alle Aktien seit Dezember 2023. Tippe im Depot auf einen Wert, um das zu ändern.' : ''}</p></section>`;
 const V = {
@@ -201,8 +201,13 @@ const V = {
       h = (l) => l.reduce((a, t) => a + t.dps, 0),
       mx = Math.max(0.01, ...js.map(h));
     const vor = js[S.jahr - J0] ? h(js[S.jahr - J0]) : 0;
-    return `<section class="ganz ${MO() ? 'kopf' : ''}" style="${fb(id).slice(1)}"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[js[2].length] || js[2].length + '-mal'} im Jahr</p>` : ''}</section>
+    return `<section class="ganz ${MO() ? 'kopf' : ''}" style="${fb(id).slice(1)}"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${js[2].length ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[js[2].length] || js[2].length + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
   <section><div class="kachel"><div>Bestand<b>${de(p.s, p.s % 1 ? 2 : 0)} Stück</b></div><div>Ø Kaufkurs<b>${p.ohne ? 'fehlt' : eur(p.s ? p.c / p.s : 0)}</b></div><div>Rendite auf Kaufpreis ${S.jahr}<b>${p.ohne ? 'offen' : de(((vor * p.s) / p.c) * 100, 1) + ' %'}</b></div><div>Rendite auf Kurs ${S.jahr}<b>${de((vor / w.kurs) * 100, 1)} %</b></div></div></section>
+  ${(() => {
+    const k = ertrag(id, 'k', A),
+      j = ertrag(id, 'j', A);
+    return `<section><h2>Total Return</h2><div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button><button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button></div>${k ? `<div class="zeile" style="margin-top:12px"><span>${k.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'} seit Kauf</span><span>${VE(k.kurs, 2)}</span></div><div class="zeile"><span>Gezahlte Dividenden</span><span>${VE(k.div, 2)}</span></div><div class="zeile"><b>Zusammen, vor Steuern</b><b>${VE(k.ges, 2)}</b></div>${trHinweis('k', [], id)}` : '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'}</section>`;
+  })()}
   <section><h2>Dividende je Aktie in €</h2><div class="sb">${js
     .map(
       (l, i) =>

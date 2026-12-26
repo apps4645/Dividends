@@ -37,16 +37,17 @@ function alle() {
       if (s > 0 && t.pay >= J0 + '') r.push({ ...t, id, s_: s, st: status(t), brutto: s * t.dps });
     }
   r.sort((a, b) => (a.pay < b.pay ? -1 : 1));
-  // Freibetrag zuerst, dann 25 % mit Anrechnung der Quellensteuer (Überhang bleibt im Jahrestopf), Soli und Kirchensteuer darauf
+  // Bei Fonds bleibt zuerst die Teilfreistellung außen vor. Dann der Freibetrag, dann 25 % mit Anrechnung der Quellensteuer (Überhang bleibt im Jahrestopf), Soli und Kirchensteuer darauf
   const rest = {},
     topf = {};
   for (const z of r) {
     const j = z.pay.slice(0, 4);
     rest[j] ??= E.frei;
     topf[j] ??= 0;
-    z.frei = Math.min(rest[j], z.brutto);
+    z.teil = z.brutto * (holeWert(z.id).tf || 0);
+    z.frei = Math.min(rest[j], z.brutto - z.teil);
     rest[j] -= z.frei;
-    const st = z.brutto - z.frei;
+    const st = z.brutto - z.teil - z.frei;
     z.quelle = z.brutto * (holeWert(z.id).q || 0);
     topf[j] += z.quelle;
     const an = Math.min(topf[j], st / 4);
@@ -75,6 +76,52 @@ function pos(id) {
   const w = holeWert(id);
   return { s, c, v: s * w.kurs, w, ohne: K.some((k) => k.w === id && !(k.k > 0)) };
 }
+
+// Total Return vor Steuern: Kursgewinn plus gezahlte Dividenden, seit Kauf ('k') oder in einem Jahr ('j').
+// Gibt null zurück, wenn Kaufkurs oder Vorjahreskurs fehlen.
+const vorEinemJahr = () => +heute.slice(0, 4) - 1 + heute.slice(4);
+function ertrag(id, art, A = alle()) {
+  const p = pos(id),
+    w = p.w;
+  let ein, kurs, div, erloes;
+  if (art === 'j') {
+    if (!w.alt || !(p.s > 0)) return null;
+    ein = p.s * w.alt;
+    kurs = p.v - ein;
+    div =
+      p.s *
+      termine(id)
+        .filter((t) => t.pay > vorEinemJahr() && t.pay <= heute)
+        .reduce((a, t) => a + t.dps, 0);
+  } else {
+    if (p.ohne) return null;
+    const l = (v) => K.filter((k) => k.w === id && (k.art === 'v') === v);
+    ein = l(false).reduce((a, k) => a + k.s * k.k + (k.g || 0), 0);
+    erloes = l(true).reduce((a, k) => a + k.s * k.k - (k.g || 0), 0);
+    if (!(ein > 0)) return null;
+    kurs = p.v + erloes - ein;
+    div = sum(
+      A.filter((z) => z.id === id && z.st === 'paid'),
+      'brutto',
+    );
+  }
+  return { id, w, v: p.v, ein, erloes, kurs, div, ges: kurs + div, pz: (kurs + div) / ein };
+}
+function ertraege(art) {
+  const A = alle(),
+    l = [],
+    ohne = [];
+  for (const id of ids()) {
+    const e = ertrag(id, art, A);
+    if (e) l.push(e);
+    else if (pos(id).s > 0) ohne.push(holeWert(id).n);
+  }
+  l.sort((a, b) => b.ges - a.ges);
+  const g = { v: sum(l, 'v'), ein: sum(l, 'ein'), kurs: sum(l, 'kurs'), div: sum(l, 'div'), ges: sum(l, 'ges') };
+  g.erloes = l.reduce((a, e) => a + (e.erloes || 0), 0);
+  return { ...g, pz: g.ein ? g.ges / g.ein : null, l, ohne };
+}
+const ungefaehr = (id) => K.some((k) => (!id || k.w === id) && (k.an || k.d < J0 + ''));
 
 const gruppe = (w, art) =>
   art === 'n'

@@ -35,6 +35,18 @@ test('Steuer: Pauschbetrag zuerst, dann 25 % mit Anrechnung der Quellensteuer un
   nah(l[2].netto, 500 - 75 - 50 - 2.75);
 });
 
+test('Teilfreistellung: bei Aktienfonds sind 30 % steuerfrei und verbrauchen keinen Pauschbetrag', () => {
+  const x = mitDepot();
+  x('WERTE.DE1.tf=.3');
+  const z = x('alle()[0]');
+  nah(z.teil, 600);
+  nah(z.frei, 1000);
+  nah(z.kest, 100);
+  nah(z.netto, 2000 - 100 - 5.5);
+  x('E.frei=5000');
+  nah(x('alle()[0].frei'), 1400);
+});
+
 test('Kirchensteuer senkt die Kapitalertragsteuer', () => {
   const x = mitDepot();
   x('E.ki=.09');
@@ -125,4 +137,26 @@ test('Versionsnummer ist überall gleich, und der Offline-Speicher kennt alle Da
   for (const o of ['js', 'css'])
     for (const d of readdirSync(new URL(`../${o}`, import.meta.url)))
       for (const t of [html, sw]) assert.ok(t.includes(`${o}/${d}`), `${o}/${d}`);
+});
+
+test('Total Return: Kursgewinn, Verkäufe und nur gezahlte Dividenden', () => {
+  const x = mitDepot('2026-08-01');
+  const a = x("ertrag('DE1','k')");
+  nah(a.ein, 3010);
+  nah(a.kurs, 5000 - 3010);
+  nah(a.div, 2000);
+  nah(a.pz, 3990 / 3010);
+  x("K.push({id:'d',w:'DE1',s:40,k:60,g:5,d:'2026-06-01',art:'v'})");
+  nah(x("ertrag('DE1','k').kurs"), 60 * 50 + 40 * 60 - 5 - 3010);
+  assert.equal(x("ertrag('XX2','k')"), null);
+  assert.equal(x("ertraege('k').ohne.join()"), 'Sample Inc');
+});
+
+test('Total Return in einem Jahr rechnet mit Vorjahreskurs und den letzten 12 Monaten', () => {
+  const x = mitDepot('2026-08-01');
+  const a = x("ertrag('DE1','j')");
+  nah(a.ein, 4000);
+  nah(a.ges, 1000 + 2000);
+  assert.equal(x("ertrag('GB3','j')"), null);
+  nah(mitDepot('2026-05-05')("ertrag('DE1','j').div"), 0);
 });

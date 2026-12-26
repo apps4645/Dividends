@@ -55,6 +55,7 @@ function uebernimm(d) {
       gw: a['Gewinn erwartet'] > 0 ? a['Gewinn erwartet'] * f : 0,
       art: a.Gewinnart && a.Gewinnart !== 'Gewinn' ? a.Gewinnart : '',
       q: +a.Quellensteuer || 0,
+      tf: Math.min(1, Math.max(0, +a.Teilfreistellung || 0)),
       info: a.Hinweis || '',
       merk: zeilen.filter((x) => !/^20\d\d:/.test(x)),
       gebot: (a.Angebotspreis || 0) * f,
@@ -124,7 +125,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '1.6';
+const VERSION = '1.7';
 const J0 = 2024,
   J1 = 2028;
 let S = {

@@ -3,6 +3,20 @@
 
 const anaTab = () =>
   `<div class="jahre" role="group" aria-label="Analyse" style="margin-bottom:18px"><button data-a="ana" data-v="d" aria-pressed="${S.ana !== 'w'}">Dividenden</button><button data-a="ana" data-v="w" aria-pressed="${S.ana === 'w'}">Depot</button></div>`;
+// Was beim Total Return fehlt oder nur angenommen ist
+const trHinweis = (art, ohne, id) => {
+  const t = [
+    ohne.length
+      ? `Nicht dabei: ${ohne.map(esc).join(', ')}. Dort fehlt der ${art === 'j' ? 'Vorjahreskurs' : 'Kaufkurs'}.`
+      : '',
+    art === 'j'
+      ? 'Gerechnet mit deinen heutigen Stückzahlen und Wechselkursen.'
+      : ungefaehr(id)
+        ? `Dividenden zählen erst ab ${J0}. Solange die echten Kauftage fehlen, ist der Wert nur ungefähr.`
+        : '',
+  ].filter(Boolean);
+  return t.length ? `<p class="mu" style="margin-top:12px">${t.join(' ')}</p>` : '';
+};
 function depotAna() {
   const nj = naechstesJahr();
   const P = ids()
@@ -32,8 +46,10 @@ function depotAna() {
     alt = ma.reduce((a, p) => a + p.s * p.w.alt, 0),
     plus = sum(ma, 'v') - alt,
     div = sum(P, 'div');
-  const ohne = P.some((p) => p.ohne),
-    c = sum(P, 'c');
+  const tk = ertraege('k'),
+    ta = S.tr === 'j' ? 'j' : 'k',
+    tr = ta === 'j' ? ertraege('j') : tk,
+    tm = Math.max(0.001, ...tr.l.map((e) => Math.abs(e.pz)));
   const art = S.dauf || 'n',
     gr = {};
   for (const p of P) {
@@ -76,7 +92,25 @@ function depotAna() {
   const hoch = mg.filter((p) => p.aus > 1),
     g3 = P.slice(0, 3);
   return `<section class="ganz">${anaTab()}<p>Dein Depot ist heute wert</p><div class="gross">${eur(V0, 0)}</div><p style="margin:6px 0 16px">${alt ? `Das sind ${eur(Math.abs(plus), 0)} ${plus >= 0 ? 'mehr' : 'weniger'} als vor einem Jahr, gerechnet mit deinen heutigen Stückzahlen und Wechselkursen.` : ''}</p>
-  <div class="kz"><button data-a="det" data-v="ver|">Kursänderung in einem Jahr<b>${alt ? VZ(plus / alt) : '–'}</b></button><button data-a="det" data-v="kgv|">KGV des Depots<b>${kgv ? de(kgv, 1) : '–'}</b></button><button data-a="det" data-v="renk|">Dividendenrendite ${nj}<b>${PZ(div / V0)}</b></button><div>${ohne ? 'Gewinn seit Kauf' : (V0 >= c ? 'Gewinn' : 'Verlust') + ' seit Kauf'}<b>${ohne ? 'offen' : VZ(V0 / c - 1)}</b></div></div>${ohne ? '<p class="mu" style="margin-top:8px">Für den Gewinn seit Kauf fehlen die Kaufkurse.</p>' : ''}</section>
+  <div class="kz"><button data-a="det" data-v="ver|">Kursänderung in einem Jahr<b>${alt ? VZ(plus / alt) : '–'}</b></button><button data-a="det" data-v="kgv|">KGV des Depots<b>${kgv ? de(kgv, 1) : '–'}</b></button><button data-a="det" data-v="renk|">Dividendenrendite ${nj}<b>${PZ(div / V0)}</b></button><button data-a="det" data-v="trk|">Total Return seit Kauf<b>${tk.pz == null ? 'offen' : VZ(tk.pz)}</b></button></div></section>
+  <section><h2>Total Return</h2><p class="les">Kursgewinn und gezahlte Dividenden zusammen, vor Steuern.</p><div class="jahre" role="group" aria-label="Zeitraum" style="margin:8px 0 12px">${[
+    ['k', 'Seit Kauf'],
+    ['j', 'Ein Jahr'],
+  ]
+    .map(([i, n]) => `<button data-a="tr" data-v="${i}" aria-pressed="${ta === i}">${n}</button>`)
+    .join('')}</div>${
+    tr.l.length
+      ? `<div class="gross">${VZ(tr.pz)}</div>
+  <div class="drei"><div><b>${VE(tr.kurs)}</b><br>Kurs</div><div><b>${VE(tr.div)}</b><br>Dividenden</div><div><b>${VE(tr.ges)}</b><br>zusammen</div></div>
+  ${[...tr.l]
+    .sort((a, b) => b.pz - a.pz)
+    .map(
+      (e) =>
+        `<button class="bz" data-a="det" data-v="tr${ta}|${esc(e.id)}"><span>${esc(e.w.n)}<small>Kurs ${VE(e.kurs)}<br>Dividenden ${VE(e.div)}</small></span><b>${VZ(e.pz)}</b><i style="width:${(Math.abs(e.pz) / tm) * 100}%${fb(e.id)}${e.pz < 0 ? ';background:var(--ann)' : ''}"></i></button>`,
+    )
+    .join('')}`
+      : ''
+  }${trHinweis(ta, tr.ohne)}</section>
   <section><h2>Worin steckt dein Geld?</h2><p class="les">${
     P.length > 3
       ? `${g3

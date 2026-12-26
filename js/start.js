@@ -31,6 +31,9 @@ const AK = {
   dauf: (v) => {
     S.dauf = v;
   },
+  tr: (v) => {
+    S.tr = v;
+  },
   kz: (v) => {
     S.kz = v;
   },
