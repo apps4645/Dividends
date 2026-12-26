@@ -204,6 +204,18 @@ nav button[aria-current='page'] {
   background: var(--btn);
   color: var(--onbtn);
 }
+h3 {
+  margin: 18px 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--akz);
+  font-weight: 600;
+}
 /* Leisten, die seitlich wischbar sind */
 .roll {
   position: relative;

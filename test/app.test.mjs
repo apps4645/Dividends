@@ -327,7 +327,20 @@ test('Texte aus Airtable können keinen Code einschleusen', () => {
     boese = '"><img src=x onerror=alert(1)>',
     d = structuredClone(DATEN);
   for (const a of d.aktien)
-    for (const f of ['Aktie', 'ISIN', 'WKN', 'Branche', 'Hinweis', 'Auffällig', 'Angebotstext', 'Gewinnart'])
+    for (const f of [
+      'Aktie',
+      'ISIN',
+      'WKN',
+      'Branche',
+      'Hinweis',
+      'Auffällig',
+      'Angebotstext',
+      'Gewinnart',
+      'Geschäft',
+      'Größe',
+      'Umsatzquellen',
+      'Profilquelle',
+    ])
       a[f] = (a[f] || '') + (f === 'Auffällig' ? '\n2026: ' + boese + '\n' : '') + boese;
   d.div.forEach((z, i) => (z.Aktie = d.aktien[i % 3].Aktie));
   d.vgl = [{ Index: boese, ETF: boese, Kurse: '2024-12-31: 1\n2026-06-12: 2' }];
@@ -369,4 +382,25 @@ test('Unvollständige Jahre zeigen keine falsche Dividendenrendite', () => {
   assert.equal(x("[2022,2023,2024,2025].map((j)=>jahrKomplett('DE1',j)).join()"), 'false,false,true,true');
   x("WERTE.DE1.z.unshift(['2023-02-01','2023-02-03',5,'','€'])");
   assert.equal(x("jahrKomplett('DE1',2023)"), true);
+});
+
+test('Firmenprofil: Anteile aus Zeilen, Quelle nur als sichere Adresse', () => {
+  const x = app(),
+    d = structuredClone(DATEN);
+  Object.assign(d.aktien[0], {
+    Geschäft: 'Baut Häuser.',
+    Größe: 'Umsatz 2025: 3 Mrd. €',
+    Umsatzquellen: 'Umsatz 2025\nNeubau (Wohnen: Stadt): 60,5 %\nUmbau: 39,5 %',
+    Profilquelle: 'https://example.com/a',
+  });
+  d.aktien[1].Profilquelle = 'javascript:alert(1)';
+  d.aktien[1].Geschäft = 'Handelt.';
+  x(`uebernimm(${JSON.stringify(d)})`);
+  assert.equal(
+    x("WERTE.DE1.profil.anteile.map((q)=>q.n+'='+q.v).join('|')"),
+    'Neubau (Wohnen: Stadt)=0.605|Umbau=0.395',
+  );
+  assert.ok(x('firmaTeil(WERTE.DE1)').includes('href="https:'));
+  assert.ok(!x('firmaTeil(WERTE.XX2)').includes('href'));
+  assert.equal(x('firmaTeil(WERTE.GB3)'), '');
 });

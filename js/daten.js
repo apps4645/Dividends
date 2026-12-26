@@ -49,6 +49,24 @@ const inEuro = (tag, u) => {
   if (!l?.length || TAG(tag) >= l.at(-1)[0]) return FX[u];
   return 1 / (standAm(l, TAG(tag)) ?? l[0][1]) / (u === 'Pence' ? 100 : 1);
 };
+// Firmenprofil. „Umsatzquellen“ hat eine Überschrift und danach Zeilen wie „Mieten: 91,7 %“.
+function profil(a) {
+  const zeilen = (t) =>
+    String(t || '')
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean);
+  const anteile = [],
+    text = [];
+  for (const x of zeilen(a.Umsatzquellen)) {
+    const m = x.match(/^(.+): *([\d.,]+) *%$/);
+    if (m) anteile.push({ n: m[1], v: num(m[2]) / 100 });
+    else text.push(x);
+  }
+  const p = { was: zeilen(a['Geschäft']), groesse: zeilen(a['Größe']), text, anteile };
+  if (!p.was.length && !p.groesse.length && !text.length && !anteile.length) return null;
+  return { ...p, quelle: /^https:\/\//.test(a.Profilquelle || '') ? a.Profilquelle : '' };
+}
 function uebernimm(d) {
   const [usd, gbp] = ['USD', 'GBP'].map((c) => d.fx.find((z) => z['Währung'] === c && z['Kurs je Euro'] > 0));
   if (!usd || !gbp) throw Error('In der Tabelle „Wechselkurse“ fehlen USD oder GBP.');
@@ -85,6 +103,7 @@ function uebernimm(d) {
       q: +a.Quellensteuer || 0,
       tf: Math.min(1, Math.max(0, +a.Teilfreistellung || 0)),
       info: a.Hinweis || '',
+      profil: profil(a),
       merk: zeilen.filter((x) => !/^20\d\d:/.test(x)),
       gebot: (a.Angebotspreis || 0) * f,
       gtext: a.Angebotstext || '',
@@ -171,7 +190,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.4';
+const VERSION = '2.5';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

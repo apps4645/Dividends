@@ -174,6 +174,7 @@ Object.assign(V, {
       pa = k ? proJahr([id], G) : null;
     return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Total Return</h2>${bn()}</div><div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button>${p.s > 0 ? `<button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button>` : ''}</div>${k ? `<div class="zeile" style="margin-top:12px"><span>${k.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'} ${p.s > 0 ? 'seit Kauf' : 'bis zum Verkauf'}</span><span>${VE(k.kurs, 2)}</span></div><div class="zeile"><span>Gezahlte Dividenden ${bnWort()}</span><span>${VE(k.div, 2)}</span></div>${stZeile(k.st, 2)}<div class="zeile"><b>Zusammen</b><b>${VE(k.ges, 2)}</b></div>${pa == null ? '' : `<div class="zeile"><span>Rendite pro Jahr</span><span>${VZ(pa)}</span></div>`}${trHinweis('k', [], id)}` : '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'}</section>`;
   })()}
+  ${firmaTeil(w)}
   <section><h2>Dividende je Aktie in €, brutto</h2>${jahrSaeulen(
     js.map(
       (l, i) =>
@@ -251,6 +252,26 @@ function verkauftKopf(id) {
     ]) +
     '<section><p>Du hast alle Aktien verkauft. Der Total Return rechnet mit deinem Verkaufserlös, der heutige Kurs spielt keine Rolle mehr.</p></section>'
   );
+}
+// Was die Firma macht, wie groß sie ist und womit sie Geld verdient
+function firmaTeil(w) {
+  const p = w.profil;
+  if (!p) return '';
+  const absatz = (l, stil = '') => l.map((x) => `<p${stil}>${esc(x)}</p>`).join(''),
+    mx = Math.max(0.001, ...p.anteile.map((q) => q.v));
+  return `<section><h2>Über ${esc(w.n)}</h2>${absatz(p.was)}
+  ${p.groesse.length ? `<h3>Wie groß?</h3>${absatz(p.groesse)}` : ''}
+  ${
+    p.text.length || p.anteile.length
+      ? `<h3>${w.b === 'ETF' ? 'Was steckt drin?' : 'Womit wird Geld verdient?'}</h3>${absatz(p.text, ' class="mu"')}${p.anteile
+          .map(
+            (q) =>
+              `<div class="bz"><span>${esc(q.n)}</span><b>${PZ(q.v)}</b><i style="width:${(q.v / mx) * 100}%${fb(w.isin)}"></i></div>`,
+          )
+          .join('')}`
+      : ''
+  }
+  ${p.quelle ? `<p style="margin-top:12px"><a href="${esc(p.quelle)}" target="_blank" rel="noopener noreferrer">Quelle der Zahlen</a></p>` : ''}</section>`;
 }
 const ueb = (w) =>
   `<div class="warn"><b>${esc(w.n)} könnte übernommen werden.</b><span>${esc(w.gtext)}${w.gebot ? ` Das wären rund ${eur(w.gebot)} je Aktie.` : ''}</span>${w.ab ? `<label class="sch"><input type="checkbox" id="uebs" ${E.ueb ? 'checked' : ''}>Mit Übernahme rechnen</label>` : ''}</div>`;
