@@ -156,13 +156,13 @@ Object.assign(V, {
     const nJ = (l) => l.filter((z) => z.pay.startsWith(S.jahr)),
       vor = (js[S.jahr - J0] ? h(js[S.jahr - J0]) : 0) * teilNetto(nJ(Z), nJ(A));
     return `<section class="ganz kopf" style="${fb(id).slice(1)}"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${!(p.s > 0) ? 'verkauft' : js[2].length ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[js[2].length] || js[2].length + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
-  ${p.s > 0 ? `<section><div class="kachel"><div>Bestand<b>${de(p.s, p.s % 1 ? 2 : 0)} Stück</b></div><div>Ø Kaufkurs<b>${p.ohne ? 'fehlt' : eur(p.s ? p.o / p.s : 0)}</b></div><div>Dividendenrendite ${S.jahr} auf Kaufkurs, ${bnWort()}<b>${p.ohne ? 'offen' : PZ((vor * p.s) / p.o)}</b></div><div>Dividendenrendite ${S.jahr} auf Kurs, ${bnWort()}<b>${kursJahr(w, S.jahr) ? PZ(vor / kursJahr(w, S.jahr)) : 'offen'}</b></div></div></section>` : `<section><p>Du hast alle Aktien verkauft. Was sie dir gebracht haben, steht hier drunter.</p></section>`}
+  ${p.s > 0 ? bestandTeil(p, vor) : verkauftKopf(id)}
   ${(() => {
     const G = grundlage(),
       k = ertrag(id, 'k', G),
       j = ertrag(id, 'j', G),
       pa = k ? proJahr([id], G) : null;
-    return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Total Return</h2>${bn()}</div><div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button>${p.s > 0 ? `<button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button>` : ''}</div>${k ? `<div class="zeile" style="margin-top:12px"><span>${k.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'} seit Kauf</span><span>${VE(k.kurs, 2)}</span></div><div class="zeile"><span>Gezahlte Dividenden ${bnWort()}</span><span>${VE(k.div, 2)}</span></div>${stZeile(k.st, 2)}<div class="zeile"><b>Zusammen</b><b>${VE(k.ges, 2)}</b></div>${pa == null ? '' : `<div class="zeile"><span>Rendite pro Jahr</span><span>${VZ(pa)}</span></div>`}${trHinweis('k', [], id)}` : '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'}</section>`;
+    return `<section><div class="fl" style="margin-bottom:8px"><h2 style="margin:0">Total Return</h2>${bn()}</div><div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button>${p.s > 0 ? `<button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button>` : ''}</div>${k ? `<div class="zeile" style="margin-top:12px"><span>${k.kurs < 0 ? 'Kursverlust' : 'Kursgewinn'} ${p.s > 0 ? 'seit Kauf' : 'bis zum Verkauf'}</span><span>${VE(k.kurs, 2)}</span></div><div class="zeile"><span>Gezahlte Dividenden ${bnWort()}</span><span>${VE(k.div, 2)}</span></div>${stZeile(k.st, 2)}<div class="zeile"><b>Zusammen</b><b>${VE(k.ges, 2)}</b></div>${pa == null ? '' : `<div class="zeile"><span>Rendite pro Jahr</span><span>${VZ(pa)}</span></div>`}${trHinweis('k', [], id)}` : '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'}</section>`;
   })()}
   <section><h2>Dividende je Aktie in €, brutto</h2><div class="sb">${js
     .map(
@@ -205,6 +205,44 @@ Object.assign(V, {
     .join('')}</section>`;
   },
 });
+// Kacheln oben auf der Seite einer Aktie: [Name, Wert, Zusatz]
+const kennKacheln = (l) =>
+  `<section><div class="kachel">${l.map(([n, v, z]) => `<div>${n}<b>${v}</b>${z ? `<span class="mu">${z}</span>` : ''}</div>`).join('')}</div></section>`;
+// je = Dividende je Aktie im gewählten Jahr, brutto oder netto
+function bestandTeil(p, je) {
+  const w = p.w,
+    basis = kursJahr(w, S.jahr),
+    boerse = w.u && w.u !== '€' ? `${de(w.kurs / FX[w.u])} ${w.u}` : '',
+    name = (auf) => `Dividendenrendite ${S.jahr} auf ${auf}, ${bnWort()}`;
+  return kennKacheln([
+    ['Bestand', stk(p)],
+    ['Wert heute', w.kurs ? eur(p.v) : 'offen'],
+    ['Ø Kaufkurs', p.ohne ? 'fehlt' : eur(p.o / p.s)],
+    [
+      'Aktueller Kurs',
+      w.kurs ? eur(w.kurs) : 'fehlt',
+      [boerse, w.tag && `vom ${dat(w.tag)}`].filter(Boolean).join(', '),
+    ],
+    [name('Kaufkurs'), p.ohne ? 'offen' : PZ((je * p.s) / p.o)],
+    [name(S.jahr < +heute.slice(0, 4) ? 'Jahresendkurs' : 'Kurs'), basis ? PZ(je / basis) : 'offen'],
+  ]);
+}
+function verkauftKopf(id) {
+  const l = K.filter((k) => k.w === id),
+    schnitt = (art) => {
+      const q = l.filter((k) => (k.art === 'v') === (art === 'v'));
+      return q.every((k) => k.k > 0)
+        ? eur(q.reduce((a, k) => a + k.s * k.k, 0) / q.reduce((a, k) => a + k.s, 0))
+        : 'fehlt';
+    };
+  return (
+    kennKacheln([
+      ['Ø Kaufkurs', schnitt('k')],
+      ['Ø Verkaufskurs', schnitt('v')],
+    ]) +
+    '<section><p>Du hast alle Aktien verkauft. Der Total Return rechnet mit deinem Verkaufserlös, der heutige Kurs spielt keine Rolle mehr.</p></section>'
+  );
+}
 const ueb = (w) =>
   `<div class="warn"><b>${esc(w.n)} könnte übernommen werden.</b><span>${esc(w.gtext)}${w.gebot ? ` Das wären rund ${eur(w.gebot)} je Aktie.` : ''}</span>${w.ab ? `<label class="sch"><input type="checkbox" id="uebs" ${E.ueb ? 'checked' : ''}>Mit Übernahme rechnen</label>` : ''}</div>`;
 

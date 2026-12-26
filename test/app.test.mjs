@@ -346,3 +346,18 @@ test('Texte aus Airtable können keinen Code einschleusen', () => {
   assert.ok(html.length > 20000);
   assert.ok(!html.includes('<img'), html.slice(html.indexOf('<img') - 200, html.indexOf('<img') + 40));
 });
+
+test('Aktienseite: aktueller Kurs im Depot, Verkaufskurs nach dem Verkauf', () => {
+  const x = mitDepot('2026-08-01');
+  const seite = () => x("S.tab='wert';S.wert='DE1';V.wert(alle())");
+  assert.match(seite(), /Aktueller Kurs<b>50,00 €<\/b><span class="mu">vom 12\. Jun/);
+  x(
+    "K.push({id:'v1',w:'DE1',s:50,k:60,g:0,d:'2026-06-01',art:'v'},{id:'v2',w:'DE1',s:50,k:40,g:0,d:'2026-06-02',art:'v'})",
+  );
+  assert.match(seite(), /Ø Verkaufskurs<b>50,00 €/);
+  assert.ok(!seite().includes('Aktueller Kurs'));
+  // ein anderer heutiger Kurs ändert am Ergebnis nichts mehr
+  const vorher = x("ertrag('DE1','k').ges");
+  x('WERTE.DE1.kurs=999');
+  nah(x("ertrag('DE1','k').ges"), vorher);
+});
