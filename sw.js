@@ -1,6 +1,6 @@
 // Hält die App vollständig auf dem Gerät: Sie startet ohne auf das Netz zu warten und läuft auch offline.
 // Eine neue Version wird im Hintergrund geladen und erst auf „uebernehmen“ aktiv. Airtable-Daten laufen nie hierüber.
-const VERSION = '1.7',
+const VERSION = '1.8',
   SPEICHER = 'app-' + VERSION;
 const DATEIEN = [
   './',

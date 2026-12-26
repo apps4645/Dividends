@@ -61,6 +61,10 @@ const AK = {
   },
   mwahl: (v) => {
     S.mon = +v;
+    zeig();
+    WEG = [];
+    detail('mo|' + S.mon);
+    return 1;
   },
   monat: (v) => {
     $('#d').close();

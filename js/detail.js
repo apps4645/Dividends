@@ -110,7 +110,7 @@ function detail(v, zurueck) {
     k = eur(s);
     u = `${bn}, ${eur(Math.abs(d), 0)} ${d >= 0 ? 'über' : 'unter'} dem Monatsschnitt von ${eur(g / 12, 0)}`;
     h = zahl(l);
-    fuss = `<button class="b" data-a="monat" data-v="${+x}">Im Kalender öffnen</button>`;
+    if (S.tab !== 'kalender') fuss = `<button class="b" data-a="monat" data-v="${+x}">Im Kalender öffnen</button>`;
   } else if (art === 'bis') {
     const f = (l) => l.filter((z) => +z.pay.slice(5, 7) <= +x + 1),
       l = f(L),
