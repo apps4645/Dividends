@@ -42,12 +42,11 @@ function farben() {
   if (neu && bereit) merke();
 }
 const pkt = (id) => `<i class="pkt" style="background:${farbe(id)}"></i>`;
-// Flächen im Verhältnis zum Betrag (squarified treemap), Maße in einem gedachten Feld von 350 px Breite
-function kacheln(l, H, W = 350) {
-  l = l.filter((q) => q.v > 0).sort((a, b) => b.v - a.v);
-  const T = l.reduce((a, q) => a + q.v, 0);
-  if (!T) return '<p class="mu">Hier gibt es noch nichts zu zeigen.</p>';
-  const F = (W * H) / T,
+// Was in einer Kachelfläche unter „Weitere“ zusammengefasst ist, für das Fenster „rest“
+let RESTE = [];
+// Flächen im Verhältnis zum Betrag (squarified treemap) in einem Feld von W mal H
+function aufteilen(l, W, H) {
+  const F = (W * H) / l.reduce((a, q) => a + q.v, 0),
     R = [];
   let x = 0,
     y = 0,
@@ -86,15 +85,58 @@ function kacheln(l, H, W = 350) {
       h -= d;
     }
   }
+  return R;
+}
+// Schrift des Betrags in einer Kachel. Auf einem Handy bleiben rund 86 % der gedachten Breite, davon gehen Rand und Rahmen ab.
+function betragSchrift({ q, w, h }) {
+  const eng = w < 84 || h < 52,
+    platz = w * 0.86 - (eng ? 14 : 22);
+  return Math.min(
+    w > 150 && h > 95 ? 32 : w > 92 && h > 66 ? 20 : 15,
+    platz / (q.f(q.v).length * 0.57),
+    eng ? h / 3.2 : 99,
+  );
+}
+// Kacheln in einem gedachten Feld von 350 px Breite. Jede zeigt ihren Betrag. Die kleinsten kommen so lange unter „Weitere“, bis er überall lesbar hineinpasst.
+function kacheln(l, H, W = 350) {
+  l = l.filter((q) => q.v > 0).sort((a, b) => b.v - a.v);
+  if (!l.length) return '<p class="mu">Hier gibt es noch nichts zu zeigen.</p>';
+  let R = aufteilen(l, W, H);
+  for (let n = 2; n < l.length - 1 && R.some((k) => betragSchrift(k) < 11 || k.h < 42); n++) {
+    const klein = l.slice(-n),
+      rest = {
+        n: `Weitere ${n}`,
+        v: klein.reduce((a, q) => a + q.v, 0),
+        f: klein[0].f,
+        c: '#B9C2D9',
+        z: `data-a="det" data-v="rest|${RESTE.length}"`,
+        klein,
+      };
+    R = aufteilen(
+      [...l.slice(0, -n), rest].sort((a, b) => b.v - a.v),
+      W,
+      H,
+    );
+  }
+  const rest = R.find((k) => k.q.klein);
+  if (rest) RESTE.push(rest.q);
   return `<div class="ks" style="height:${H}px">${R.map(({ q, x, y, w, h }) => {
     const gr = w > 150 && h > 95 ? 2 : w > 92 && h > 66 ? 1 : 0,
+      eng = w < 84 || h < 52,
       n = q.f(q.v),
-      fs = w < 62 ? 11.5 : [12.5, 15, 19][gr],
-      fa = Math.max(12, Math.min([15, 20, 32][gr], (w - 24) / (n.length * 0.56))),
-      zeigt = h > 44 && w * 0.9 - 22 >= n.length * 6.3,
-      eng = w < 62 || h < 40,
-      li = Math.max(1, Math.floor((h - 22 - (zeigt ? fa * 1.15 : 0) - (q.teile && h > 80 ? 14 : 0)) / (fs * 1.12)));
-    return `<button class="ka" ${q.z} aria-label="${esc(q.n)}, ${esc(n)}" title="${esc(q.n)}, ${esc(n)}" style="left:${(x / W) * 100}%;top:${(y / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%;background-color:${q.c}${eng ? ';padding:7px 5px' : ''}"><span style="font-size:${fs}px;${eng ? 'display:block;white-space:nowrap;text-overflow:ellipsis;hyphens:manual;overflow-wrap:normal' : `-webkit-line-clamp:${li}`}">${esc(eng ? q.n.split(' ')[0] : q.n)}</span>${zeigt ? `<div><b style="font-size:${fa}px">${n}</b>${q.teile && h > 80 ? `<u>${q.teile.map((t) => `<i style="flex:${t.v};background:${farbe(t.id)}"></i>`).join('')}</u>` : ''}</div>` : ''}</button>`;
+      fs = eng ? 11 : [12.5, 15, 19][gr],
+      fa = Math.max(9, betragSchrift({ q, w, h })),
+      streifen = q.teile && h > 80,
+      zeilen = Math.max(1, Math.floor((h - 22 - fa * 1.15 - (streifen ? 14 : 0)) / (fs * 1.12))),
+      einzeilig = eng && zeilen < 2,
+      name = einzeilig ? q.n.split(' ')[0] : q.n,
+      stil = einzeilig
+        ? 'display:block;white-space:nowrap;text-overflow:ellipsis;hyphens:manual;overflow-wrap:normal'
+        : `-webkit-line-clamp:${zeilen}`,
+      teile = streifen
+        ? `<u>${q.teile.map((t) => `<i style="flex:${t.v};background:${farbe(t.id)}"></i>`).join('')}</u>`
+        : '';
+    return `<button class="ka" ${q.z} aria-label="${esc(q.n)}, ${esc(n)}" title="${esc(q.n)}, ${esc(n)}" style="left:${(x / W) * 100}%;top:${(y / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%;background-color:${q.c}${eng ? ';padding:5px' : ''}"><span style="font-size:${fs}px;${stil}">${esc(name)}</span><div><b style="font-size:${fa.toFixed(1)}px">${n}</b>${teile}</div></button>`;
   }).join('')}</div>`;
 }
 // Gruppen (Branche, Währung) tragen die Farbe ihrer größten Aktie, der Streifen unten zeigt alle Aktien darin
@@ -155,7 +197,7 @@ const V = {
       z: `data-a="det" data-v="dw|${esc(id)}"`,
       f: (v) => eur(v, 0),
     })),
-    470,
+    gesamt() ? 640 : 520,
   )}</section>
   <section><h2>Kommt als Nächstes</h2>${n.map((z) => zz(z, 1)).join('') || '<p class="mu">Nichts in Sicht.</p>'}</section>
   ${newsTeil()}

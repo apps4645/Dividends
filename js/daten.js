@@ -218,7 +218,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.9.2';
+const VERSION = '2.9.3';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

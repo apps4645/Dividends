@@ -81,7 +81,10 @@ test('Kacheln füllen die Fläche ohne Überlappung', () => {
   const k = [...h.matchAll(/left:([\d.e-]+)%;top:([\d.e-]+)%;width:([\d.]+)%;height:([\d.]+)%/g)].map((m) =>
     m.slice(1).map(Number),
   );
-  assert.equal(k.length, 6);
+  // die beiden kleinsten stehen zusammen unter „Weitere“, jede Kachel zeigt ihren Betrag
+  assert.equal(k.length, 5);
+  assert.deepEqual([...h.matchAll(/">(\d+ €)<\/b>/g)].map((m) => m[1]).sort(), ['12 €', '3 €', '30 €', '5 €', '50 €']);
+  assert.equal(x('RESTE[0].klein.map((q)=>q.n).join()'), 'A4,A5');
   nah(k.reduce((a, q) => a + q[2] * q[3], 0) / 100, 100);
   for (const [i, a] of k.entries())
     for (const b of k.slice(i + 1))
@@ -351,7 +354,8 @@ test('Texte aus Airtable können keinen Code einschleusen', () => {
     for (const t of ['start','kalender','depot','analyse','ausblick','news']) o.push(V[t](alle()));
     for (const k of ['kgv','ren','aus','ver']) { S.ana = 'w'; S.kz = k; o.push(V.analyse(alle())); }
     for (const w of ids()) { S.wert = w; o.push(V.wert(alle())); }
-    for (const f of Object.keys(FENSTER)) for (const w of ['mo','bis','yr','wy','mon'].includes(f) ? ['5'] : f === 'dg' || f === 'pg' ? ids().map((i) => WERTE[i].b) : ['trv','trg','trp','vgl','ren','vj','top'].includes(f) ? [''] : ids()) { detail(f + '|' + w); o.push(el.innerHTML); }
+    RESTE = [{ n: 'Weitere', v: 1, f: eur, klein: ids().map((i) => ({ n: WERTE[i].n, v: 1, c: farbe(i), z: 'data-a="det"' })) }];
+    for (const f of Object.keys(FENSTER)) for (const w of ['mo','bis','yr','wy','mon'].includes(f) ? ['5'] : f === 'dg' || f === 'pg' ? ids().map((i) => WERTE[i].b) : f === 'rest' ? ['0'] : ['trv','trg','trp','vgl','ren','vj','top'].includes(f) ? [''] : ids()) { detail(f + '|' + w); o.push(el.innerHTML); }
     return o.join('');
   })()`);
   assert.ok(html.length > 20000);

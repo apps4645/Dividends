@@ -14,14 +14,14 @@ const zeilen = (l) =>
     .filter(Boolean)
     .map(([n, b, f]) => `<div class="zeile"><span>${n}</span><${f ? 'b' : 'span'}>${b}</${f ? 'b' : 'span'}></div>`)
     .join('')}</div>`;
-// Balkenliste { n Name, z Zusatz, v Zahl, id Aktie für die Farbe, ziel Klickziel }
+// Balkenliste { n Name, z Zusatz, v Zahl, id Aktie für die Farbe oder c Farbe, ziel Klickziel }
 function balken(l, f = (v) => eur(v)) {
   if (!l.length) return '<p class="mu">Hier gibt es keine Zahlungen.</p>';
   const m = Math.max(0.0001, ...l.map((q) => Math.abs(q.v)));
   return `<div>${l
     .map(
       (q) =>
-        `<button class="bz" ${q.ziel}><span>${esc(q.n)}${q.z ? `<small>${q.z}</small>` : ''}</span><b>${f(q.v)}</b><i style="width:${(Math.abs(q.v) / m) * 100}%${q.id ? fb(q.id) : ''}${q.v < 0 ? ';background:var(--ann)' : ''}"></i></button>`,
+        `<button class="bz" ${q.ziel}><span>${esc(q.n)}${q.z ? `<small>${q.z}</small>` : ''}</span><b>${f(q.v)}</b><i style="width:${(Math.abs(q.v) / m) * 100}%${q.id ? fb(q.id) : q.c ? `;background-color:${q.c}` : ''}${q.v < 0 ? ';background:var(--ann)' : ''}"></i></button>`,
     )
     .join('')}</div>`;
 }
@@ -137,6 +137,19 @@ const FENSTER = {
       wert: eur(sum(l)),
       unter: bnWort(),
       inhalt: zeilen(['paid', 'ann', 'est'].filter(summe).map((st) => [WORT[st], eur(summe(st))])) + beitraege(l),
+    };
+  },
+  // die kleinen Kacheln hinter „Weitere“
+  rest(x) {
+    const r = RESTE[x];
+    return {
+      titel: r.n,
+      wert: r.f(r.v),
+      unter: 'Zusammen, weil die Flächen einzeln zu klein wären',
+      inhalt: balken(
+        r.klein.map((q) => ({ n: q.n, v: q.v, c: q.c, ziel: q.z })),
+        r.f,
+      ),
     };
   },
   // alle Jahre seit dem ersten Kauf

@@ -346,6 +346,7 @@ const ueb = (w) =>
 
 function zeig() {
   farben();
+  RESTE = [];
   const A = alle();
   $('#m').innerHTML =
     (NEU
