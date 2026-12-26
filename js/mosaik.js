@@ -236,15 +236,17 @@ function renditeJahr(A) {
     kauf = S.bezug === 'kauf',
     jetzt = DIESES,
     L = imJahr(A, j);
-  const P = aktiv()
+  // vergangene Jahre zeigen die Aktien, die du damals hattest
+  const P = ids()
       .map((id) => {
-        const p = pos(id),
+        const p = posEnde(id, j),
           Z = L.filter((z) => z.id === id),
           dps = dpsJahr(id, j),
           teil = teilNetto(Z, L),
           basis = !jahrKomplett(id, j) ? 0 : kauf ? (p.ohne ? 0 : p.c / p.s) : kursJahr(p.w, j);
         return { id, ...p, div: sum(Z), je: dps * teil, basis };
       })
+      .filter((p) => p.s > 0)
       .sort((a, b) => b.div - a.div || b.v - a.v),
     mit = P.filter((p) => p.basis > 0),
     ges = mit.reduce((a, p) => a + p.s * p.je, 0) / (mit.reduce((a, p) => a + p.s * p.basis, 0) || 1),
@@ -267,8 +269,8 @@ function renditeJahr(A) {
             .join(', '),
         )}, weil dort Angaben für ${j} fehlen.`
       : ''
-  }</p>
-  <div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.basis ? PZ(p.je / p.basis) : '–'}</strong>${eur(p.div, 0)} im Jahr<br>${p.basis ? `${kauf ? 'Kaufkurs' : j < jetzt ? 'Kurs Ende ' + j : 'Kurs'} ${eur(p.basis)}` : kauf && herkunft(p.id) ? 'ohne Kaufpreis erhalten' : kauf && p.ohne ? 'Kaufkurs fehlt' : `Für ${j} unvollständig`}<br>${stk(p)}<br>Wert ${eur(p.v, 0)}</span></button>`).join('')}</div></section>`;
+  }${j < jetzt ? ` Gerechnet mit den Aktien, die du Ende ${j} hattest.` : ''}</p>
+  <div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.basis ? PZ(p.je / p.basis) : '–'}</strong>${eur(p.div, 0)} im Jahr<br>${p.basis ? `${kauf ? 'Kaufkurs' : j < jetzt ? 'Kurs Ende ' + j : 'Kurs'} ${eur(p.basis)}` : kauf && herkunft(p.id) ? 'ohne Kaufpreis erhalten' : kauf && p.ohne ? 'Kaufkurs fehlt' : `Für ${j} unvollständig`}<br>${stk(p)}<br>Wert ${j < jetzt ? 'damals ' : ''}${eur(p.v, 0)}</span></button>`).join('')}</div></section>`;
 }
 // Alle gezahlten Dividenden seit dem ersten Kauf, gemessen am Geld für alle Käufe
 function renditeGesamt() {

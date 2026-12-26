@@ -618,3 +618,19 @@ test('Depotauswertung mit Steuern auf Verkäufe lässt sich netto zeichnen', () 
   );
   assert.match(x('V.analyse(alle())'), /class="minus">− [\d.,]+/);
 });
+
+test('Dividendenrendite früherer Jahre: Bestand und Kurs von damals', () => {
+  const x = mitDepot('2026-06-15');
+  x(
+    "K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'},{id:'b',w:'DE1',s:300,k:40,g:0,d:'2026-01-01',art:'k'},{id:'c',w:'GB3',s:10,k:3,g:0,d:'2026-02-01',art:'k'}];WERTE.DE1.je={2025:20};WERTE.DE1.z=[['2025-05-01','2025-05-03',1,'','€']];S.jahr=2025;S.netto=false",
+  );
+  assert.equal(x("posEnde('DE1',2025).v"), 2000);
+  assert.equal(x("posEnde('DE1',2026).v"), 20000);
+  assert.equal(x("posEnde('GB3',2025).v"), 0);
+  x("S.tab='analyse'");
+  assert.match(x('V.analyse(alle())'), /auf Depotwert Ende 2025<b>5,0/);
+  assert.match(x('WERTE.DE1.je={};V.analyse(alle())'), /auf Depotwert Ende 2025<b>offen/);
+  x('WERTE.DE1.je={2025:20}');
+  x("S.tab='depot'");
+  assert.match(x('V.depot(alle())'), /Im Schnitt <b>5,0/);
+});

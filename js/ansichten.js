@@ -35,6 +35,9 @@ const gesamt = () => S.gesamt && ['start', 'analyse', 'depot'].includes(S.tab);
 const imZeitraum = (A) => A.filter((z) => (gesamt() ? z.st === 'paid' : z.pay.startsWith(S.jahr)));
 const jahre = () =>
   wahl('jahr', 'Zeitraum', gesamt() ? 'alle' : S.jahr, [['alle', 'Gesamt'], ...JAHRE().map((j) => [j, j])]);
+// Dividenden eines Jahres werden am Depotwert am Ende dieses Jahres gemessen, sonst am heutigen
+const wertJahr = () => (gesamt() ? DIESES : S.jahr),
+  depotwertWort = () => (wertJahr() < DIESES ? `Depotwert Ende ${wertJahr()}` : 'Depotwert heute');
 const seitKauf = () => {
   const d = ersterKauf(ids());
   return `Vom ersten Kauf im ${M[d.slice(5, 7) - 1]} ${d.slice(0, 4)} bis heute, bei verkauften Aktien bis zum Verkauf.`;
@@ -83,14 +86,14 @@ Object.assign(V, {
       vg = sum(VJ),
       hat = J > J0 && vg > 0;
     const P = ids()
-        .map((id) => ({ id, ...pos(id), div: sum(L.filter((z) => z.id === id)) }))
+        .map((id) => ({ id, ...posEnde(id, J), div: sum(L.filter((z) => z.id === id)) }))
         .sort((a, b) => b.div - a.div),
       wert = sum(P, 'v') || 1,
       drei = sum(P.slice(0, 3), 'div');
     const kopf = `<section class="ganz">${anaTab()}<div style="margin-bottom:14px">${jahre()}</div><div class="fl" style="margin-bottom:14px"><h1>Dividenden ${J}</h1>${bn()}</div>`;
     if (!(g > 0)) return `${kopf}<p>In diesem Jahr gibt es keine Dividenden.</p></section>`;
     return `${kopf}
-  <div class="kz"><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / 12, 0)}</b></button><button data-a="det" data-v="ren|">Dividendenrendite auf den Depotwert<b>${PZ(g / wert)}</b></button><button data-a="det" data-v="vj|">Gegenüber ${J - 1}<b>${hat ? VZ(g / vg - 1) : '–'}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(drei / (g || 1), 0)}</b></button></div><p class="mu" style="margin-top:8px">Tippe auf Zahlen und Balken, um zu sehen, wie sie sich zusammensetzen.</p></section>
+  <div class="kz"><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / 12, 0)}</b></button><button data-a="det" data-v="ren|">Dividendenrendite auf ${depotwertWort()}<b>${kursLuecke(P) ? 'offen' : PZ(g / wert)}</b></button><button data-a="det" data-v="vj|">Gegenüber ${J - 1}<b>${hat ? VZ(g / vg - 1) : '–'}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(drei / (g || 1), 0)}</b></button></div><p class="mu" style="margin-top:8px">Tippe auf Zahlen und Balken, um zu sehen, wie sie sich zusammensetzen.</p></section>
   ${abhaengigTeil(P, g, wert)}
   ${gleichmaessigTeil(L, g)}
   ${verlaufTeil(L, VJ, hat)}
@@ -164,7 +167,7 @@ function abhaengigTeil(P, g, wert) {
         `<button class="bz" data-a="det" data-v="dw|${esc(p.id)}"><span>${esc(p.w.n)}</span><b>${PZ(p.div / G)}</b><i style="width:${(p.div / G / bm) * 100}%${fb(p.id)}" title="Anteil an der Dividende ${PZ(p.div / G)}"></i><i class="g" style="width:${(p.v / wert / bm) * 100}%" title="Anteil am Depotwert ${PZ(p.v / wert)}"></i></button>`,
     )
     .join('')}
-  <div class="leg"><span><i style="background:var(--akz)"></i>Anteil an der Dividende</span><span><i style="background:var(--grau)"></i>Anteil am Depotwert</span></div></section>`;
+  <div class="leg"><span><i style="background:var(--akz)"></i>Anteil an der Dividende</span><span><i style="background:var(--grau)"></i>Anteil am ${depotwertWort()}</span></div></section>`;
 }
 function gleichmaessigTeil(L, g) {
   const mo = jeMonat(L),

@@ -113,11 +113,13 @@ function alle() {
   return r;
 }
 const sum = (l, q = 'v') => l.reduce((a, x) => a + x[q], 0);
-function pos(id) {
+// Bestand einer Aktie, mit „vor“ nur aus Käufen und Verkäufen vor diesem Tag
+function pos(id, vor = '9') {
   // s Stück, c Kaufwert der noch vorhandenen Stücke zum Durchschnittskurs
+  const l = K.filter((x) => x.w === id && x.d < vor);
   let s = 0,
     c = 0;
-  for (const k of inReihe(K.filter((x) => x.w === id))) {
+  for (const k of inReihe(l)) {
     if (k.art === 'v') {
       const rest = s > 0 ? Math.max(0, 1 - k.s / s) : 0;
       c *= rest;
@@ -128,7 +130,15 @@ function pos(id) {
     }
   }
   const w = holeWert(id);
-  return { s, c, v: s * w.kurs, w, ohne: !herkunft(id) && K.some((k) => k.w === id && !(k.k > 0)) };
+  return { s, c, v: s * w.kurs, w, ohne: !herkunft(id) && l.some((k) => !(k.k > 0)) };
+}
+// Fehlt der Kurs zu einer dieser Positionen, wäre der Depotwert zu klein und die Rendite zu hoch
+const kursLuecke = (l) => l.some((p) => p.s > 0 && !(p.v > 0));
+// Bestand und Wert am Ende eines Jahres, ab dem laufenden Jahr der von heute
+function posEnde(id, j) {
+  if (j >= DIESES) return pos(id);
+  const p = pos(id, `${+j + 1}-01-01`);
+  return { ...p, v: p.s * kursJahr(p.w, j) };
 }
 
 // Anteil, der nach Steuern bleibt, wenn „Netto“ gewählt ist. Ohne eigene Zahlungen gilt der Schnitt aller Zahlungen.

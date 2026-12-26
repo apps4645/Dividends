@@ -83,15 +83,15 @@ const FENSTER = {
   // Anteil einer Branche oder Währung an den Dividenden
   dg: (x, c) => gruppenFenster(x, c, S.auf, 'div'),
   // Dividenden einer Aktie im Jahr
-  dw: (x, { J, L, g, V0, p }) => ({
+  dw: (x, { J, L, g, E0, p }) => ({
     titel: esc(p.w.n),
     wert: eur(p.div),
     unter: `Dividende ${J}, ${bnWort()}`,
     inhalt:
       zeilen([
         ['Anteil an allen Dividenden', PZ(p.div / (g || 1)), 1],
-        ['Depotwert', eur(p.v)],
-        ['Anteil am Depotwert', PZ(p.v / V0)],
+        [wertJahr() < DIESES ? `Wert Ende ${J}` : 'Wert heute', eur(p.ende)],
+        [`Anteil am ${depotwertWort()}`, PZ(p.ende / E0)],
       ]) +
       zwischen('Zahlungen') +
       zahlungen(L.filter((z) => z.id === x)),
@@ -209,22 +209,22 @@ const FENSTER = {
       : balken(M.map((n, i) => ({ n, v: sum(imMonat(L, i + 1)), ziel: zuFenster('mo', i + 1) }))),
   }),
   // Dividendenrendite auf den Depotwert
-  ren: (x, { J, g, P, V0 }) => ({
-    titel: 'Dividendenrendite auf den Depotwert',
-    wert: PZ(g / V0),
+  ren: (x, { J, g, P, E0 }) => ({
+    titel: `Dividendenrendite auf ${depotwertWort()}`,
+    wert: kursLuecke(ids().map((id) => posEnde(id, wertJahr()))) ? 'offen' : PZ(g / E0),
     unter: `Dividenden ${J}, ${bnWort()}`,
     inhalt:
       zeilen([
         [`Dividenden ${J}`, eur(g)],
-        ['geteilt durch Depotwert', eur(V0)],
+        [`geteilt durch ${depotwertWort()}`, eur(E0)],
       ]) +
       zwischen('Dividendenrendite je Aktie') +
       balken(
-        P.filter((q) => q.v > 0)
+        P.filter((q) => q.ende > 0)
           .map((q) => ({
             n: q.w.n,
-            z: `${eur(q.div, 0)} von ${eur(q.v, 0)}`,
-            v: q.div / q.v,
+            z: `${eur(q.div, 0)} von ${eur(q.ende, 0)}`,
+            v: q.div / q.ende,
             id: q.id,
             ziel: zuFenster('dw', q.id),
           }))
@@ -307,12 +307,25 @@ function detail(v, zurueck) {
   const P = ids().map((id) => ({
     id,
     ...pos(id),
+    // Wert am Ende des gewählten Jahres
+    ende: posEnde(id, wertJahr()).v,
     div: sum(L.filter((z) => z.id === id)),
     // Dividende je Aktie im nächsten Jahr
     dn: dpsJahr(id, nj),
   }));
   const p = P.find((q) => q.id === x),
-    f = FENSTER[v.slice(0, i)](x, { J, A, L, VJ: imJahr(A, J - 1), g: sum(L), nj, P, V0: sum(P, 'v') || 1, p }),
+    f = FENSTER[v.slice(0, i)](x, {
+      J,
+      A,
+      L,
+      VJ: imJahr(A, J - 1),
+      g: sum(L),
+      nj,
+      P,
+      V0: sum(P, 'v') || 1,
+      E0: sum(P, 'ende') || 1,
+      p,
+    }),
     fuss = f.aktie ? `<button class="b" ${zuWert(f.aktie)}>Aktie öffnen</button>` : f.fuss || '';
   $('#d').innerHTML =
     `<div class="det"><div><h1 id="dt" tabindex="-1" style="outline:none">${p ? pkt(p.id) : ''}${f.titel}</h1>${f.wert ? `<div class="gross" style="font-size:36px;margin-top:4px">${f.wert}</div>` : ''}<p class="mu">${f.unter}</p></div>${f.inhalt}<div class="fuss">${fuss}${WEG.length > 1 ? '<button class="b" data-a="dzur">Zurück</button>' : ''}<button class="b v" data-a="zu">Schließen</button></div></div>`;
