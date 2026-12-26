@@ -106,7 +106,7 @@ function renditeFenster(x, p, art, name) {
       inhalt: '',
       aktie: x,
     };
-  const kt = x && !j ? kursTeile(e) : { selbst: e.kurs, ab: [] };
+  const kt = x && !j ? kursTeile(e) : { erloes: e.erloes, v: e.v, selbst: e.kurs, ab: [] };
   const pa = j ? null : x ? proJahr([x], G) : e.pa,
     anteil = (b) => `<br><span class="mu">${VZ(b / e.ein)}</span>`;
   return {
@@ -116,8 +116,8 @@ function renditeFenster(x, p, art, name) {
     inhalt:
       zeilen([
         [j ? 'Wert vor einem Jahr' : 'Kaufwert', eur(e.ein)],
-        e.v > 0 && ['Wert heute', eur(e.v)],
-        e.erloes > 0 && ['Erlös aus Verkäufen', eur(e.erloes)],
+        kt.erloes > 0 && ['Verkaufswert', eur(kt.erloes)],
+        kt.v > 0 && ['Wert heute', eur(kt.v)],
         [(kt.selbst < 0 ? 'Kursverlust' : 'Kursgewinn') + anteil(kt.selbst), VE(kt.selbst, 2)],
         ...kt.ab.map((a) => [`Abspaltung ${esc(a.n)}${anteil(a.kurs)}`, VE(a.kurs, 2)]),
         [`${j ? 'Dividenden, 12 Monate,' : 'Gezahlte Dividenden'} ${bnWort()}${anteil(e.div)}`, VE(e.div, 2)],

@@ -309,11 +309,22 @@ function renditeTeil(id, imDepot) {
   const teile = !k
     ? '<p class="mu" style="margin-top:12px">Für den Wert seit Kauf fehlt der Kaufkurs.</p>'
     : [
-        `<div class="zeile" style="margin-top:12px"><span>${kt.selbst < 0 ? 'Kursverlust' : 'Kursgewinn'} ${imDepot ? 'seit Kauf' : 'bis zum Verkauf'}</span><span>${VE(kt.selbst, 2)}</span></div>`,
+        `<div class="zeile" style="margin-top:12px"><span>Kaufwert</span><span>${eur(k.ein)}</span></div>`,
+        kt.erloes > 0 ? zeile('Verkaufswert', eur(kt.erloes)) : '',
+        imDepot ? zeile('Wert heute', eur(kt.v)) : '',
+        zeile(
+          imDepot
+            ? `${kt.selbst < 0 ? 'Kursverlust' : 'Kursgewinn'} seit Kauf`
+            : kt.selbst < 0
+              ? 'Verkaufsverlust'
+              : 'Verkaufsgewinn',
+          VE(kt.selbst, 2),
+        ),
         ...kt.ab.map((a) => zeile(`Abspaltung ${esc(a.n)}`, VE(a.kurs, 2))),
         zeile(`Gezahlte Dividenden ${bnWort()}`, VE(k.div, 2)),
         stZeile(k.st, 2),
         `<div class="zeile"><b>Zusammen</b><b>${VE(k.ges, 2)}</b></div>`,
+        zeile('Gesamtrendite', VZ(k.pz)),
         pa == null ? '' : zeile('Rendite pro Jahr', VZ(pa)),
         trHinweis('k', [], id),
       ].join('');

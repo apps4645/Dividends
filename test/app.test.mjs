@@ -551,7 +551,7 @@ test('Abspaltung: Kaufpreis 0, der Gewinn zählt bei der ursprünglichen Aktie',
   assert.match(x("S.wert='GB3';V.wert(alle())"), /durch eine Abspaltung ohne Kaufpreis.*Muster AG/s);
   assert.match(
     x("S.wert='DE1';V.wert(alle())"),
-    /Kursverlust bis zum Verkauf.*200,00.*Abspaltung Probe plc<\/span><span>\+500,00/s,
+    /Kaufwert<\/span><span>3\.000,00.*Verkaufswert<\/span><span>2\.800,00.*Verkaufsverlust.*200,00.*Abspaltung Probe plc<\/span><span>\+500,00.*Zusammen.*Gesamtrendite/s,
   );
 });
 
