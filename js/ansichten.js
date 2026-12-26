@@ -225,15 +225,15 @@ function bestandTeil(p, je, ganz) {
     name = (auf) => `Dividendenrendite ${S.jahr} auf ${auf}, ${bnWort()}`;
   return kennKacheln([
     ['Bestand', stk(p)],
-    ['Ø Kaufkurs', p.ohne ? 'fehlt' : eur(p.o / p.s)],
+    ['Ø Kaufkurs', p.ohne ? 'fehlt' : eur(p.c / p.s)],
     [
       'Aktueller Kurs',
       w.kurs ? eur(w.kurs) : 'fehlt',
       [boerse, w.tag && `vom ${dat(w.tag)}`].filter(Boolean).join(', '),
     ],
-    ['Kaufwert', p.ohne ? 'fehlt' : eur(p.o), p.c - p.o >= 0.005 && `mit Gebühren ${eur(p.c)}`],
-    ['Wert heute', w.kurs ? eur(p.v) : 'offen', w.kurs && !p.ohne && `${VZ(p.v / p.o - 1)} gegenüber Kaufwert`],
-    [name('Kaufkurs'), p.ohne || !ganz ? 'offen' : PZ((je * p.s) / p.o)],
+    ['Kaufwert', p.ohne ? 'fehlt' : eur(p.c)],
+    ['Wert heute', w.kurs ? eur(p.v) : 'offen', w.kurs && !p.ohne && `${VZ(p.v / p.c - 1)} gegenüber Kaufwert`],
+    [name('Kaufkurs'), p.ohne || !ganz ? 'offen' : PZ((je * p.s) / p.c)],
     [name(S.jahr < +heute.slice(0, 4) ? 'Jahresendkurs' : 'Kurs'), basis && ganz ? PZ(je / basis) : 'offen'],
   ]);
 }

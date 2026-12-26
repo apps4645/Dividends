@@ -33,8 +33,8 @@ const inReihe = (l) => {
   const wann = (k) => k.d + (k.art === 'v' ? 1 : 0);
   return [...l].sort((a, b) => (wann(a) < wann(b) ? -1 : wann(a) > wann(b) ? 1 : 0));
 };
-// Betrag einer Transaktion auf dem Konto: Käufe minus, Verkäufe plus, Gebühren gehen immer ab
-const konto = (k) => (k.art === 'v' ? k.s * k.k : -k.s * k.k) - (k.g || 0);
+// Betrag einer Transaktion: Käufe minus, Verkäufe plus. Gebühren bleiben überall außen vor, nur die Steuer auf Verkäufe rechnet mit ihnen.
+const konto = (k) => (k.art === 'v' ? k.s * k.k : -k.s * k.k);
 const bestand = (id, tag) =>
   K.filter((k) => k.w === id && (!tag || k.d < tag)).reduce((a, k) => a + (k.art === 'v' ? -k.s : k.s), 0);
 // Sind alle Dividenden dieses Jahres bekannt? Im ersten Jahr mit Daten fehlen oft die Zahlungen vor dem Kauf.
@@ -82,24 +82,21 @@ function alle() {
 }
 const sum = (l, q = 'v') => l.reduce((a, x) => a + x[q], 0);
 function pos(id) {
-  // s Stück, c Kaufpreis mit Gebühren, o ohne Gebühren (so rechnet auch die Bank den Durchschnittskurs)
+  // s Stück, c Kaufwert der noch vorhandenen Stücke zum Durchschnittskurs
   let s = 0,
-    c = 0,
-    o = 0;
+    c = 0;
   for (const k of inReihe(K.filter((x) => x.w === id))) {
     if (k.art === 'v') {
       const rest = s > 0 ? Math.max(0, 1 - k.s / s) : 0;
       c *= rest;
-      o *= rest;
       s -= k.s;
     } else {
       s += k.s;
-      o += k.s * k.k;
-      c += k.s * k.k + (k.g || 0);
+      c += k.s * k.k;
     }
   }
   const w = holeWert(id);
-  return { s, c, o, v: s * w.kurs, w, ohne: K.some((k) => k.w === id && !(k.k > 0)) };
+  return { s, c, v: s * w.kurs, w, ohne: K.some((k) => k.w === id && !(k.k > 0)) };
 }
 
 // Anteil, der nach Steuern bleibt, wenn „Netto“ gewählt ist. Ohne eigene Zahlungen gilt der Schnitt aller Zahlungen.

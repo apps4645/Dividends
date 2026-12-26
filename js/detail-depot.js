@@ -18,7 +18,7 @@ Object.assign(FENSTER, {
         ['Wert', eur(p.v), 1],
         w.alt && ['Kursänderung in einem Jahr', `${VE(p.s * (w.kurs - w.alt))} (${VZ(w.kurs / w.alt - 1)})`],
         [`Dividende ${nj}, brutto`, eur(p.s * p.dn)],
-        ['Kaufpreis mit Gebühren', p.ohne ? 'fehlt noch' : eur(p.c)],
+        ['Kaufwert', p.ohne ? 'fehlt noch' : eur(p.c)],
         !p.ohne && ['Gewinn oder Verlust', VE(p.v - p.c, 2), 1],
       ]),
       aktie: x,
@@ -115,7 +115,7 @@ function renditeFenster(x, p, art, name) {
     unter: `Total Return ${j ? 'in einem Jahr' : 'seit Kauf'}, Dividenden ${bnWort()}`,
     inhalt:
       zeilen([
-        [j ? 'Wert vor einem Jahr' : 'Kaufpreis mit Gebühren', eur(e.ein)],
+        [j ? 'Wert vor einem Jahr' : 'Kaufwert', eur(e.ein)],
         e.v > 0 && ['Wert heute', eur(e.v)],
         e.erloes > 0 && ['Erlös aus Verkäufen', eur(e.erloes)],
         [(e.kurs < 0 ? 'Kursverlust' : 'Kursgewinn') + anteil(e.kurs), VE(e.kurs, 2)],

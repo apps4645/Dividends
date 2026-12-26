@@ -193,7 +193,7 @@ const V = {
               Z,
               A.filter((z) => z.pay.startsWith(j)),
             ),
-            basis = !jahrKomplett(id, j) ? 0 : kauf ? (p.ohne ? 0 : p.o / p.s) : kursJahr(p.w, j);
+            basis = !jahrKomplett(id, j) ? 0 : kauf ? (p.ohne ? 0 : p.c / p.s) : kursJahr(p.w, j);
           return { id, ...p, div: sum(Z), je: dps * teil, basis };
         })
         .sort((a, b) => b.div - a.div || b.v - a.v),

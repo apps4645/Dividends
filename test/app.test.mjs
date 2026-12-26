@@ -60,7 +60,7 @@ test('Bestand zählt nur Käufe vor dem Ex-Tag und zieht Verkäufe ab', () => {
   x("K.push({id:'d',w:'DE1',s:40,k:60,g:0,d:'2026-05-04',art:'v'})");
   assert.equal(x("bestand('DE1','2026-05-04')"), 100);
   assert.equal(x("bestand('DE1')"), 60);
-  nah(x("pos('DE1').c"), 3010 * 0.6);
+  nah(x("pos('DE1').c"), 3000 * 0.6);
 });
 
 test('Status richtet sich nach dem heutigen Tag', () => {
@@ -142,12 +142,12 @@ test('Versionsnummer ist überall gleich, und der Offline-Speicher kennt alle Da
 test('Total Return: Kursgewinn, Verkäufe und nur gezahlte Dividenden', () => {
   const x = mitDepot('2026-08-01');
   const a = x("ertrag('DE1','k')");
-  nah(a.ein, 3010);
-  nah(a.kurs, 5000 - 3010);
+  nah(a.ein, 3000);
+  nah(a.kurs, 5000 - 3000);
   nah(a.div, 2000);
-  nah(a.pz, 3990 / 3010);
+  nah(a.pz, 4000 / 3000);
   x("K.push({id:'d',w:'DE1',s:40,k:60,g:5,d:'2026-06-01',art:'v'})");
-  nah(x("ertrag('DE1','k').kurs"), 60 * 50 + 40 * 60 - 5 - 3010);
+  nah(x("ertrag('DE1','k').kurs"), 60 * 50 + 40 * 60 - 3000);
   assert.equal(x("ertrag('XX2','k')"), null);
   assert.equal(x("ertraege('k').ohne.join()"), 'Sample Inc');
 });
@@ -167,17 +167,16 @@ test('Ganz verkaufte Werte zählen nicht zum Depot, behalten aber Dividenden und
   assert.equal(x('aktiv().join()'), 'XX2,GB3');
   assert.equal(x('verkauft().join()'), 'DE1');
   const e = x("ertraege('v')");
-  nah(e.ein, 3010);
-  nah(e.kurs, 6000 - 20 - 3010);
+  nah(e.ein, 3000);
+  nah(e.kurs, 6000 - 3000);
   nah(e.div, 2000);
   assert.ok(!x("ertraege('k').l.some((q)=>q.id==='DE1')"));
   nah(x("pos('DE1').c"), 0);
 });
 
-test('Durchschnittskurs ohne, Kaufpreis mit Gebühren', () => {
+test('Durchschnittskurs und Kaufwert ohne Gebühren', () => {
   const x = mitDepot();
-  nah(x("pos('DE1').o"), 3000);
-  nah(x("pos('DE1').c"), 3010);
+  nah(x("pos('DE1').c"), 3000);
 });
 
 test('Rendite pro Jahr als interner Zinsfuß', () => {
@@ -198,7 +197,7 @@ test('Gesamtrendite enthält Depot und verkaufte Werte, auch alte Dividenden', (
       .join(),
     'DE1,GB3',
   );
-  nah(g.ges, 3990 + 300 + 100);
+  nah(g.ges, 4000 + 300 + 100);
   x(
     "WERTE.DE1.z.unshift(['2025-05-02','2025-05-05',10,'','€']);WERTE.DE1.z.unshift(['2023-05-02','2023-05-05',10,'','$']);K[0].d='2022-01-01'",
   );
@@ -361,7 +360,7 @@ test('Texte aus Airtable können keinen Code einschleusen', () => {
 test('Aktienseite: aktueller Kurs im Depot, Verkaufskurs nach dem Verkauf', () => {
   const x = mitDepot('2026-08-01');
   const seite = () => x("S.tab='wert';S.wert='DE1';V.wert(alle())");
-  assert.match(seite(), /Kaufwert<b>3\.000,00\u00a0€<\/b><span class="mu">mit Gebühren 3\.010,00\u00a0€/);
+  assert.match(seite(), /Kaufwert<b>3\.000,00\u00a0€<\/b>/);
   assert.match(seite(), /Aktueller Kurs<b>50,00\u00a0€<\/b><span class="mu">vom 12\. Jun/);
   x(
     "K.push({id:'v1',w:'DE1',s:50,k:60,g:0,d:'2026-06-01',art:'v'},{id:'v2',w:'DE1',s:50,k:40,g:0,d:'2026-06-02',art:'v'})",

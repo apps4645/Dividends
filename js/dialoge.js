@@ -30,7 +30,7 @@ function kauf(k) {
   <div id="fo" hidden style="display:contents"></div>
   <label class="f h">Art<select id="fa"><option value="k">Kauf</option><option value="v">Verkauf</option></select></label><label class="f h">Datum<input id="fd" type="date" required min="2000-01-01" value="${esc(F.d)}"></label>
   <label class="f h">Stück<input id="fs" inputmode="decimal" required value="${t(F.s)}"></label><label class="f h">Kurs je Aktie in €<input id="fk" inputmode="decimal" placeholder="falls bekannt" value="${t(F.k || '')}"></label>
-  <label class="f">Gebühren in €<input id="fg" inputmode="decimal" value="${t(F.g || '')}"></label>
+  <label class="f">Gebühren in €, nur für die Steuer beim Verkauf<input id="fg" inputmode="decimal" value="${t(F.g || '')}"></label>
   <div class="erg" id="fe"></div><p id="ff" role="alert" style="font-weight:600"></p>
   <button class="b v" style="height:52px">Speichern</button><button type="button" class="b" data-a="zu">Abbrechen</button>${F.neu ? '' : '<button type="button" class="b" data-a="del">Kauf löschen</button>'}</form>`;
   $('#fw').value = F.w;
@@ -58,7 +58,7 @@ function feld() {
   $('#fe').innerHTML =
     $('#fa').value === 'v'
       ? `Erlös<b>${eur(s * k)}</b>`
-      : `Bringt voraussichtlich<b>${eur(s * d)} im Jahr ${nj}</b>${s * k ? eur(s * k + num($('#fg').value)) + ' Einsatz' : 'Kaufkurs fehlt'}${s * k ? `, ${de(((s * d) / (s * k)) * 100, 1)} % Dividendenrendite` : ''}, brutto`;
+      : `Bringt voraussichtlich<b>${eur(s * d)} im Jahr ${nj}</b>${s * k ? eur(s * k) + ' Einsatz' : 'Kaufkurs fehlt'}${s * k ? `, ${de(((s * d) / (s * k)) * 100, 1)} % Dividendenrendite` : ''}, brutto`;
 }
 function speichern(e) {
   e.preventDefault();
