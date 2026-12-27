@@ -20,7 +20,8 @@ function kauf(k) {
       };
   const own = [...new Set(K.filter((x) => !WERTE[x.w] && x.name).map((x) => x.w))];
   const t = (x) => (x === '' || x == null ? '' : String(x).replace('.', ','));
-  $('#d').innerHTML = `<form id="kf"><h1 style="font-size:26px">${F.neu ? 'Kauf eintragen' : 'Kauf ändern'}</h1>
+  $('#d').innerHTML =
+    `<form id="kf" novalidate><h1 style="font-size:26px">${F.neu ? 'Kauf eintragen' : 'Kauf ändern'}</h1>
   <label class="f">Wert<select id="fw">${Object.entries(WERTE)
     .sort((a, b) => a[1].n.localeCompare(b[1].n))
     .map(([k, w]) => `<option value="${esc(k)}">${esc(w.n)}</option>`)
@@ -28,7 +29,7 @@ function kauf(k) {
       '',
     )}${own.map((o) => `<option value="${esc(o)}">${esc(holeWert(o).n)}</option>`).join('')}<option value="+">Anderer Wert</option></select></label>
   <div id="fo" hidden style="display:contents"></div>
-  <label class="f h">Art<select id="fa"><option value="k">Kauf</option><option value="v">Verkauf</option></select></label><label class="f h">Datum<input id="fd" type="date" required min="2000-01-01" value="${esc(F.d)}"></label>
+  <label class="f h">Art<select id="fa"><option value="k">Kauf</option><option value="v">Verkauf</option></select></label><label class="f h">Datum<input id="fd" type="date" required min="2000-01-01" max="${datumHeute()}" value="${esc(F.d)}"></label>
   <label class="f h">Stück<input id="fs" inputmode="decimal" required value="${t(F.s)}"></label><label class="f h">Kurs je Aktie in €<input id="fk" inputmode="decimal" placeholder="falls bekannt" value="${t(F.k || '')}"></label>
   <label class="f">Gebühren in €, nur für die Steuer beim Verkauf<input id="fg" inputmode="decimal" value="${t(F.g || '')}"></label>
   <div class="erg" id="fe"></div><p id="ff" role="alert" style="font-weight:600"></p>
@@ -67,6 +68,8 @@ function speichern(e) {
   if (!(s > 0 && k >= 0)) return (f.textContent = 'Bitte die Stückzahl als Zahl über 0 eintragen.');
   const n = { w: $('#fw').value, s, k, g: num($('#fg').value), d: $('#fd').value, art: $('#fa').value };
   if (!n.d) return (f.textContent = 'Bitte ein Datum wählen.');
+  if (n.d > datumHeute())
+    return (f.textContent = 'Das Datum liegt in der Zukunft. Trag den Kauf ein, sobald er ausgeführt ist.');
   // auch die bisherige Aktie prüfen, falls der Eintrag einer anderen zugeordnet wird
   const danach = [...K.filter((x) => x.id !== F.id), n],
     leer = zuVielVerkauft(danach, n.w) || zuVielVerkauft(danach, F.w);

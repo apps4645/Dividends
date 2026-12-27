@@ -1,0 +1,202 @@
+// Öffnet die echte App in Chrome und bedient ihre Fenster wie ein Mensch. Airtable ist nachgebildet, die Daten sind erfunden.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import test from 'node:test';
+import { DATEN } from './laden.mjs';
+
+const CHROME = [
+  process.env.CHROME,
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find((p) => p && existsSync(p));
+const WURZEL = new URL('../', import.meta.url).pathname,
+  ART = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+
+// Läuft im Browser, vor der App: Uhr, Speicher und Airtable
+function vorher(daten) {
+  const Echt = Date;
+  let jetzt = new Echt('2026-06-15T12:00').getTime();
+  window.Date = class extends Echt {
+    constructor(...a) {
+      a.length ? super(...a) : super(jetzt);
+    }
+    // läuft weiter, weil die App daraus Kennungen bildet
+    static now() {
+      return jetzt++;
+    }
+  };
+  const FELDER = { Aktien: 'aktien', Dividenden: 'div', Wechselkurse: 'fx' };
+  window.GESENDET = [];
+  window.fetch = async (url, o = {}) => {
+    const u = String(url),
+      gut = (x) => new Response(JSON.stringify(x), { headers: { 'Content-Type': 'application/json' } });
+    if (!u.includes('api.airtable.com')) return new Response('{}', { status: 404 });
+    if (o.method && o.method !== 'GET') {
+      const b = o.body ? JSON.parse(o.body) : {};
+      window.GESENDET.push([o.method, b.records?.[0]?.fields || b.fields || null]);
+      return gut({ records: [{ id: 'recNeu', fields: {} }], id: 'recNeu' });
+    }
+    const name = Object.keys(FELDER).find((n) => u.includes(n));
+    return gut({ records: (daten[FELDER[name]] || []).map((fields, i) => ({ id: 'rec' + i, fields })) });
+  };
+  localStorage.clear();
+}
+// Läuft im Browser, nach der App. Jede Prüfung meldet true oder den gefundenen Wert.
+async function pruefungen() {
+  const E = {},
+    d = document.querySelector('#d'),
+    q = (s) => document.querySelector(s),
+    ruhe = () => new Promise((r) => setTimeout(r, 30)),
+    tippe = (s, v) => {
+      q(s).value = v;
+      q(s).dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    ab = (s) => q(s).requestSubmit(),
+    auf = (n) => Object.keys(WERTE).find((id) => WERTE[id].n === n);
+  const pruef = (n, x) => (E[n] = x);
+  await ruhe();
+
+  // Einstellungen: Schlüssel eintragen lädt die Daten
+  einst();
+  pruef('Einstellungen offen', d.open && !!q('#ef'));
+  tippe('#eto', 'patErfunden');
+  tippe('#efr', '2000');
+  ab('#ef');
+  for (let i = 0; i < 40 && !(DATEN && TZEIT); i++) await ruhe();
+  pruef('Daten geladen', Object.keys(WERTE).length === 3);
+  pruef('Pauschbetrag übernommen', window.eval('E.frei') === 2000);
+  pruef('Fenster zu', !d.open);
+
+  // Kauf eintragen
+  kauf();
+  q('#fw').value = auf('Muster AG');
+  tippe('#fs', '0');
+  ab('#kf');
+  pruef('Stück 0 abgelehnt', d.open && /Stückzahl/.test(q('#ff').textContent) && K.length === 0);
+  tippe('#fs', '1.000');
+  tippe('#fk', '30,50');
+  q('#fd').value = '2026-06-16';
+  ab('#kf');
+  pruef('Zukunft abgelehnt', d.open && /Zukunft/.test(q('#ff').textContent) && K.length === 0);
+  q('#fd').value = '2026-06-15';
+  ab('#kf');
+  pruef('Kauf gespeichert', !d.open && K.length === 1 && K[0].s === 1000 && K[0].k === 30.5);
+  for (let i = 0; i < 40 && !GESENDET.length; i++) await ruhe();
+  pruef('Kauf an Airtable', GESENDET[0]?.[1]?.['Stückzahl'] === 1000 || GESENDET);
+  await ruhe();
+
+  // Bestand für alles Weitere festlegen, der Abgleich ist erledigt
+  K = [{ id: 'a', w: auf('Muster AG'), s: 100, k: 30, g: 0, d: '2025-01-01', art: 'k', rid: 'rec1' }];
+  kauf();
+  q('#fw').value = auf('Muster AG');
+  q('#fa').value = 'v';
+  tippe('#fs', '101');
+  tippe('#fk', '50');
+  ab('#kf');
+  pruef('Zu großer Verkauf abgelehnt', d.open && /mehr Stücke verkauft/.test(q('#ff').textContent));
+  d.close();
+
+  // Kauf ändern und löschen
+  kauf(K[0]);
+  pruef('Ändern füllt das Formular', q('#fs').value === '100' && q('#fk').value === '30');
+  tippe('#fs', '80');
+  ab('#kf');
+  pruef('Änderung übernommen', K.length === 1 && K[0].s === 80 && K[0].rid === 'rec1');
+  kauf(K[0]);
+  q('[data-a=del]').click();
+  pruef('Löschen', !d.open && K.length === 0);
+
+  // Umschichten: Betrag und Stück rechnen sich aus, das Depot bleibt
+  K = [{ id: 'a', w: auf('Muster AG'), s: 100, k: 30, g: 0, d: '2025-01-01', art: 'k', rid: 'rec1' }];
+  const echt = JSON.stringify(K);
+  S.tab = 'plan';
+  zeig();
+  q('[data-a=pgeld]').click();
+  tippe('#pb', '10.000');
+  ab('#pf');
+  pruef('Neues Geld', !d.open && PLAN.geld === 10000);
+  q('[data-a=pneu][data-v=v]').click();
+  tippe('#ps', '101');
+  ab('#pf');
+  pruef('Plan: zu großer Verkauf abgelehnt', d.open && /nur 100 Stück/.test(q('#pm').textContent));
+  q('[data-a=pviel]').click();
+  pruef('Alle Stücke', q('#ps').value === '100' && q('#pb').value === '5000');
+  ab('#pf');
+  q('[data-a=pneu][data-v=k]').click();
+  q('#pw').value = auf('Sample Inc');
+  tippe('#pb', '1.050');
+  pruef('Betrag zu ganzen Stücken', q('#ps').value === '10');
+  ab('#pf');
+  pruef('Plan hat zwei Schritte', PLAN.l.length === 2 && /Noch übrig/.test(q('#m').textContent));
+  pruef('Depot unverändert', JSON.stringify(K) === echt);
+
+  // Detailfenster öffnen und schließen
+  S.tab = 'start';
+  zeig();
+  detail('trk|' + auf('Muster AG'));
+  pruef('Detailfenster', d.open && /Gesamtrendite/.test(d.textContent));
+  q('#d [data-a=zu]').click();
+  pruef('Detailfenster zu', !d.open);
+  return E;
+}
+const seite = () => {
+  const skript = (t) => `<script>${t.replaceAll('</script', '<\\/script')}</script>`;
+  return readFileSync(join(WURZEL, 'index.html'), 'utf8')
+    .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
+    .replace('<head>', '<head>' + skript(`(${vorher})(${JSON.stringify(DATEN)})`))
+    .replace(
+      '</body>',
+      skript(
+        `addEventListener('load', async () => { let r; try { r = await (${pruefungen})(); } catch (e) { r = { Absturz: String(e.stack) }; } const p = document.createElement('pre'); p.id = 'ergebnis'; p.textContent = 'ANFANG' + JSON.stringify(r) + 'ENDE'; document.body.append(p); });`,
+      ) + '</body>',
+    );
+};
+
+test('Fenster der App im echten Browser', { skip: !CHROME && !process.env.CI && 'kein Chrome gefunden' }, async () => {
+  assert.ok(CHROME, 'Chrome fehlt');
+  const server = createServer((a, r) => {
+      const pfad = new URL(a.url, 'http://x').pathname,
+        datei = join(WURZEL, pfad);
+      if (pfad === '/') return r.writeHead(200, { 'Content-Type': 'text/html' }).end(seite());
+      if (pfad === '/sw.js' || pfad.includes('..') || !existsSync(datei)) return r.writeHead(404).end();
+      r.writeHead(200, { 'Content-Type': ART[extname(datei)] || 'application/octet-stream' }).end(readFileSync(datei));
+    }),
+    profil = mkdtempSync(join(tmpdir(), 'dividenden-'));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const html = await new Promise((gut, schlecht) =>
+      execFile(
+        CHROME,
+        [
+          '--headless=new',
+          '--no-sandbox',
+          '--disable-gpu',
+          '--no-proxy-server',
+          `--user-data-dir=${profil}`,
+          '--virtual-time-budget=20000',
+          '--dump-dom',
+          `http://127.0.0.1:${server.address().port}/`,
+        ],
+        { timeout: 60000, maxBuffer: 2e7 },
+        (e, aus) => (e && !aus ? schlecht(e) : gut(aus)),
+      ),
+    );
+    const roh = html.match(/ANFANG(\{.*?\})ENDE<\/pre>/s)?.[1];
+    assert.ok(roh, 'Die Prüfungen sind nicht durchgelaufen');
+    const E = JSON.parse(roh.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'));
+    assert.deepEqual(
+      Object.entries(E).filter(([, x]) => x !== true),
+      [],
+    );
+    assert.ok(Object.keys(E).length > 18);
+  } finally {
+    server.close();
+    rmSync(profil, { recursive: true, force: true, maxRetries: 5 });
+  }
+});

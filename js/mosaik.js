@@ -118,13 +118,25 @@ function kacheln(l, H, W = 350) {
       H,
     );
   }
+  // Lässt sich nichts mehr zusammenfassen, bekommen sehr kleine Beträge eine Mindestfläche, sonst ragt ihr Text hinaus
+  const eng = () => R.some((k) => betragSchrift(k) < 9.5 || k.w < 48 || k.h < 40),
+    basis = R.map((k) => k.q).sort((a, b) => b.v - a.v),
+    alles = sum(basis);
+  for (let teil = 0.06; teil < 0.25 && teil * basis.length < 0.9 && eng(); teil += 0.04)
+    R = aufteilen(
+      basis.map((q) => ({ v: Math.max(q.v, alles * teil), q })),
+      W,
+      H,
+    ).map((k) => ({ ...k, q: k.q.q }));
   const rest = R.find((k) => k.q.klein);
   if (rest) RESTE.push(rest.q);
   return `<div class="ks" style="height:${H}px">${R.map(({ q, x, y, w, h }) => {
     const gr = w > 150 && h > 95 ? 2 : w > 92 && h > 66 ? 1 : 0,
       eng = w < 84 || h < 52,
       n = q.f(q.v),
-      fs = eng ? 11 : [12.5, 15, 19][gr],
+      // lange Wörter wie „Telekommunikation“ kleiner setzen, bis sie in die Zeile passen
+      wort = Math.max(...q.n.split(/[\s-]/).map((t) => t.length)),
+      fs = Math.max(10, Math.min(eng ? 11 : [12.5, 15, 19][gr], (w * 0.88 - (eng ? 10 : 20)) / (wort * 0.55))),
       fa = Math.max(9, betragSchrift({ q, w, h })),
       streifen = q.teile && h > 80,
       zeilen = Math.max(1, Math.floor((h - 22 - fa * 1.15 - (streifen ? 14 : 0)) / (fs * 1.12))),
@@ -136,7 +148,7 @@ function kacheln(l, H, W = 350) {
       teile = streifen
         ? `<u>${q.teile.map((t) => `<i style="flex:${t.v};background:${farbe(t.id)}"></i>`).join('')}</u>`
         : '';
-    return `<button class="ka" ${q.z} aria-label="${esc(q.n)}, ${esc(n)}" title="${esc(q.n)}, ${esc(n)}" style="left:${(x / W) * 100}%;top:${(y / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%;background-color:${q.c}${eng ? ';padding:5px' : ''}"><span style="font-size:${fs}px;${stil}">${esc(name)}</span><div><b style="font-size:${fa.toFixed(1)}px">${n}</b>${teile}</div></button>`;
+    return `<button class="ka" ${q.z} aria-label="${esc(q.n)}, ${esc(n)}" title="${esc(q.n)}, ${esc(n)}" style="left:${(x / W) * 100}%;top:${(y / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%;background-color:${q.c}${eng ? ';padding:5px' : ''}"><span style="font-size:${fs.toFixed(1)}px;${stil}">${esc(name)}</span><div><b style="font-size:${fa.toFixed(1)}px">${n}</b>${teile}</div></button>`;
   }).join('')}</div>`;
 }
 // Gruppen (Branche, Währung) tragen die Farbe ihrer größten Aktie, der Streifen unten zeigt alle Aktien darin

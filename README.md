@@ -29,6 +29,7 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 - Frühere Jahre werden am Bestand und Kurs vom Jahresende gemessen, ab dem laufenden Jahr am heutigen Wert.
 - Die Dividendenrendite eines Jahres rechnet mit dem Bestand im Jahresschnitt: Was im Jahr gekauft oder verkauft wurde, zählt nur für seine Tage im Depot. So passen Dividenden und Depotwert zusammen.
 - „Ein Jahr“ enthält auch Aktien, die in den letzten zwölf Monaten verkauft wurden, bis zum Verkauf. Fehlt ihnen der Vorjahreskurs, schätzt die App ihn aus Jahresendkursen und eigenen Kauf- und Verkaufskursen und sagt das dazu.
+- Verkaufte Aktien behalten in Airtable ihr `Symbol` mindestens zwölf Monate. Dann holt der Lauf ihren Vorjahreskurs weiter, und „Ein Jahr“ muss ihn nicht schätzen.
 - Gebühren zählen nur für die Steuer auf Verkäufe. Abgespaltene Aktien haben den Kaufpreis 0 und zählen bei der ursprünglichen Aktie.
 
 ## Abgleich mit Airtable
