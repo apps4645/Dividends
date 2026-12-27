@@ -1060,3 +1060,27 @@ test('einfache Säulen dürfen nicht auf Höhe null schrumpfen', () => {
   assert.match(css, /\.ms i,\n\.sb i \{\n {2}flex: none;/);
   assert.match(css, /\.st i \{\n {2}flex: 0 1 0;/);
 });
+
+test('Analyse: Kapitel, Grafiken und Quellen werden aus dem Text gelesen', () => {
+  const a = app();
+  a(
+    `var T = berichtLesen(\`Stand: Mai\n\n# Kurz: Titel: mit Punkt\nEin Satz.\n+ 5 % | mehr\nName | 3 | Text\n- Punkt: Text\n# Zahlen: Reihe\n:jahre Pence | Gewinn | Dividende\n2024 | 10 | 4\n2025 | -5 | 4\n\n2026 | danach\n[Quelle](https://a.de/b)\n[Falle](javascript:alert(1))\`)`,
+  );
+  assert.equal(a('T.stand'), 'Stand: Mai');
+  assert.equal(a(`T.kapitel.map((k) => k.kurz + '/' + k.titel).join()`), 'Kurz/Titel: mit Punkt,Zahlen/Reihe');
+  assert.equal(a(`T.kapitel[0].teile.map((t) => t.art).join()`), 'text,fakt,fakt,punkt');
+  assert.equal(a(`T.kapitel[1].teile.map((t) => t.art).join()`), 'jahre,fakt,quelle,text');
+  assert.equal(a('T.kapitel[1].teile[0].zeilen.length'), 2);
+  const bild = a(`TEIL.jahre(T.kapitel[1].teile[0], 'x')`);
+  assert.match(bild, /width:100\.0%/);
+  assert.match(bild, /width:50\.0%;background-color:var\(--minus\)/);
+  assert.match(bild, /−5/);
+  assert.equal(a('berichtLesen(undefined).kapitel.length'), 0);
+});
+test('Analyse: Text aus Airtable kann keinen Code einschleusen', () => {
+  const a = app();
+  const html = a(
+    `berichtLesen('# <b>x</b>: <img src=x onerror=1>\\n<script>1</script>\\n<i> | <u>\\n- <s>: <s>\\n[<b>](https://a.de/)\\n:balken <h1>\\n<h2> | 1 | <h3> | <h4>').kapitel[0].teile.map((t) => TEIL[t.art](t, 'x')).join('')`,
+  );
+  assert.doesNotMatch(html, /<(script|img|u|s|h1|h2|h4)>/);
+});

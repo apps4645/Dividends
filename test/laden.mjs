@@ -26,6 +26,7 @@ export function app(heute = '2026-06-15') {
     'mosaik',
     'ansichten',
     'aktie',
+    'bericht',
     'auswertung',
     'planen',
     'news',

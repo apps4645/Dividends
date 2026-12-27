@@ -72,6 +72,15 @@ const AK = {
     S.tab = 'wert';
     scrollTo(0, 0);
   },
+  bericht: () => {
+    S.tab = 'bericht';
+    S.bk = 0;
+    scrollTo(0, 0);
+  },
+  bk: (v) => {
+    S.bk = +v;
+    scrollTo(0, 0);
+  },
   edit: (v) => {
     kauf(K.find((k) => k.id === v));
     return 1;

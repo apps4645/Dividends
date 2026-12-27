@@ -16,7 +16,7 @@ V.wert = (A) => {
     oft = imJahr(T, heute.slice(0, 4)).length,
     h = (l) => l.reduce((a, t) => a + t.dps, 0),
     mx = Math.max(0.01, ...js.map(h));
-  return `<section class="ganz kopf" style="${fb(id).slice(1)}"><div class="fl"><button class="b" data-a="tab" data-v="depot">‹ Depot</button>${w.profil ? `<button class="b info" data-a="det" data-v="firma|${esc(id)}" aria-label="Über ${esc(w.n)}">i</button>` : ''}</div><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${!(p.s > 0) ? 'verkauft' : oft ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[oft] || oft + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
+  return `<section class="ganz kopf" style="${fb(id).slice(1)}"><div class="fl"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><span class="knoepfe">${w.bericht ? `<button class="b info" data-a="bericht" aria-label="Analyse zu ${esc(w.n)}">A</button>` : ''}${w.profil ? `<button class="b info" data-a="det" data-v="firma|${esc(id)}" aria-label="Über ${esc(w.n)}">i</button>` : ''}</span></div><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${!(p.s > 0) ? 'verkauft' : oft ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[oft] || oft + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
 ${p.s > 0 ? bestandTeil(id, p, sum(imJahr(Z, S.jahr))) : verkauftKopf(id)}
 ${tilgungTeil(id, p.s > 0)}
 ${renditeTeil(id, p.s > 0)}

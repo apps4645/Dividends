@@ -1,0 +1,97 @@
+/* Aktienanalyse hinter dem A-Knopf */
+.knoepfe {
+  display: flex;
+  gap: 8px;
+}
+.bericht {
+  display: grid;
+  gap: 14px;
+  line-height: 1.5;
+}
+.bericht > .b,
+.bericht > a {
+  justify-self: start;
+}
+.bericht > h2 {
+  margin: 8px 0 0;
+}
+.bericht > .jahre {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  margin: 0;
+  overflow: visible;
+}
+.bericht h3 {
+  margin: 10px 0 2px;
+}
+/* Kapitelnamen passen in vier Spalten */
+.bericht > .jahre button {
+  padding-inline: 4px;
+}
+.bericht .plus {
+  color: var(--plus);
+}
+.fakt {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 14px;
+}
+.fakt > b {
+  overflow-wrap: anywhere;
+}
+.punkt {
+  padding-top: 12px;
+  border-top: 1px solid var(--ln);
+}
+p.punkt > b {
+  display: block;
+}
+.punkt .fl > :last-child,
+.anteile .fl > :last-child {
+  flex: none;
+  max-width: 55%;
+  text-align: right;
+}
+.anteile,
+.reihen {
+  display: grid;
+  gap: 12px;
+}
+.reihen {
+  gap: 7px;
+}
+.anteile i,
+.reihen i {
+  display: block;
+  height: 10px;
+  min-width: 2px;
+  border-radius: 4px;
+  background-color: var(--grau);
+}
+.anteile i {
+  margin: 4px 0;
+}
+.reihen > div {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 52px;
+  gap: 8px;
+  align-items: center;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.reihen.zwei > div {
+  grid-template-columns: 40px minmax(0, 1fr) 52px 72px;
+}
+.reihen i {
+  height: 18px;
+}
+.bahnen {
+  display: grid;
+  align-items: center;
+}
+.bahnen > i {
+  grid-area: 1 / 1;
+}
+.bahnen > i + i {
+  height: 9px;
+}
