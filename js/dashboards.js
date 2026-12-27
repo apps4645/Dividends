@@ -221,8 +221,7 @@ function zielSpeichern(e) {
 // Mit je einer Aktie gilt ein eigenes Ziel, das nicht gespeichert wird. Das echte bleibt verborgen und unverändert.
 const meinZiel = () => (E.eins ? S.ziel : E.ziel) || 0;
 const setzeZiel = (v) => {
-  if (E.eins) return (S.ziel = v);
-  E.ziel = v;
+  (E.eins ? S : E).ziel = v;
   if (bereit) merke();
 };
 
@@ -239,7 +238,7 @@ function dashMatrix(A) {
     }),
     mx = Math.max(1, ...feld.flat().map((l) => sum(l))),
     tausend = mx >= 2000,
-    kurz = (v) => (v > 0 ? (tausend ? de(v / 1000, 1) : de(v, E.eins && v < 100 ? 2 : 0)) : '–'),
+    kurz = (v) => (v > 0 ? (tausend ? de(v / 1000, 1) : de(v, stellen(v))) : '–'),
     vorgabe = `${Y.includes(DIESES) ? DIESES : Y.at(-1)}-${heute.slice(5, 7)}`,
     an = Y.includes(+S.mx?.slice(0, 4)) ? S.mx : vorgabe,
     [ay, am] = an.split('-').map(Number),

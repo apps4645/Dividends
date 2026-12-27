@@ -1111,4 +1111,6 @@ test('Je eine Aktie: Bestand 1 oder 0, gleiche Rendite je Aktie, echte Käufe un
   assert.equal(a('meinZiel()'), 0);
   a('setzeZiel(5)');
   assert.equal(a('E.ziel + "/" + meinZiel()'), '5000/5');
+  // gibt setzeZiel etwas zurück, zeichnet die App nicht neu
+  assert.equal(a('setzeZiel(6)'), undefined);
 });

@@ -3,6 +3,12 @@
 
 // Im Kalender den Monat nach oben holen
 const zumMonat = (m) => $('#m' + m)?.scrollIntoView({ block: m > 1 ? 'start' : 'end' });
+// Einstellung ändern, den gedrückten Knopf im offenen Fenster markieren und speichern
+const stelle = (name, v, wert) => {
+  E[name] = wert;
+  document.querySelectorAll(`[data-a=${name}]`).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
+  if (bereit) merke();
+};
 const AK = {
   app: () => {
     appNeu();
@@ -172,17 +178,11 @@ const AK = {
     if (bereit) merke();
   },
   eins: (v) => {
-    E.eins = !!v;
     S.ziel = 0;
-    if (E.eins && S.tab === 'plan') S.tab = 'depot';
-    document.querySelectorAll('[data-a=eins]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
-    if (bereit) merke();
+    if (v && S.tab === 'plan') S.tab = 'depot';
+    stelle('eins', v, !!v);
   },
-  modus: (v) => {
-    E.modus = v;
-    document.querySelectorAll('[data-a=modus]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
-    if (bereit) merke();
-  },
+  modus: (v) => stelle('modus', v, v),
 };
 // Schalter, die nur eine Auswahl merken
 for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug', 'pv', 'rang', 'dash', 'wj', 'eq', 'lk', 'mx', 'kj'])

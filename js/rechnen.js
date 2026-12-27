@@ -165,7 +165,7 @@ function posEnde(id, j) {
 }
 // Liegt der Jahresschnitt spürbar neben dem Bestand am Jahresende? Dann erklärt die Ansicht, womit sie rechnet.
 const anteilig = (p) => p.s > 0 && Math.abs(p.sz / p.s - 1) > 0.005;
-const schnittWort = (p) => `im Jahresschnitt ${de(p.sz, E.eins ? 2 : 0)} Stück`;
+const schnittWort = (p) => `im Jahresschnitt ${de(p.sz, stellen(p.sz))} Stück`;
 
 const bnWort = () => (S.netto ? 'netto' : 'brutto');
 // Steuern auf Verkäufe, wie die Bank rechnet: zuerst gekaufte Stücke gelten zuerst als verkauft, Gebühren mindern den Gewinn.
