@@ -167,23 +167,26 @@ const gruppenK = (P, art, feld, z, f) => {
     };
   });
 };
+// Säule aus Farbstücken je Aktie. Sie ist immer genau so hoch wie ihr Betrag, die Lücken zwischen den Stücken gehen von den Stücken ab.
 const stapel = (l, mx, H) => {
-  const g = {};
+  const g = {},
+    hoch = (sum(l) / mx) * H;
   for (const z of l) {
     const k = z.id + '|' + (z.st === 'est' ? 1 : 0);
     g[k] = (g[k] || 0) + z.v;
   }
-  return Object.entries(g)
+  const teile = Object.entries(g)
     .map(([k, v]) => {
       const i = k.lastIndexOf('|');
       return { id: k.slice(0, i), e: k.slice(i + 1) === '1', v };
     })
     .sort((a, b) => b.e - a.e || (E.farben[b.id] || 0) - (E.farben[a.id] || 0))
     .map(
-      (q) =>
-        `<i class="${q.e ? 'ges' : ''}" style="height:${Math.max(1, (q.v / mx) * H)}px;background-color:${farbe(q.id)}"></i>`,
-    )
-    .join('');
+      (q) => `<i class="${q.e ? 'ges' : ''}" style="flex-grow:${q.v.toFixed(2)};background-color:${farbe(q.id)}"></i>`,
+    );
+  return teile.length
+    ? `<span class="st" style="height:${hoch.toFixed(1)}px;gap:${Math.min(2, (hoch * 0.3) / teile.length).toFixed(2)}px">${teile.join('')}</span>`
+    : '';
 };
 
 // ---- Ansichten ----

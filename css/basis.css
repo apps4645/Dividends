@@ -23,6 +23,7 @@
   --ann: #e0682f;
   --plus: light-dark(#1c7a3e, #9bddae);
   --minus: light-dark(#b3420f, #f2935f);
+  --gut: light-dark(#3b9a5b, #8fd3a0);
 }
 :root[data-theme='light'] {
   color-scheme: light;

@@ -32,6 +32,7 @@ export function app(heute = '2026-06-15') {
     'airtable',
     'detail',
     'detail-depot',
+    'dashboards',
   ])
     vm.runInContext(lies(`js/${d}.js`), c, { filename: d + '.js' });
   return (code) => vm.runInContext(code, c);

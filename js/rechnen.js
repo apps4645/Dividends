@@ -89,6 +89,10 @@ function alle() {
       if (s > 0) r.push({ ...t, id, s_: s, st: status(t), brutto: s * t.dps });
     }
   r.sort((a, b) => (a.pay < b.pay ? -1 : 1));
+  return versteuern(r);
+}
+// Ergänzt Zahlungen, nach Zahltag geordnet, um Steuern, Netto und v, den Betrag nach dem Schalter Brutto/Netto
+function versteuern(r) {
   // Bei Fonds bleibt zuerst die Teilfreistellung außen vor. Dann der Freibetrag, dann 25 % mit Anrechnung der Quellensteuer (Überhang bleibt im Jahrestopf), Soli und Kirchensteuer darauf
   const rest = {},
     topf = {};

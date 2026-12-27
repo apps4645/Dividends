@@ -145,6 +145,19 @@ const AK = {
     planMerke();
     return 1;
   },
+  // Ernstfall: Aktie an- oder abwählen, beim ersten Tippen zählt die Vorauswahl mit
+  ef: (v) => {
+    const an = [...document.querySelectorAll('[data-a=ef][aria-pressed=true]')].map((b) => b.dataset.v);
+    S.ef = an.includes(v) ? an.filter((x) => x !== v) : [...an, v];
+  },
+  efweg: () => {
+    S.ef = [];
+  },
+  ziel: (v) => setzeZiel(+v),
+  zneu: () => {
+    zielFenster();
+    return 1;
+  },
   gelesen: () => {
     VERLOREN = [];
     if (bereit) merke();
@@ -156,7 +169,7 @@ const AK = {
   },
 };
 // Schalter, die nur eine Auswahl merken
-for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug', 'pv', 'rang'])
+for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug', 'pv', 'rang', 'dash', 'wj', 'eq', 'lk', 'mx'])
   AK[k] = (v) => {
     S[k] = v;
   };
@@ -183,6 +196,7 @@ $('#d').addEventListener('input', (e) => {
 $('#d').addEventListener('submit', (e) => {
   if (e.target.id === 'kf') return speichern(e);
   if (e.target.id === 'pf') return planSpeichern(e);
+  if (e.target.id === 'zf') return zielSpeichern(e);
   e.preventDefault();
   E.frei = Math.max(0, num($('#efr').value));
   E.ki = $('#eka').checked ? +$('#eki').value : 0;

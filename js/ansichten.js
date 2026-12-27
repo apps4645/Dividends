@@ -117,9 +117,9 @@ function wachstumBild(A, Y) {
     mx = Math.max(1, ...v),
     saeule = je.map((l) => stapel(l, mx, 150)),
     wuchs = v.map((x, i) => (i && v[i - 1] > 0 && x > 0 ? x / v[i - 1] - 1 : null)),
-    // Mitte jeder Säule und Oberkante ihrer Beschriftung, zwischen den Teilen einer Säule sind 2 px Abstand
+    // Mitte jeder Säule und Oberkante ihrer Beschriftung
     mitte = (i) => i * BREIT + BREIT / 2,
-    oben = v.map((x, i) => HOCH - (x / mx) * 150 - (saeule[i].match(/<i /g) || []).length * 2 - 22);
+    oben = v.map((x) => HOCH - (x / mx) * 150 - 24);
   const pfeil = (w, i) => {
     if (w == null) return '';
     const a = mitte(i - 1) + 9,
@@ -190,7 +190,7 @@ function gleichmaessigTeil(L, g) {
         `<button data-a="det" data-v="mo|${i + 1}" aria-label="${M[i]}: ${eur(v, 0)}" title="${M[i]}: ${eur(v, 0)}">${stapel(
           imMonat(L, i + 1),
           mm,
-          180 - 6,
+          180,
         )}</button>`,
     )
     .join(
@@ -310,6 +310,7 @@ function zeig() {
     ['depot', 'Depot'],
     ['analyse', 'Analyse'],
     ['ausblick', 'Ausblick'],
+    ['dash', 'Dashboards'],
   ]
     .map(
       ([k, n]) =>

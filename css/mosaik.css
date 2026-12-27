@@ -61,10 +61,15 @@ nav {
   background: var(--bg);
 }
 nav button {
+  flex: 1 1 auto;
+  max-width: 150px;
+  padding: 0 3px;
+  white-space: nowrap;
   height: 46px;
   border-radius: 12px;
   background: var(--card);
-  font-size: 13px;
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
   font-weight: 500;
 }
 nav button[aria-current='page'] {
@@ -87,10 +92,17 @@ nav button[aria-current='page'] {
 .sb {
   border-bottom-color: var(--ln);
 }
+.st {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  width: 100%;
+}
 .ms i,
 .sb i {
+  flex: 0 1 0;
   border-radius: 3px;
-  margin-top: 1px;
 }
 .sb {
   gap: 7px;
@@ -486,4 +498,220 @@ button.zeile.wahl {
 .vn small {
   font-weight: 400;
   color: var(--mu);
+}
+/* Dashboards */
+.dreier .jahre {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (min-width: 860px) {
+  .dreier .jahre {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+.kz .hell {
+  background: var(--akz);
+  color: var(--bg);
+}
+.minus {
+  color: var(--minus);
+}
+.bahn {
+  position: relative;
+  grid-column: 1/-1;
+  height: 16px;
+  border-radius: 5px;
+  background: var(--card);
+}
+.bahn i {
+  position: absolute;
+  top: 0;
+  height: 16px;
+}
+.bahn u {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--ink);
+}
+.kraft {
+  display: flex;
+  gap: 5px;
+  text-align: center;
+  font-size: 13px;
+}
+.kraft > div {
+  flex: 1;
+}
+.kraft .an {
+  font-weight: 700;
+}
+.kraft b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  letter-spacing: -0.03em;
+}
+.kraft span {
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1.5px solid var(--grau);
+}
+.kraft .u {
+  align-items: flex-start;
+  border: 0;
+  margin-bottom: 6px;
+}
+.kraft i {
+  width: 100%;
+  border-radius: 4px;
+}
+.meilen {
+  margin-top: 14px;
+}
+.meilen > div {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.fort {
+  height: 20px;
+  border-radius: 6px;
+  background: var(--ln);
+  overflow: hidden;
+}
+.fort i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--akz);
+}
+.fort.zwei {
+  background: var(--ann);
+}
+.fort.zwei i {
+  border-right: 2px solid var(--card);
+}
+.matrix {
+  display: grid;
+  gap: 3px;
+  align-items: center;
+  font-size: 13px;
+}
+.matrix .k {
+  text-align: center;
+}
+.matrix > span {
+  color: var(--mu);
+}
+.matrix > b {
+  padding-top: 6px;
+}
+.matrix button {
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  font-weight: 600;
+}
+.matrix button[aria-pressed='true'] {
+  outline: 3px solid var(--ann);
+  outline-offset: -1px;
+}
+.matrix .t0 {
+  background: var(--card);
+  color: var(--mu);
+}
+.matrix .t1 {
+  background: light-dark(#ece4fa, #2c2440);
+}
+.matrix .t2 {
+  background: light-dark(#d8c8f3, #41305f);
+}
+.matrix .t3 {
+  background: light-dark(#bda3e6, #5b4391);
+}
+.matrix .t4 {
+  background: light-dark(#6d4fb0, #b493e4);
+  color: light-dark(#ffffff, #17141f);
+}
+.matrix .t5 {
+  background: light-dark(#4b2e83, #e6d8fb);
+  color: light-dark(#ffffff, #17141f);
+}
+.ernst {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.ernst > button:not(.b) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 68px;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.ernst > button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--ann);
+}
+.ernst > button div {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+}
+.ernst > button i:not(.pkt) {
+  border-radius: 3px;
+  background: var(--akz);
+}
+.ernst > button i.w {
+  background: var(--ann);
+}
+.ernst > button b {
+  text-align: right;
+  white-space: nowrap;
+}
+.treppen {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 860px) {
+  .treppen {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.treppen button {
+  display: grid;
+  gap: 10px;
+  align-content: space-between;
+  padding: 12px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--card);
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.treppen div {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 56px;
+}
+.treppen i {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+}
+.treppen strong {
+  font-size: 18px;
 }

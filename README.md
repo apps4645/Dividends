@@ -13,6 +13,7 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 | `js/mosaik.js`                        | Farben, Kacheln, Übersicht, Kalender, Depot                       |
 | `js/detail.js`, `js/detail-depot.js`  | Detailfenster und Firmenprofil, je Fenster eine Funktion          |
 | `js/planen.js`                        | Umschichten ausprobieren, rechnet mit gedachten Transaktionen     |
+| `js/dashboards.js`                    | Reiter Dashboards, sechs Ansichten                                |
 | `js/news.js`                          | Schlagzeilen in Übersicht, Aktie und eigener Ansicht              |
 | `js/airtable.js`                      | Speichern auf dem Gerät, Abgleich mit Airtable samt Warteschlange |
 | `js/dialoge.js`, `js/version.js`      | Kauf eintragen, Einstellungen, App-Aktualisierung                 |

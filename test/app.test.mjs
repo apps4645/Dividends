@@ -356,7 +356,8 @@ test('Texte aus Airtable können keinen Code einschleusen', () => {
     for (const k of ['kgv','ren','aus','ver']) { S.ana = 'w'; S.kz = k; o.push(V.analyse(alle())); }
     for (const w of ids()) { S.wert = w; o.push(V.wert(alle())); }
     RESTE = [{ n: 'Weitere', v: 1, f: eur, klein: ids().map((i) => ({ n: WERTE[i].n, v: 1, c: farbe(i), z: 'data-a="det"' })) }];
-    for (const f of Object.keys(FENSTER)) for (const w of ['mo','bis','yr','wy','mon'].includes(f) ? ['5'] : f === 'dg' || f === 'pg' ? ids().map((i) => WERTE[i].b) : f === 'rest' ? ['0'] : ['trg','trp','vgl','ren','vj','top'].includes(f) ? [''] : ids()) { detail(f + '|' + w); o.push(el.innerHTML); }
+    for (const [k] of DASH) { S.dash = k; o.push(V.dash(alle())); }
+    for (const f of Object.keys(FENSTER)) for (const w of f === 'wu' ? URSACHEN.map(([k]) => k) : ['mo','bis','yr','wy','mon'].includes(f) ? ['5'] : f === 'dg' || f === 'pg' ? ids().map((i) => WERTE[i].b) : f === 'rest' ? ['0'] : ['trg','trp','vgl','ren','vj','top'].includes(f) ? [''] : ids()) { detail(f + '|' + w); o.push(el.innerHTML); }
     return o.join('');
   })()`);
   assert.ok(html.length > 20000);
@@ -936,4 +937,91 @@ test('Total Return je Aktie nach Rendite pro Jahr sortiert', () => {
   assert.equal(lage(), true);
   x("S.rang='pa'");
   assert.equal(lage(), false);
+});
+
+test('Säulen sind genau so hoch wie ihr Betrag, egal aus wie vielen Stücken sie bestehen', () => {
+  const x = mitDepot(),
+    hoch = (l) => +x(`stapel(${JSON.stringify(l)}, 100, 150)`).match(/height:([\d.]+)px/)[1],
+    z = (id, st, v) => ({ id, st, v });
+  nah(hoch([z('DE1', 'paid', 60)]), 90);
+  nah(
+    hoch([z('DE1', 'paid', 20), z('DE1', 'est', 10), z('XX2', 'ann', 10), z('XX2', 'est', 10), z('GB3', 'est', 10)]),
+    90,
+  );
+});
+
+// Erfundene Aktie mit Zahlungen [Jahr, Betrag, Euro je Einheit]
+function mitZahlungen(l, kaeufe) {
+  const x = app('2026-12-20');
+  x(
+    `uebernimm(${JSON.stringify(DATEN)});J0=2024;K=${JSON.stringify(kaeufe)};WERTE.XX2.z=[];const T_=termine;termine=(id)=>id==='XX2'?${JSON.stringify(l)}.map(([j,p,f])=>({ex:j+'-05-01',pay:j+'-05-10',p,dps:p*f,u:'$'})):T_(id)`,
+  );
+  return x;
+}
+const kauf = (s, d, art = 'k') => ({ id: d + art, w: 'XX2', s, k: 10, g: 0, d, art });
+
+test('Wachstum: Käufe, Erhöhungen und Wechselkurse ergeben genau den Unterschied zum Vorjahr', () => {
+  const x = mitZahlungen(
+    [
+      [2025, 2, 1],
+      [2026, 3, 0.9],
+    ],
+    [kauf(100, '2024-01-02'), kauf(50, '2025-08-01')],
+  );
+  const u = x("ursachen(2026).find((q)=>q.id==='XX2')");
+  nah(u.kauf, 50 * 2.7);
+  nah(u.hoch, 100);
+  nah(u.kurs, 100 * 3 * -0.1);
+  nah(u.runter, 0);
+  nah(u.kauf + u.hoch + u.runter + u.kurs, 150 * 2.7 - 200);
+});
+
+test('Wachstum: eine Kürzung zählt nicht für neu gekaufte Stücke, ein Verkauf ist keine Kürzung', () => {
+  const l = [
+    [2025, 4, 1],
+    [2026, 1, 1],
+  ];
+  let u = mitZahlungen(l, [kauf(10, '2024-01-02'), kauf(90, '2026-01-02')])("ursachen(2026).find((q)=>q.id==='XX2')");
+  nah(u.runter, -30);
+  nah(u.kauf, 90);
+  u = mitZahlungen(l.slice(0, 1), [kauf(10, '2024-01-02'), kauf(10, '2025-09-01', 'v')])(
+    "ursachen(2026).find((q)=>q.id==='XX2')",
+  );
+  nah(u.runter, 0);
+  nah(u.kauf, -40);
+  // gestrichen, obwohl die Aktien noch da sind
+  u = mitZahlungen(l.slice(0, 1), [kauf(10, '2024-01-02')])("ursachen(2026).find((q)=>q.id==='XX2')");
+  nah(u.runter, -40);
+});
+
+test('Ernstfall: Steuern werden nach der Kürzung neu gerechnet', () => {
+  const x = mitDepot();
+  x('S.netto=true;E.frei=1000;L_=imJahr(alle(),2026)');
+  nah(x('sum(gekuerzt(L_,[],.5))'), x('sum(L_)'));
+  // DE1 zahlt 2.000 €, halbiert bleiben 1.000 €, und die sind ganz durch den Pauschbetrag gedeckt
+  nah(x("gekuerzt(L_,['DE1'],.5).find((z)=>z.id==='DE1').netto"), 1000);
+  nah(x("sum(gekuerzt(L_,['DE1','XX2','GB3'],1))"), 0);
+});
+
+test('Monatsgeld zählt genau zwölf Monate', () => {
+  const x = mitZahlungen(
+    [
+      [2025, 12, 1],
+      [2026, 24, 1],
+    ],
+    [kauf(10, '2024-01-02')],
+  );
+  nah(x("letzteZwoelf(alle(),'2026-05-09')"), 10);
+  nah(x("letzteZwoelf(alle(),'2026-05-10')"), 20);
+  nah(x("letzteZwoelf(alle(),'2026-12-20')"), 20);
+});
+
+test('Wachstum: anders verteilte Zahlungen derselben Höhe sind weder Erhöhung noch Kürzung', () => {
+  const x = mitZahlungen([], [kauf(10, '2023-01-02')]);
+  x(
+    "termine=(id)=>id==='XX2'?[['2025-03-01',1],['2025-09-01',3],['2026-03-01',2],['2026-09-01',2]].map(([d,p])=>({ex:d,pay:d,p,dps:p,u:'$'})):[]",
+  );
+  const u = x("ursachen(2026).find((q)=>q.id==='XX2')");
+  nah(u.hoch, 0);
+  nah(u.runter, 0);
 });
