@@ -152,7 +152,7 @@ function renditeListe(tr, ta, mx, pa) {
         `Kurs ${VE(kt.selbst)}`,
         ...kt.ab.map((a) => `Abspaltung ${esc(a.n)} ${VE(a.kurs)}`),
         `Dividenden ${VE(e.div)}`,
-        Math.abs(e.st) >= 0.5 && `Steuern auf Verkäufe ${VE(-e.st)}`,
+        Math.abs(e.st) >= kleinst() && `Steuern auf Verkäufe ${VE(-e.st)}`,
       ].filter(Boolean);
     return `<button class="bz" data-a="det" data-v="tr${ta}|${esc(e.id)}"><span>${esc(e.w.n)}<small>${klein.join('<br>')}</small></span><b>${wert == null ? 'ab einem Jahr' : VZ(wert)}</b><i style="width:${(Math.abs(wert || 0) / mx) * 100}%${fb(e.id)}${wert < 0 ? ';background:var(--ann)' : ''}"></i></button>`;
   };

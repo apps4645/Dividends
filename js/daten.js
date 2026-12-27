@@ -212,7 +212,8 @@ const $ = (q) => document.querySelector(q),
 const FORMAT = [];
 const de = (v, n = 2) =>
     (FORMAT[n] ??= new Intl.NumberFormat('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n })).format(v),
-  eur = (v, n = 2) => de(v, n) + '\u00a0€';
+  // mit je einer Aktie sind die Beträge klein, dann zählen die Cent
+  eur = (v, n = 2) => de(v, E.eins && !n && Math.abs(v) < 1000 ? 2 : n) + '\u00a0€';
 // Für Geld und Stück: „10.000“ meint zehntausend. Kurse wie „1.234“ liest num() dagegen als Dezimalzahl.
 const zahl = (x) => num(/^\s*\d{1,3}(\.\d{3})+\s*$/.test(x) ? String(x).replace(/\./g, '') : x);
 const num = (x) => {
@@ -233,7 +234,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.23';
+const VERSION = '2.24';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;
@@ -243,7 +244,7 @@ let S = {
   wert: null,
   netto: false,
 };
-let E = { modus: 'auto', farben: {}, frei: 1000, ki: 0, ueb: false },
+let E = { modus: 'auto', farben: {}, frei: 1000, ki: 0, ueb: false, eins: false },
   K = [],
   OFFEN = [],
   // Änderungen, die Airtable endgültig abgelehnt hat, als Sätze für den Hinweis in der App

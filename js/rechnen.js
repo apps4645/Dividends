@@ -165,7 +165,7 @@ function posEnde(id, j) {
 }
 // Liegt der Jahresschnitt spürbar neben dem Bestand am Jahresende? Dann erklärt die Ansicht, womit sie rechnet.
 const anteilig = (p) => p.s > 0 && Math.abs(p.sz / p.s - 1) > 0.005;
-const schnittWort = (p) => `im Jahresschnitt ${de(p.sz, 0)} Stück`;
+const schnittWort = (p) => `im Jahresschnitt ${de(p.sz, E.eins ? 2 : 0)} Stück`;
 
 const bnWort = () => (S.netto ? 'netto' : 'brutto');
 // Steuern auf Verkäufe, wie die Bank rechnet: zuerst gekaufte Stücke gelten zuerst als verkauft, Gebühren mindern den Gewinn.
@@ -451,4 +451,5 @@ const gruppe = (w, art) =>
 // Kurs, an dem die Dividende eines Jahres gemessen wird: Jahresendkurs, ab dem laufenden Jahr der heutige.
 // In den ersten Januartagen gibt es noch keinen neuen Kurs, dann ist der letzte zugleich der Jahresendkurs
 const kursJahr = (w, j) => (j >= DIESES || w.tag?.startsWith(j) ? w.kurs : w.je?.[j] || 0);
-const stk = (p) => de(p.s, p.s % 1 ? 2 : 0) + ' Stück';
+const anzahl = (s) => de(s, s % 1 ? 2 : 0),
+  stk = (p) => anzahl(p.s) + ' Stück';

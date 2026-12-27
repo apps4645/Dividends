@@ -87,13 +87,13 @@ function dashWuchs(A) {
     steuer = S.netto ? b - a - URSACHEN.reduce((s, [k]) => s + u[k], 0) : 0,
     R = [
       ...URSACHEN.map(([k, n, c]) => ({ n, c, v: u[k], ziel: zuFenster('wu', k) })),
-      ...(Math.abs(steuer) >= 0.5 ? [{ n: 'Steuern', c: 'var(--rand)', v: steuer }] : []),
+      ...(Math.abs(steuer) >= kleinst() ? [{ n: 'Steuern', c: 'var(--rand)', v: steuer }] : []),
     ],
     runter = Math.max(0, ...R.map((r) => -r.v)),
     hoch = Math.max(0, ...R.map((r) => r.v)),
     sp = runter + hoch || 1,
     reihe = (r) => {
-      const innen = `<span>${r.n}</span><b>${Math.abs(r.v) < 0.5 ? eur(0, 0) : VE(r.v)}</b><div class="bahn"><i style="${r.v < 0 ? 'right' : 'left'}:${((r.v < 0 ? hoch : runter) / sp) * 100}%;width:${(Math.abs(r.v) / sp) * 100}%;background:${r.c}"></i><u style="left:${(runter / sp) * 100}%"></u></div>`;
+      const innen = `<span>${r.n}</span><b>${Math.abs(r.v) < kleinst() ? eur(0, 0) : VE(r.v)}</b><div class="bahn"><i style="${r.v < 0 ? 'right' : 'left'}:${((r.v < 0 ? hoch : runter) / sp) * 100}%;width:${(Math.abs(r.v) / sp) * 100}%;background:${r.c}"></i><u style="left:${(runter / sp) * 100}%"></u></div>`;
       return r.ziel ? `<button class="bz" ${r.ziel}>${innen}</button>` : `<div class="bz">${innen}</div>`;
     },
     kraft = alle_.map((q) => ({ y: q.y, v: (q.hoch + q.runter) / q.vor })),
@@ -127,7 +127,7 @@ function geldVerlauf(A) {
   if (heute >= ab) r.push([heute, letzteZwoelf(A, heute)]);
   return r.sort((a, b) => (a[0] < b[0] ? -1 : 1));
 }
-const geldStufe = (v) => [50, 100, 250, 500, 1000, 2500, 5000].find((s) => v / s <= 5) || 10000;
+const geldStufe = (v) => [0.5, 1, 2.5, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000].find((s) => v / s <= 5) || 10000;
 const monatWort = (tag) => `${M[tag.slice(5, 7) - 1]} ${tag.slice(0, 4)}`;
 function dashGeld(A) {
   const P = geldVerlauf(A),
@@ -173,7 +173,7 @@ function dashGeld(A) {
   // Ziele zur Auswahl: die nächsten runden Beträge und das selbst eingetragene
   const halb = stufe / 2,
     naechstes = Math.ceil((jetzt * 1.05) / halb) * halb,
-    ziel = E.ziel > 0 ? E.ziel : naechstes,
+    ziel = meinZiel() || naechstes,
     auswahl = [...new Set([naechstes, naechstes + halb, naechstes + 3 * halb, ziel])].sort((a, b) => a - b),
     wann = kommt.find((p) => p[1] >= ziel)?.[0],
     fertig = jetzt >= ziel,
@@ -194,7 +194,7 @@ function dashGeld(A) {
       'ziel',
       'Ziel im Monat',
       ziel,
-      auswahl.map((z) => [z, de(z, 0)]),
+      auswahl.map((z) => [z, anzahl(z)]),
       'margin:10px 0 14px;background:var(--bg)',
     )}<div class="fort"><i style="width:${Math.min(100, (jetzt / ziel) * 100)}%"></i></div><div class="fl" style="margin:10px 0"><b>${fertig ? 'Erreicht' : `${Math.floor((jetzt / ziel) * 100)}\u00a0% erreicht`}</b><span>${fertig ? `${eur(jetzt - ziel, 0)} darüber` : `noch ${eur(ziel - jetzt, 0)} im Monat`}</span></div><p class="mu">${
       fertig
@@ -207,7 +207,7 @@ function dashGeld(A) {
 }
 function zielFenster() {
   $('#d').innerHTML =
-    `<form id="zf"><h1 style="font-size:26px">Mein Ziel</h1><label class="f">Dividenden im Monat, €<input id="zb" inputmode="decimal" value="${E.ziel ? feldzahl(E.ziel) : ''}"></label><p id="zm" role="alert" style="font-weight:600"></p><button class="b v" style="height:52px">Übernehmen</button><button type="button" class="b" data-a="zu">Abbrechen</button></form>`;
+    `<form id="zf"><h1 style="font-size:26px">Mein Ziel</h1><label class="f">Dividenden im Monat, €<input id="zb" inputmode="decimal" value="${meinZiel() ? feldzahl(meinZiel()) : ''}"></label><p id="zm" role="alert" style="font-weight:600"></p><button class="b v" style="height:52px">Übernehmen</button><button type="button" class="b" data-a="zu">Abbrechen</button></form>`;
   $('#d').showModal();
 }
 function zielSpeichern(e) {
@@ -218,7 +218,10 @@ function zielSpeichern(e) {
   $('#d').close();
   zeig();
 }
+// Mit je einer Aktie gilt ein eigenes Ziel, das nicht gespeichert wird. Das echte bleibt verborgen und unverändert.
+const meinZiel = () => (E.eins ? S.ziel : E.ziel) || 0;
 const setzeZiel = (v) => {
+  if (E.eins) return (S.ziel = v);
   E.ziel = v;
   if (bereit) merke();
 };
@@ -236,7 +239,7 @@ function dashMatrix(A) {
     }),
     mx = Math.max(1, ...feld.flat().map((l) => sum(l))),
     tausend = mx >= 2000,
-    kurz = (v) => (v > 0 ? (tausend ? de(v / 1000, 1) : de(v, 0)) : '–'),
+    kurz = (v) => (v > 0 ? (tausend ? de(v / 1000, 1) : de(v, E.eins && v < 100 ? 2 : 0)) : '–'),
     vorgabe = `${Y.includes(DIESES) ? DIESES : Y.at(-1)}-${heute.slice(5, 7)}`,
     an = Y.includes(+S.mx?.slice(0, 4)) ? S.mx : vorgabe,
     [ay, am] = an.split('-').map(Number),
@@ -284,7 +287,7 @@ function dashErnst(A) {
   if (!P.length) return [kopf];
   return [
     kopf,
-    `<section><div class="abgesetzt"><div class="fl"><b style="font-size:32px;line-height:1.1">${eur(rest, 0)}</b>${weg > 0.5 ? `<b class="minus" style="font-size:18px">${VZ(-weg / g, 0)}</b>` : ''}</div><div class="fort zwei" style="margin:12px 0"><i style="width:${(rest / g) * 100}%"></i></div><p class="mu">${weg > 0.5 ? `statt ${eur(g, 0)} ${bnWort()} im Jahr ${nj}. Es fehlen ${eur(weg, 0)}, im Monat ${eur(weg / 12, 0)}.` : `${bnWort()} im Jahr ${nj}, wenn niemand kürzt.`}</p></div>${wahl(
+    `<section><div class="abgesetzt"><div class="fl"><b style="font-size:32px;line-height:1.1">${eur(rest, 0)}</b>${weg > kleinst() ? `<b class="minus" style="font-size:18px">${VZ(-weg / g, 0)}</b>` : ''}</div><div class="fort zwei" style="margin:12px 0"><i style="width:${(rest / g) * 100}%"></i></div><p class="mu">${weg > kleinst() ? `statt ${eur(g, 0)} ${bnWort()} im Jahr ${nj}. Es fehlen ${eur(weg, 0)}, im Monat ${eur(weg / 12, 0)}.` : `${bnWort()} im Jahr ${nj}, wenn niemand kürzt.`}</p></div>${wahl(
       'eq',
       'Kürzung',
       q,
@@ -522,7 +525,7 @@ FENSTER.wu = (x, { A }) => {
   const j = wuchsJahr(wuchsJahre(A)),
     l = ursachen(j)
       .map((u) => ({ id: u.id, n: holeWert(u.id).n, v: u[x], ziel: zuWert(u.id) }))
-      .filter((q) => Math.abs(q.v) >= 0.5)
+      .filter((q) => Math.abs(q.v) >= kleinst())
       .sort((a, b) => Math.abs(b.v) - Math.abs(a.v)),
     s = ursachen(j).reduce((a, u) => a + u[x], 0);
   return {

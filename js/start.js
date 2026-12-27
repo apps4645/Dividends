@@ -171,6 +171,13 @@ const AK = {
     VERLOREN = [];
     if (bereit) merke();
   },
+  eins: (v) => {
+    E.eins = !!v;
+    S.ziel = 0;
+    if (E.eins && S.tab === 'plan') S.tab = 'depot';
+    document.querySelectorAll('[data-a=eins]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
+    if (bereit) merke();
+  },
   modus: (v) => {
     E.modus = v;
     document.querySelectorAll('[data-a=modus]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));

@@ -1084,3 +1084,31 @@ test('Analyse: Text aus Airtable kann keinen Code einschleusen', () => {
   );
   assert.doesNotMatch(html, /<(script|img|u|s|h1|h2|h4)>/);
 });
+
+test('Je eine Aktie: Bestand 1 oder 0, gleiche Rendite je Aktie, echte Käufe unberührt', () => {
+  const a = app();
+  a(`uebernimm(${JSON.stringify(DATEN)});
+    K = [
+      { id: 'a', w: 'DE1', s: 7, k: 30, g: 7, d: '2024-02-01', art: 'k' },
+      { id: 'b', w: 'DE1', s: 4, k: 42, g: 0, d: '2025-03-01', art: 'k' },
+      { id: 'c', w: 'DE1', s: 1, k: 45, g: 0, d: '2025-09-01', art: 'v' },
+      { id: 'd', w: 'XX2', s: 3, k: 10, g: 0, d: '2024-02-01', art: 'k' },
+      { id: 'e', w: 'XX2', s: 8, k: 11, g: 0, d: '2024-03-01', art: 'k' },
+      { id: 'f', w: 'XX2', s: 11, k: 12, g: 0, d: '2025-09-01', art: 'v' },
+    ];
+    var vorher = JSON.stringify(K), echt = ertrag('DE1', 'k').pz;
+    E.eins = true;`);
+  assert.equal(a(`gezeigt(() => bestand('DE1'))`), 1);
+  assert.equal(a(`gezeigt(() => bestand('XX2'))`), 0);
+  assert.equal(a(`gezeigt(() => bestand('XX2', '2025-01-01'))`), 1);
+  assert.ok(Math.abs(a(`gezeigt(() => ertrag('DE1', 'k').pz) - echt`)) < 1e-6);
+  assert.equal(a('JSON.stringify(K) === vorher'), true);
+  assert.equal(
+    a(`(() => { try { gezeigt(() => { throw 1; }); } catch (e) {} return JSON.stringify(K) === vorher; })()`),
+    true,
+  );
+  a('E.ziel = 5000; S.ziel = 0');
+  assert.equal(a('meinZiel()'), 0);
+  a('setzeZiel(5)');
+  assert.equal(a('E.ziel + "/" + meinZiel()'), '5000/5');
+});

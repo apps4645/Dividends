@@ -27,7 +27,7 @@ function balken(l, f = (v) => eur(v)) {
 }
 const zahlungen = (l) =>
   l.length
-    ? `<div>${l.map((z) => `<div class="zeile"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">${dat(z.pay, 1)}, ${WORT[z.st]}<br>${de(z.s_, z.s_ % 1 ? 2 : 0)} × ${de(z.dps, 3)} €</span></span><b>${eur(z.v)}</b></div>`).join('')}</div>`
+    ? `<div>${l.map((z) => `<div class="zeile"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">${dat(z.pay, 1)}, ${WORT[z.st]}<br>${anzahl(z.s_)} × ${de(z.dps, 3)} €</span></span><b>${eur(z.v)}</b></div>`).join('')}</div>`
     : '<p class="mu">Hier gibt es keine Zahlungen.</p>';
 // Balken: welche Aktie wie viel zu diesen Zahlungen beiträgt
 const beitraege = (l) => {
@@ -217,7 +217,7 @@ const FENSTER = {
       ),
       // Wert im Jahresschnitt: was im Jahr gekauft oder verkauft wurde, zählt nur für seine Tage im Depot
       schnitt = sum(P, 'endeZ') || 1,
-      teil = Math.abs(schnitt - E0) >= 0.5;
+      teil = Math.abs(schnitt - E0) >= kleinst();
     return {
       titel: `Dividendenrendite auf ${depotwertWort()}`,
       wert: kursLuecke(ids().map((id) => posEnde(id, wertJahr()))) ? 'offen' : PZ(da / schnitt),
@@ -309,7 +309,8 @@ function gruppenFenster(x, { J, g, P, V0 }, nach, feld) {
 }
 
 // Öffnet ein Fenster, v ist „Art|Bezug“, zum Beispiel „mo|5“ für den Mai
-function detail(v, zurueck) {
+const detail = (v, zurueck) => gezeigt(() => fenster(v, zurueck));
+function fenster(v, zurueck) {
   if (!zurueck) WEG.push(v);
   const i = v.indexOf('|'),
     x = v.slice(i + 1),

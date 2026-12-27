@@ -241,7 +241,7 @@ const V = {
     const P = aktiv().map((id) => pos(id)),
       v = sum(P, 'v'),
       c = sum(P, 'c');
-    return `<section class="ganz"><h2 style="font-weight:500;font-size:16px;margin:0">${P.length} Werte im Depot</h2><div class="gross">${eur(v, 0)}</div><p style="margin-top:6px">${P.some((p) => p.ohne) ? 'Kaufkurse fehlen noch' : eur(c, 0) + ' eingesetzt, ' + (v >= c ? 'plus ' : 'minus ') + eur(Math.abs(v - c), 0)}</p><p class="mu">${kursText()}, umgerechnet in Euro.</p><button class="b" data-a="zuana" style="margin-top:12px">Depot auswerten</button> <button class="b" data-a="tab" data-v="plan" style="margin-top:12px">Umschichten ausprobieren</button></section>
+    return `<section class="ganz"><h2 style="font-weight:500;font-size:16px;margin:0">${P.length} Werte im Depot</h2><div class="gross">${eur(v, 0)}</div><p style="margin-top:6px">${P.some((p) => p.ohne) ? 'Kaufkurse fehlen noch' : eur(c, 0) + ' eingesetzt, ' + (v >= c ? 'plus ' : 'minus ') + eur(Math.abs(v - c), 0)}</p><p class="mu">${kursText()}, umgerechnet in Euro.</p><button class="b" data-a="zuana" style="margin-top:12px">Depot auswerten</button>${E.eins ? '' : ' <button class="b" data-a="tab" data-v="plan" style="margin-top:12px">Umschichten ausprobieren</button>'}</section>
   ${gesamt() ? renditeGesamt() : renditeJahr(A)}${verkauftTeil()}`;
   },
 };

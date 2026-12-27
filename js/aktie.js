@@ -84,7 +84,7 @@ function renditeTeil(id, imDepot) {
 }
 function kaeufeTeil(id) {
   const zeile = (k) =>
-    `<button class="zeile" data-a="edit" data-v="${esc(k.id)}"><span>${dat(k.d, 1)}${k.an ? ' (angenommen)' : ''}<br><span class="mu">${k.art === 'v' ? 'Verkauf, ' : ''}${de(k.s, k.s % 1 ? 2 : 0)} Stück${k.k > 0 ? ' zu ' + eur(k.k, k.k < 10 ? 3 : 2) : herkunft(k.w) ? ', durch Abspaltung' : ', Kaufkurs fehlt'}</span></span><b>Ändern</b></button>`;
+    `<button class="zeile" data-a="edit" data-v="${esc(k.id)}"><span>${dat(k.d, 1)}${k.an ? ' (angenommen)' : ''}<br><span class="mu">${k.art === 'v' ? 'Verkauf, ' : ''}${stk(k)}${k.k > 0 ? ' zu ' + eur(k.k, k.k < 10 ? 3 : 2) : herkunft(k.w) ? ', durch Abspaltung' : ', Kaufkurs fehlt'}</span></span><b>${E.eins ? '' : 'Ändern'}</b></button>`;
   const l = K.filter((k) => k.w === id)
       .sort((a, b) => b.d.localeCompare(a.d))
       .map(zeile),

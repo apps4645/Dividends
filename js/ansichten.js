@@ -48,7 +48,7 @@ const seitKauf = () => {
   return `Vom ersten Kauf im ${M[d.slice(5, 7) - 1]} ${d.slice(0, 4)} bis heute, bei verkauften Aktien bis zum Verkauf.`;
 };
 const zz = (z, l) =>
-  `<button class="zeile" data-a="wert" data-v="${esc(z.id)}"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">${dat(z.pay, l)}, ${WORT[z.st]}, ${de(z.s_, 0)} × ${de(z.dps, 3)} €</span></span><b>${eur(z.v)}</b></button>`;
+  `<button class="zeile" data-a="wert" data-v="${esc(z.id)}"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">${dat(z.pay, l)}, ${WORT[z.st]}, ${anzahl(z.s_)} × ${de(z.dps, 3)} €</span></span><b>${eur(z.v)}</b></button>`;
 const leer = `<section class="ganz"><h1>Noch keine Käufe</h1><p style="margin:10px 0 16px">Trag deinen ersten Kauf ein, dann erscheinen hier deine Dividenden.</p><button class="b v" data-a="neu">Kauf eintragen</button></section>`;
 const erst = `<section class="ganz"><h1>Einmal einrichten</h1><p style="margin:10px 0 16px">Diese App lädt Depot, Kurse und Dividenden aus deiner privaten Airtable-Base. Dafür braucht sie einmal deinen Airtable-Schlüssel. Er bleibt auf diesem Gerät.</p><button class="b v" data-a="ein">Schlüssel eintragen</button></section>`;
 const legende = () =>
@@ -272,6 +272,9 @@ const ueb = (w) =>
 
 function zeig() {
   farben();
+  gezeigt(zeichne);
+}
+function zeichne() {
   RESTE = [];
   const A = alle(),
     alt = nochGeschaetzt(A);
@@ -279,6 +282,7 @@ function zeig() {
     (NEU
       ? `<section class="ganz fl"><span>Version ${esc(NEU)} der App ist da.</span><button class="b v" data-a="app">Aktualisieren</button></section>`
       : '') +
+    (E.eins ? '<p class="mu ganz">Ansicht mit je einer Aktie pro Firma, nicht das echte Depot.</p>' : '') +
     (meldung ? `<p class="mu ganz" role="status">${esc(meldung)}</p>` : '') +
     // verworfene Änderungen stehen oben, bis sie bestätigt sind
     (VERLOREN.length

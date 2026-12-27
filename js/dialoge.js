@@ -4,6 +4,7 @@
 // ---- Dialoge ----
 let F = null;
 function kauf(k) {
+  if (E.eins) return gesperrt();
   F = k
     ? { ...k }
     : {
@@ -227,6 +228,16 @@ function einst() {
     ],
     'margin-top:6px',
   )}</div>
+  <div style="margin-top:14px"><b>Werte</b>${wahl(
+    'eins',
+    'Werte',
+    E.eins ? 1 : '',
+    [
+      ['', 'Reale Werte'],
+      [1, 'Je eine Aktie'],
+    ],
+    'margin-top:6px',
+  )}<p class="mu" style="margin-top:8px">„Je eine Aktie“ zeigt dein Depot so, als hättest du von jeder Firma genau eine Aktie. Gut zum Vorzeigen. Die Einstellung gilt nur auf diesem Gerät, deine echten Daten bleiben unverändert.</p></div>
   <h2>Steuern</h2><label class="f">Sparer-Pauschbetrag (Freistellungsauftrag) in €<input id="efr" inputmode="numeric" value="${E.frei}"></label><label class="sch"><input type="checkbox" id="eka" ${E.ki ? 'checked' : ''}>Kirchensteuer abziehen</label><label class="f" id="ekl" ${E.ki ? '' : 'hidden'}>Satz<select id="eki"><option value="0.09">9 %, meiste Länder</option><option value="0.08">8 %, Bayern und BW</option></select></label>
   <p class="mu">Netto zieht 25 % Kapitalertragsteuer, 5,5 % Solidaritätszuschlag darauf und Kirchensteuer ab, sobald der Freistellungsauftrag verbraucht ist. Ausländische Quellensteuer rechnet die App so an, wie sie je Aktie in Airtable steht. Bei Aktienfonds und ETFs bleiben 30 % der Ausschüttung steuerfrei. Es gilt für ein Privatdepot und ersetzt keine Steuerberatung.</p><button class="b v" style="height:52px">Fertig</button></form>`;
   $('#eki').value = String(E.ki || 0.09);
