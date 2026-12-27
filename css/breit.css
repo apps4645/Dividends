@@ -326,6 +326,106 @@
     grid-column: 1 / -1;
   }
 }
+/* Umschichten: Kopf in einer Zeile, darunter die Zahlen, die beim Scrollen stehen bleiben, dann die Schritte als Felder nebeneinander */
+.plankopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.plankopf h1 {
+  font-size: 30px;
+}
+.plankopf > div:not(.szl) {
+  flex: 1 1 380px;
+}
+.plankopf .szl {
+  margin: 0;
+  align-items: center;
+}
+.plankopf .szl p {
+  flex: 0 1 auto;
+  margin: 0 8px 0 0;
+}
+.plankopf .szl .b {
+  flex: none;
+}
+.planband {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin-block: -14px;
+  padding-block: 12px;
+  background: var(--bg);
+}
+.oben .planband {
+  top: 66px;
+}
+.oben.quer .planband {
+  top: 76px;
+}
+.planband > .kz {
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+}
+.planband #pkz {
+  grid-column: span 2;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  padding: 0;
+}
+.breit:not(.quer) .planband .kz > :not(#pkz) {
+  padding-inline: 12px;
+  font-size: 13px;
+}
+.breit:not(.quer) .planband .kz b {
+  font-size: 20px;
+}
+.plangitter {
+  display: grid;
+  grid-template-columns: repeat(var(--sp), minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+.plangitter > section {
+  padding: 20px;
+  border: 1px solid var(--ln);
+  border-radius: 20px;
+}
+.plangitter > :last-child {
+  grid-column: span 2;
+}
+.plangitter h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.plangitter h2 > i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--btn);
+  color: var(--btnt, var(--bg));
+  font-size: 15px;
+  font-style: normal;
+}
+.plangitter h3 {
+  margin: 20px 0 0;
+}
+.plangitter .drei-knopf {
+  margin: 0 0 12px;
+}
+.quer .plangitter .regler input {
+  height: 40px;
+}
 /* lange Listen in zwei Spalten, von links nach rechts zu lesen */
 .zweier {
   display: grid;

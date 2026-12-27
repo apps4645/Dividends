@@ -206,10 +206,7 @@ async function pruefungen() {
     JSON.parse(localStorage.getItem('dividenden-v1')).PLAN.mon[regler[0].dataset.pm] === anteil,
   );
   await ruhe();
-  pruef(
-    'Wirkung bleibt stehen',
-    /Mehr Dividende/.test(q('#pkz').textContent) && /Ex-Tage/.test(q('#pwirk').textContent),
-  );
+  pruef('Wirkung bleibt stehen', /Mehr Dividende/.test(q('#pkz').textContent) && /Ex-Tage/.test(q('#m').textContent));
   q('[data-a=pmon][data-v=gleich]').click();
   pruef('Wieder gleich verteilt', !Object.keys(PLAN.mon).length);
   // Szenarien: speichern, ändern, überschreiben, zweites anlegen, öffnen mit Warnung, löschen

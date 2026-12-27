@@ -257,10 +257,10 @@ const planZeile = (x, falsch) =>
 // Tabelle „heute, danach“
 const vorNach = (l) =>
   `<div class="vn"><span></span><span class="mu">heute</span><span class="mu">danach</span>${l.map(([n, a, b]) => `<span>${n}</span><span>${a}</span><b>${b}</b>`).join('')}</div>`;
-function planErgebnis(R) {
+// Vergleich heute und danach, als wären alle Schritte schon das ganze Jahr umgesetzt
+function planVergleich(R) {
   const feld = bnWort(),
     { vor, nach, nj } = R,
-    mehr = nach[feld] - vor[feld],
     anteil = (B, f) => {
       const top = [...B.P].sort((a, b) => b[f] - a[f])[0];
       return top && sum(B.P, f) > 0 ? `${PZ(top[f] / sum(B.P, f), 0)}<br><small>${esc(top.n)}</small>` : '–';
@@ -272,8 +272,7 @@ function planErgebnis(R) {
     !PLAN.geld && R.steuer >= 1 && nettoMehr >= 1
       ? `<p class="mu" style="margin-top:12px">Die ${eur(R.steuer, 0)} Steuern holt die höhere Netto-Dividende in etwa ${de(R.steuer / nettoMehr, 1)} Jahren wieder herein, Kursänderungen nicht gerechnet.</p>`
       : '';
-  return `<section>${kopfBn('Das ändert sich')}<div class="gross">${Math.abs(mehr) < 0.5 ? '0\u00a0€' : VE(mehr)}</div><p>Dividende im Jahr, ${feld}, gerechnet mit dem ganzen Jahr ${nj}, als wäre alles schon umgesetzt.</p>
-  ${vorNach([
+  return `${vorNach([
     [`Dividende ${nj}`, eur(vor[feld], 0), eur(nach[feld], 0)],
     ['pro Monat', eur(vor[feld] / 12, 0), eur(nach[feld] / 12, 0)],
     ['Dividenden&shy;rendite', ren(vor), ren(nach)],
@@ -281,8 +280,11 @@ function planErgebnis(R) {
     ['Werte im Depot', vor.P.length, nach.P.length],
     ['Größte Position', anteil(vor, 'v'), anteil(nach, 'v')],
     ['Größter Zahler', anteil(vor, feld), anteil(nach, feld)],
-  ])}${zurueck}</section>`;
+  ])}${zurueck}`;
 }
+const planErgebnis = (R) =>
+  `<section>${kopfBn('Das ändert sich')}<div class="gross">${planMehr(R.nach[bnWort()] - R.vor[bnWort()])}</div><p>Dividende im Jahr, ${bnWort()}, gerechnet mit dem ganzen Jahr ${R.nj}, als wäre alles schon umgesetzt.</p>
+  ${planVergleich(R)}</section>`;
 function planVerteilung(R) {
   const f = S.pv === 'd' ? bnWort() : 'v',
     gv = sum(R.vor.P, f) || 1,
@@ -300,14 +302,16 @@ function planVerteilung(R) {
       ['d', `Dividende ${bnWort()}`],
     ],
     'margin:8px 0 12px',
-  )}${l
-    .map((p) => {
-      const a = alt.get(p.id)?.[f] || 0,
-        gleich = Math.abs(a - p[f]) < 0.5,
-        vorher = a ? `${eur(a, 0)}, ${PZ(a / gv)}` : 'nicht im Depot';
-      return `<div class="bz"><span>${esc(p.n)}<small>${gleich ? `unverändert ${eur(a, 0)}, heute ${PZ(a / gv)}` : `heute ${vorher}<br>danach ${eur(p[f], 0)}`}</small></span><b>${PZ(p[f] / gn)}</b><i style="width:${(p[f] / gn / mx) * 100}%${WERTE[p.id] ? fb(p.id) : ''}"></i></div>`;
-    })
-    .join('')}</section>`;
+  )}${zweier(
+    l
+      .map((p) => {
+        const a = alt.get(p.id)?.[f] || 0,
+          gleich = Math.abs(a - p[f]) < 0.5,
+          vorher = a ? `${eur(a, 0)}, ${PZ(a / gv)}` : 'nicht im Depot';
+        return `<div class="bz"><span>${esc(p.n)}<small>${gleich ? `unverändert ${eur(a, 0)}, heute ${PZ(a / gv)}` : `heute ${vorher}<br>danach ${eur(p[f], 0)}`}</small></span><b>${PZ(p[f] / gn)}</b><i style="width:${(p[f] / gn / mx) * 100}%${WERTE[p.id] ? fb(p.id) : ''}"></i></div>`;
+      })
+      .join(''),
+  )}</section>`;
 }
 // Hinweis zu den Prozenten und der Knopf, um alle Käufe auf einmal aufzuteilen
 function prozentTeil(R) {
@@ -327,13 +331,17 @@ const planKacheln = (w) =>
   w.jahre.map((q) => `<div>Mehr Dividende ${q.y}<b>${planMehr(q.mit - q.ohne)}</b></div>`).join('');
 function planMonatsTeil(R) {
   if (!R.kaeufe) return '';
-  const w = planWirkung(R),
-    L = planMonate(),
+  const w = planWirkung(R);
+  return `<section>${kopfBn('Wann du kaufst')}${planRegler(R, `<div class="kz" id="pkz" style="margin-top:8px" aria-live="off">${planKacheln(w)}</div>`)}</section><section id="pwirk">${planWirkTeil(w)}</section>`;
+}
+// Text, Vorwahl und Regler. mitte steht zwischen Vorwahl und Reglern.
+function planRegler(R, mitte = '') {
+  const L = planMonate(),
     a = planAnteile(),
     name = (m) => M[m.slice(5) - 1],
     jetzt = L[0] === heute.slice(0, 7),
     stand = !Object.keys(PLAN.mon || {}).length ? 'gleich' : a[0] > 99.99 ? 'erster' : '';
-  return `<section>${kopfBn('Wann du kaufst')}<p class="mu" style="margin-bottom:12px">${eur(R.kaeufe, 0)} verteilt auf ${name(L[0])}${L.length > 1 ? ` bis ${name(L.at(-1))}` : ''} ${L[0].slice(0, 4)}. Gekauft wird am 1. des Monats${jetzt ? ', im laufenden Monat heute,' : ''} zum heutigen Kurs.</p>${wahl(
+  return `<p class="mu" style="margin-bottom:12px">${eur(R.kaeufe, 0)} verteilt auf ${name(L[0])}${L.length > 1 ? ` bis ${name(L.at(-1))}` : ''} ${L[0].slice(0, 4)}. Gekauft wird am 1. des Monats${jetzt ? ', im laufenden Monat heute,' : ''} zum heutigen Kurs.</p>${wahl(
     'pmon',
     'Käufe verteilen',
     stand,
@@ -341,22 +349,25 @@ function planMonatsTeil(R) {
       ['gleich', 'Gleich verteilt'],
       ['erster', jetzt ? 'Alles sofort' : `Alles im ${name(L[0])}`],
     ],
-  )}<div class="kz" id="pkz" style="margin-top:8px" aria-live="off">${planKacheln(w)}</div><div class="regler">${L.map(
+  )}${mitte}<div class="regler">${L.map(
     (m, i) =>
       `<label><span>${name(m).slice(0, 3)}</span><input type="range" min="0" max="100" step="1" data-pm="${m}" value="${a[i]}" aria-label="${name(m)}, Anteil in Prozent" aria-valuetext="${monatsWert(a[i], R.kaeufe)}"><b>${monatsWert(a[i], R.kaeufe)}</b></label>`,
   ).join(
     '',
-  )}</div><p class="mu" style="margin-top:8px">Schiebst du einen Monat, teilen sich die übrigen den Rest. Schon verschobene Monate bleiben stehen.</p></section><section id="pwirk">${planWirkTeil(w)}</section>`;
+  )}</div><p class="mu" style="margin-top:8px">Schiebst du einen Monat, teilen sich die übrigen den Rest. Schon verschobene Monate bleiben stehen.</p>`;
 }
-function planWirkTeil(w) {
+const planWirkTeil = (w) => `${kopfBn('Deine Dividende damit')}${planTabelle(w)}${planExTeil(w)}`;
+function planTabelle(w) {
   const luecke = w.aktien.filter((x) => x.luecke).map((x) => esc(x.n)),
-    [erst, dann] = w.jahre,
-    ex = (t, x) =>
-      `<div class="zeile"><span>${t.est ? 'etwa ' : ''}${dat(t.ex)}<br><span class="mu">Zahltag ${t.est ? 'etwa ' : ''}${dat(t.pay)}${t.pay.startsWith(w.j) ? '' : ` ${t.pay.slice(0, 4)}`}</span></span><b>${anzahl(t.s)} von ${stk(x)}</b></div>`;
-  return `${kopfBn('Deine Dividende damit')}
-  <div class="vn"><span></span><span class="mu">ohne Plan</span><span class="mu">mit Plan</span>${w.jahre.map((q) => `<span>${q.y}</span><span>${eur(q.ohne, 0)}</span><b>${eur(q.mit, 0)}</b>`).join('')}</div>
-  <p class="mu" style="margin:12px 0">${erst.y} zählt jeder Kauf erst ab dem nächsten Ex-Tag.${dann ? ` ${dann.y} sind alle Käufe dabei.` : ''} Künftige Dividenden sind zum Teil geschätzt.${luecke.length ? ` Für ${luecke.join(', ')} fehlt noch die Schätzung für ${dann.y}.` : ''}</p>
-  <h3 style="margin:0 0 8px">Ex-Tage ${w.j}: so viele Stücke sind dabei</h3>${w.aktien
+    [erst, dann] = w.jahre;
+  return `<div class="vn"><span></span><span class="mu">ohne Plan</span><span class="mu">mit Plan</span>${w.jahre.map((q) => `<span>${q.y}</span><span>${eur(q.ohne, 0)}</span><b>${eur(q.mit, 0)}</b>`).join('')}</div>
+  <p class="mu" style="margin:12px 0">${erst.y} zählt jeder Kauf erst ab dem nächsten Ex-Tag.${dann ? ` ${dann.y} sind alle Käufe dabei.` : ''} Künftige Dividenden sind zum Teil geschätzt.${luecke.length ? ` Für ${luecke.join(', ')} fehlt noch die Schätzung für ${dann.y}.` : ''}</p>`;
+}
+// Je Aktie die Ex-Tage im Kaufjahr und wie viele der gedachten Stücke dann schon da sind
+function planExTeil(w) {
+  const ex = (t, x) =>
+    `<div class="zeile"><span>${t.est ? 'etwa ' : ''}${dat(t.ex)}<br><span class="mu">Zahltag ${t.est ? 'etwa ' : ''}${dat(t.pay)}${t.pay.startsWith(w.j) ? '' : ` ${t.pay.slice(0, 4)}`}</span></span><b>${anzahl(t.s)} von ${stk(x)}</b></div>`;
+  return `<h3 style="margin:0 0 8px">Ex-Tage ${w.j}: so viele Stücke sind dabei</h3>${w.aktien
     .map(
       (x) =>
         `<details${w.aktien.length < 3 ? ' open' : ''}>${klapp(`${esc(x.n)}<br><span class="mu">${x.mehr.map((v, i) => `${w.jahre[i].y}: ${planMehr(v)}`).join(', ')}</span>`)}${
@@ -383,47 +394,71 @@ function planSchieber(e) {
   // die Dividenden höchstens einmal je Bild rechnen
   cancelAnimationFrame(wirkBild);
   wirkBild = requestAnimationFrame(() => {
-    const ziel = $('#pwirk');
-    if (ZU || !ziel) return;
-    const auf = [...ziel.querySelectorAll('details')].map((d) => d.open);
-    const w = gezeigt(() => planWirkung(planRechnung()));
+    if (ZU || !$('#pwirk')) return;
+    const stand = () => [...document.querySelectorAll('#pwirk details, #pex details')],
+      auf = stand().map((d) => d.open),
+      w = gezeigt(() => planWirkung(planRechnung()));
     $('#pkz').innerHTML = planKacheln(w);
-    gezeigt(() => (ziel.innerHTML = planWirkTeil(w)));
-    ziel.querySelectorAll('details').forEach((d, i) => (d.open = auf[i]));
+    // auf breiten Bildschirmen stehen die Ex-Tage in einem eigenen Feld
+    gezeigt(() => {
+      $('#pwirk').innerHTML = $('#pex') ? planTabelle(w) : planWirkTeil(w);
+      if ($('#pex')) $('#pex').innerHTML = planExTeil(w);
+    });
+    stand().forEach((d, i) => (d.open = auf[i]));
   });
 }
-V.plan = () => {
-  const R = planRechnung(),
-    leerer = !PLAN.l.length && !PLAN.geld;
-  return `<section class="ganz"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">Umschichten ausprobieren</h1><p style="margin-top:8px">Nur zum Durchspielen: Dein Depot und Airtable bleiben unverändert.</p>
-  <div class="drei-knopf"><button class="b" data-a="pgeld">Neues Geld</button><button class="b" data-a="pneu" data-v="v">Verkauf</button><button class="b" data-a="pneu" data-v="k">Kauf</button></div>${szLeiste()}</section>
-  ${
-    leerer
-      ? '<section class="ganz"><p class="mu">Trag ein, wie viel Geld du neu anlegen oder welche Aktie du verkaufen willst. Danach wählst du, was du dafür kaufst.</p></section>'
-      : `<section><h2>Deine Schritte</h2>${PLAN.geld ? `<button class="zeile wahl" data-a="pgeld"><span>Neues Geld</span><b>${VE(PLAN.geld)}</b></button>` : ''}${[
-          'v',
-          'k',
-        ]
-          .map((art) =>
-            R.gut
-              .filter((x) => x.art === art)
-              .map((x) => planZeile(x))
-              .join(''),
-          )
-          .join(
-            '',
-          )}${R.leer.map((x) => planZeile(x, planKurs(x) > 0 ? `${prozentText(x.p)} vom Geld, das reicht nicht für ein Stück` : 'Kurs fehlt, zählt nicht mit')).join('')}${R.schlecht.map((x) => planZeile(x, 'passt nicht mehr zu deinem Bestand und zählt nicht mit')).join('')}
+const planKnoepfe =
+  '<div class="drei-knopf"><button class="b" data-a="pgeld">Neues Geld</button><button class="b" data-a="pneu" data-v="v">Verkauf</button><button class="b" data-a="pneu" data-v="k">Kauf</button></div>';
+const planFuss = (R) =>
+  `<section class="ganz"><p class="mu">${kursText()}. Dividenden für ${R.nj} sind zum Teil geschätzt.</p></section>`;
+// Die eingetragenen Schritte und darunter die Abrechnung
+function planSchritteTeil(R) {
+  const art = (a) =>
+    R.gut
+      .filter((x) => x.art === a)
+      .map((x) => planZeile(x))
+      .join('');
+  return `${PLAN.geld ? `<button class="zeile wahl" data-a="pgeld"><span>Neues Geld</span><b>${VE(PLAN.geld)}</b></button>` : ''}${art('v')}${art('k')}${R.leer.map((x) => planZeile(x, planKurs(x) > 0 ? `${prozentText(x.p)} vom Geld, das reicht nicht für ein Stück` : 'Kurs fehlt, zählt nicht mit')).join('')}${R.schlecht.map((x) => planZeile(x, 'passt nicht mehr zu deinem Bestand und zählt nicht mit')).join('')}
   ${bloecke([
     PLAN.geld > 0 && ['Neues Geld', eur(PLAN.geld, 0)],
     R.erloes > 0 && ['Erlös aus Verkäufen', eur(R.erloes, 0)],
     Math.abs(R.steuer) >= 0.5 && ['Steuern auf Verkäufe', VE(-R.steuer), 'farbig'],
     R.kaeufe > 0 && ['Käufe', VE(-R.kaeufe)],
     [R.rest < -0.5 ? 'Es fehlen' : 'Noch übrig', eur(Math.abs(R.rest) < 0.5 ? 0 : Math.abs(R.rest), 0), 'summe'],
-  ])}${prozentTeil(R)}${ausgleichTeil(R)}<button class="b" data-a="pleer" style="margin-top:12px">Alles zurücksetzen</button></section>
+  ])}${prozentTeil(R)}${ausgleichTeil(R)}<button class="b" data-a="pleer" style="margin-top:12px">Alles zurücksetzen</button>`;
+}
+V.plan = () => {
+  const R = planRechnung();
+  if (LAGE.breit && !planLeer()) return planBreit(R);
+  return `<section class="ganz"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">Umschichten ausprobieren</h1><p style="margin-top:8px">Nur zum Durchspielen: Dein Depot und Airtable bleiben unverändert.</p>
+  ${planKnoepfe}${szLeiste()}</section>
+  ${
+    planLeer()
+      ? '<section class="ganz"><p class="mu">Trag ein, wie viel Geld du neu anlegen oder welche Aktie du verkaufen willst. Danach wählst du, was du dafür kaufst.</p></section>'
+      : `<section><h2>Deine Schritte</h2>${planSchritteTeil(R)}</section>
   ${R.gut.length ? planMonatsTeil(R) + planErgebnis(R) + planVerteilung(R) : ''}
-  <section class="ganz"><p class="mu">${kursText()}. Dividenden für ${R.nj} sind zum Teil geschätzt.</p></section>`
+  ${planFuss(R)}`
   }`;
 };
+// Tablet und Desktop: die wichtigsten Zahlen oben, sie bleiben beim Scrollen stehen. Darunter in drei Schritten von links nach rechts, dann die Einzelheiten.
+function planBreit(R) {
+  const w = R.gut.length ? planWirkung(R) : null,
+    feld = bnWort(),
+    ren = (B) => (B.wert ? PZ(B[feld] / B.wert) : '–');
+  let n = 0;
+  const schritt = (titel, h) => `<section><h2><i>${++n}</i>${titel}</h2>${h}</section>`;
+  return `<section class="ganz plankopf"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><div><h1>Umschichten ausprobieren</h1><p class="mu">Nur zum Durchspielen: Dein Depot und Airtable bleiben unverändert.</p></div>${szLeiste()}</section>
+  ${
+    w
+      ? `<div class="ganz planband"><div class="kz"><div id="pkz" class="kz">${planKacheln(w)}</div><div>Dividendenrendite<b>${ren(R.nach)}</b></div><div>${R.rest < -0.5 ? 'Es fehlen' : 'Noch übrig'}<b>${eur(Math.abs(R.rest) < 0.5 ? 0 : Math.abs(R.rest), 0)}</b></div></div>${bn()}</div>`
+      : ''
+  }
+  <div class="ganz plangitter" style="--sp:${LAGE.spalten.length}">${schritt('Was du änderst', planKnoepfe + planSchritteTeil(R))}${R.kaeufe ? schritt('Wann du kaufst', planRegler(R)) : ''}${
+    w
+      ? `${schritt('Was herauskommt', `<div id="pwirk">${planTabelle(w)}</div><h3>Alles umgesetzt, ganzes Jahr ${R.nj}</h3>${planVergleich(R)}`)}${w.aktien.length ? `<section id="pex">${planExTeil(w)}</section>` : ''}${planVerteilung(R)}`
+      : ''
+  }</div>${planFuss(R)}`;
+}
 
 // ---- Eingabe ----
 let PF = null;
