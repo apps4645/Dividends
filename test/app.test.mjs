@@ -1790,11 +1790,7 @@ test('Vergleich mit dem Index: netto zahlt auch der Index laufende Steuern, brut
   );
   const v = () => x("(()=>{const q=vergleich(['DE1'])[0];return {v:q.v,ges:q.ges,jahr:q.jahr}})()");
   const brutto = v();
-  nah(
-    brutto.v,
-    4500 * (100 / x("standAm(INDEX[0].l,TAG('2025-01-02'))")) -
-      (800 * 150) / x("standAm(INDEX[0].l,TAG('2026-03-02'))"),
-  );
+  nah(brutto.v, (3000 * 150) / x("standAm(INDEX[0].l,TAG('2025-01-02'))"));
   x('S.netto=true');
   const netto = v(),
     q = x("indexVerkauf(INDEX[0],fluss(['DE1'],grundlage()))");
@@ -1807,7 +1803,9 @@ test('Vergleich mit dem Index: netto zahlt auch der Index laufende Steuern, brut
 
 test('Gedachter Verkauf: Dividenden mit vergangenem Ex-Tag zählen mit, auch wenn sie erst noch kommen', () => {
   const x = mitDepot('2026-08-01');
-  x("S.netto=true;E.frei=0;WERTE.DE1.z=[['2026-07-30','2026-08-20',1,'','€'],['2026-08-10','2026-08-25',9,'','€']]");
+  x(
+    "S.netto=true;E.frei=0;WERTE.DE1.tag='2026-07-31';WERTE.DE1.z=[['2026-07-30','2026-08-20',1,'','€'],['2026-08-10','2026-08-25',9,'','€']]",
+  );
   const p = x("probeVerkauf('DE1')"),
     netto = 100 * 0.73625;
   nah(p.offen, netto);
