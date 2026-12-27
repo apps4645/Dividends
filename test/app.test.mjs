@@ -655,3 +655,12 @@ test('Unterjährig gekauft: nur erhaltene Dividenden und Kursgewinne ab dem Kauf
   x("S.bezug='kauf'");
   assert.match(x('V.depot(alle())'), /Im Schnitt <b>26,7/);
 });
+
+test('Reiter Depot: Depotwert und Einsatz stehen oben, egal welches Jahr gewählt ist', () => {
+  const x = mitDepot('2026-08-01');
+  x("K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'}];S.tab='depot'");
+  for (const jahr of [2025, 2026, 2027]) {
+    x(`S.jahr=${jahr}`);
+    assert.match(x('V.depot(alle())'), /class="gross">5\.000.€<.*3\.000.€ eingesetzt, plus 2\.000.€/s);
+  }
+});
