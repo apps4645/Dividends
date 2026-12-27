@@ -88,18 +88,19 @@ function aufteilen(l, W, H) {
   }
   return R;
 }
-// Schrift des Betrags in einer Kachel. Auf einem Handy bleiben rund 86 % der gedachten Breite, davon gehen Rand und Rahmen ab.
+// Schrift des Betrags in einer Kachel. Auf einem Handy bleiben rund 86 % der gedachten Breite, davon gehen Rand und Rahmen ab. Auf dem Tablet stimmt die Breite genau.
+const riesig = (w, h) => LAGE.breit && w > 230 && h > 150;
 function betragSchrift({ q, w, h }) {
   const eng = w < 84 || h < 52,
-    platz = w * 0.86 - (eng ? 14 : 22);
+    platz = w * (LAGE.breit ? 1 : 0.86) - (eng ? 14 : 22);
   return Math.min(
-    w > 150 && h > 95 ? 32 : w > 92 && h > 66 ? 20 : 15,
+    riesig(w, h) ? 46 : w > 150 && h > 95 ? 32 : w > 92 && h > 66 ? 20 : 15,
     platz / (q.f(q.v).length * 0.57),
     eng ? h / 3.2 : 99,
   );
 }
-// Kacheln in einem gedachten Feld von 350 px Breite. Jede zeigt ihren Betrag. Die kleinsten kommen so lange unter „Weitere“, bis er überall lesbar hineinpasst.
-function kacheln(l, H, W = 350) {
+// Kacheln in einem Feld der Breite W, auf dem Handy gedachte 350 px. Jede zeigt ihren Betrag. Die kleinsten kommen so lange unter „Weitere“, bis er überall lesbar hineinpasst.
+function kacheln(l, H, W = bildBreite()) {
   l = l.filter((q) => q.v > 0).sort((a, b) => b.v - a.v);
   if (!l.length) return '<p class="mu">Hier gibt es noch nichts zu zeigen.</p>';
   let R = aufteilen(l, W, H);
@@ -132,12 +133,12 @@ function kacheln(l, H, W = 350) {
   const rest = R.find((k) => k.q.klein);
   if (rest) RESTE.push(rest.q);
   return `<div class="ks" style="height:${H}px">${R.map(({ q, x, y, w, h }) => {
-    const gr = w > 150 && h > 95 ? 2 : w > 92 && h > 66 ? 1 : 0,
+    const gr = riesig(w, h) ? 3 : w > 150 && h > 95 ? 2 : w > 92 && h > 66 ? 1 : 0,
       eng = w < 84 || h < 52,
       n = q.f(q.v),
       // lange Wörter wie „Telekommunikation“ kleiner setzen, bis sie in die Zeile passen
       wort = Math.max(...q.n.split(/[\s-]/).map((t) => t.length)),
-      fs = Math.max(10, Math.min(eng ? 11 : [12.5, 15, 19][gr], (w * 0.88 - (eng ? 10 : 20)) / (wort * 0.55))),
+      fs = Math.max(10, Math.min(eng ? 11 : [12.5, 15, 19, 24][gr], (w * 0.88 - (eng ? 10 : 20)) / (wort * 0.55))),
       fa = Math.max(9, betragSchrift({ q, w, h })),
       streifen = q.teile && h > 80,
       zeilen = Math.max(1, Math.floor((h - 22 - fa * 1.15 - (streifen ? 14 : 0)) / (fs * 1.12))),
@@ -190,6 +191,13 @@ const stapel = (l, mx, H) => {
     : '';
 };
 
+// Monate untereinander, auf breiten Bildschirmen in zwei oder drei Zeitleisten nebeneinander
+const jeSpalte = (l) => {
+  if (!LAGE.breit) return l.join('');
+  const je = LAGE.seite ? 4 : 6;
+  return `<div class="leisten">${Array.from({ length: 12 / je }, (_, i) => `<div>${l.slice(i * je, (i + 1) * je).join('')}</div>`).join('')}</div>`;
+};
+
 // ---- Ansichten ----
 const V = {
   start(A) {
@@ -213,7 +221,7 @@ const V = {
       z: `data-a="det" data-v="dw|${esc(id)}"`,
       f: (v) => eur(v, 0),
     })),
-    gesamt() ? 640 : 520,
+    LAGE.breit ? Math.min(680, Math.max(440, LAGE.hoch - 250)) : gesamt() ? 640 : 520,
   )}</section>
   <section><h2>Kommt als Nächstes</h2>${n.map((z) => zz(z, 1)).join('') || '<p class="mu">Nichts in Sicht.</p>'}</section>
   ${newsTeil()}
@@ -227,16 +235,18 @@ const V = {
         `<button data-a="jahr" data-v="${S.jahr + n}" aria-label="${w}" ${S.jahr + n < J0 || S.jahr + n > J1 ? 'disabled' : ''}>${t}</button>`;
     return `<section class="ganz"><div class="fl"><h1>Kalender</h1><div class="jw" role="group" aria-label="Jahr">${pf(-1, '‹', 'Ein Jahr zurück')}<b>${S.jahr}</b>${pf(1, '›', 'Ein Jahr vor')}</div></div>
   <div class="fl" style="margin-top:10px"><div class="gross">${eur(sum(L), 0)}</div>${bn()}</div></section>
-  <section class="ganz zl">${M.map((m, i) => {
-    const l = imMonat(L, i + 1),
-      jetzt = heute.startsWith(`${S.jahr}-${String(i + 1).padStart(2, '0')}`);
-    return `<div class="zm" id="m${i + 1}"><button class="zk" data-a="det" data-v="mo|${i + 1}" aria-label="${m} ansehen"><b>${m.slice(0, 3)}</b><span>${l.length}-mal</span>${jetzt ? '<em>jetzt</em>' : ''}</button><div><button class="zs" data-a="det" data-v="mo|${i + 1}">${l.length ? eur(sum(l), 0) : 'keine Zahlung'}</button><div class="zf">${l
-      .map(
-        (z) =>
-          `<button class="${z.st === 'est' ? 'ges' : ''}${z.v > mx * 0.4 ? ' gr' : ''}" data-a="det" data-v="dw|${esc(z.id)}" style="flex-grow:${Math.max(1, Math.round((z.v / mx) * 24))}${fb(z.id)}"><span>${+z.pay.slice(8)}. ${esc(holeWert(z.id).n)}</span><b>${eur(z.v, 0)}</b></button>`,
-      )
-      .join('')}</div></div></div>`;
-  }).join('')}<div>${legende()}</div></section>`;
+  <section class="ganz zl">${jeSpalte(
+    M.map((m, i) => {
+      const l = imMonat(L, i + 1),
+        jetzt = heute.startsWith(`${S.jahr}-${String(i + 1).padStart(2, '0')}`);
+      return `<div class="zm" id="m${i + 1}"><button class="zk" data-a="det" data-v="mo|${i + 1}" aria-label="${m} ansehen"><b>${m.slice(0, 3)}</b><span>${l.length}-mal</span>${jetzt ? '<em>jetzt</em>' : ''}</button><div><button class="zs" data-a="det" data-v="mo|${i + 1}">${l.length ? eur(sum(l), 0) : 'keine Zahlung'}</button><div class="zf">${l
+        .map(
+          (z) =>
+            `<button class="${z.st === 'est' ? 'ges' : ''}${z.v > mx * 0.4 ? ' gr' : ''}" data-a="det" data-v="dw|${esc(z.id)}" style="flex-grow:${Math.max(1, Math.round((z.v / mx) * 24))}${fb(z.id)}"><span>${+z.pay.slice(8)}. ${esc(holeWert(z.id).n)}</span><b>${eur(z.v, 0)}</b></button>`,
+        )
+        .join('')}</div></div></div>`;
+    }),
+  )}<div>${legende()}</div></section>`;
   },
   depot(A) {
     const P = aktiv().map((id) => pos(id)),

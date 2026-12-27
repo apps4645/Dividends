@@ -32,9 +32,11 @@ const paReihe = (pa, l) => [
   pa == null ? 'ab einem Jahr' : VZ(pa),
 ];
 const JAHRE = () => Array.from({ length: J1 - J0 + 1 }, (_, i) => J0 + i);
+const wischen = (Y, je, ganz) =>
+  Y.length > 5 && !passt(Y.length, je, ganz) ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : '';
 // Säulen je Jahr mit den Jahreszahlen darunter, frühere Jahre erreicht man durch Wischen
 const jahrSaeulen = (saeulen, Y = JAHRE()) =>
-  `<div class="roll ende" tabindex="0" aria-label="Säulen je Jahr"><div class="sb">${saeulen.join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}</span>`).join('')}</div></div>${legende()}${Y.length > 5 ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : ''}`;
+  `<div class="roll ende" tabindex="0" aria-label="Säulen je Jahr"><div class="sb">${saeulen.join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}</span>`).join('')}</div></div>${legende()}${wischen(Y, 49)}`;
 // „Gesamt“ zählt alles vom ersten Kauf bis heute. Kalender und Aktienseite zeigen immer ein Jahr.
 const gesamt = () => S.gesamt && ['start', 'analyse', 'depot'].includes(S.tab);
 const imZeitraum = (A) => A.filter((z) => (gesamt() ? z.st === 'paid' : z.pay.startsWith(S.jahr)));
@@ -64,9 +66,9 @@ Object.assign(V, {
       dieses = Math.min(J1, Math.max(J0, DIESES)),
       v = sum(G[dieses - J0]),
       x = sum(G[J1 - J0]);
-    return `<section><div class="fl"><div><h1>${eur(x, 0)} im Jahr ${J1}</h1><p>${dieses === J1 ? 'Weiter reichen die Schätzungen noch nicht.' : `${dieses} sind es ${eur(v, 0)}.`}</p></div>${bn()}</div></section>
-  <section>${wachstumBild(A, Y)}</section>
-  <section><h2>Je Wert</h2><div class="roll ende" tabindex="0" aria-label="Dividenden je Wert und Jahr"><div class="sbx"><b style="display:contents">${Y.map((y) => `<span>${y}</span>`).join('')}</b></div>${ids()
+    return `<section${LAGE.breit ? ' class="ganz"' : ''}><div class="fl"><div><h1>${eur(x, 0)} im Jahr ${J1}</h1><p>${dieses === J1 ? 'Weiter reichen die Schätzungen noch nicht.' : `${dieses} sind es ${eur(v, 0)}.`}</p></div>${bn()}</div></section>
+  <section${LAGE.breit ? ' class="ganz"' : ''}>${wachstumBild(A, Y, 1)}</section>
+  <section${LAGE.breit ? ' class="ganz jewert"' : ''}><h2>Je Wert</h2><div class="roll ende" tabindex="0" aria-label="Dividenden je Wert und Jahr"><div class="sbx"><b style="display:contents">${Y.map((y) => `<span>${y}</span>`).join('')}</b></div>${ids()
     .filter((id) => A.some((z) => z.id === id))
     .map(
       (id) =>
@@ -107,19 +109,20 @@ Object.assign(V, {
   },
 });
 // ---- Analyse der Dividenden, ein Abschnitt je Funktion ----
-// Säulen je Jahr, darüber Pfeile mit der Veränderung zum Vorjahr. A sind alle Zahlungen, auch erwartete, Y die Jahre.
-function wachstumBild(A, Y) {
+// Säulen je Jahr, darüber Pfeile mit der Veränderung zum Vorjahr. A sind alle Zahlungen, auch erwartete, Y die Jahre, ganz: über alle Spalten.
+function wachstumBild(A, Y, ganz) {
   const dieses = DIESES,
-    BREIT = 71,
-    HOCH = 256,
+    BREIT = passt(Y.length, 60, ganz) ? Math.floor(bildBreite(ganz) / Y.length) : 71,
+    SAEULE = LAGE.breit && ganz ? 230 : 150,
+    HOCH = SAEULE + 106,
     je = Y.map((y) => imJahr(A, y)),
     v = je.map((l) => sum(l)),
     mx = Math.max(1, ...v),
-    saeule = je.map((l) => stapel(l, mx, 150)),
+    saeule = je.map((l) => stapel(l, mx, SAEULE)),
     wuchs = v.map((x, i) => (i && v[i - 1] > 0 && x > 0 ? x / v[i - 1] - 1 : null)),
     // Mitte jeder Säule und Oberkante ihrer Beschriftung
     mitte = (i) => i * BREIT + BREIT / 2,
-    oben = v.map((x) => HOCH - (x / mx) * 150 - 24);
+    oben = v.map((x) => HOCH - (x / mx) * SAEULE - 24);
   const pfeil = (w, i) => {
     if (w == null) return '';
     const a = mitte(i - 1) + 9,
@@ -136,7 +139,7 @@ function wachstumBild(A, Y) {
     kommend = Y.filter((y) => y > dieses),
     prognose = kommend.length > 0;
   return `<p class="les">Die Pfeile zeigen die Veränderung zum Vorjahr, ${bnWort()}.${offen > 0 ? ` In ${dieses} sind ${eur(offen, 0)} enthalten, die noch kommen.` : ''}${prognose ? ` ${kommend.join(' und ')} ${kommend.length > 1 ? 'sind Prognosen' : 'ist eine Prognose'} mit deinen heutigen Stückzahlen.` : ''}</p>
-  <div class="roll ende" tabindex="0" aria-label="Dividenden je Jahr"><div class="wt" style="width:${Y.length * BREIT}px"><svg viewBox="0 0 ${Y.length * BREIT} ${HOCH}" width="${Y.length * BREIT}" height="${HOCH}" aria-hidden="true">${wuchs.map(pfeil).join('')}</svg><div class="sb" style="height:${HOCH}px">${Y.map(knopf).join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}${y > dieses ? '<br>Prognose' : ''}</span>`).join('')}</div></div></div>${prognose ? legende() : ''}${Y.length > 5 ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : ''}`;
+  <div class="roll ende" tabindex="0" aria-label="Dividenden je Jahr"><div class="wt" style="width:${Y.length * BREIT}px${BREIT === 71 ? '' : `;--jahr:${BREIT - 7}px`}"><svg viewBox="0 0 ${Y.length * BREIT} ${HOCH}" width="${Y.length * BREIT}" height="${HOCH}" aria-hidden="true">${wuchs.map(pfeil).join('')}</svg><div class="sb" style="height:${HOCH}px">${Y.map(knopf).join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}${y > dieses ? '<br>Prognose' : ''}</span>`).join('')}</div></div></div>${prognose ? legende() : ''}${wischen(Y, 60, ganz)}`;
 }
 const wachstumTeil = (A) =>
   `<section><h2>Wie viel kam in welchem Jahr?</h2>${wachstumBild(
@@ -209,11 +212,12 @@ function verlaufTeil(L, VJ, hat) {
     k0 = lauf(VJ),
     km = S.km ?? (J === DIESES ? +heute.slice(5, 7) - 1 : 11),
     kx = Math.max(1, k1[11], hat ? k0[11] : 0);
-  const X = (i) => 8 + i * (334 / 11),
+  const B = bildBreite(),
+    X = (i) => 8 + i * ((B - 16) / 11),
     Yk = (v) => 170 - (v / kx) * 150,
     linie = (k) => k.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Yk(v).toFixed(1)).join('');
   const bild = [
-    '<path d="M0 170H350" stroke="var(--rand)" stroke-width="1.5"/>',
+    `<path d="M0 170H${B}" stroke="var(--rand)" stroke-width="1.5"/>`,
     hat && `<path d="${linie(k0)}" fill="none" stroke="var(--grau)" stroke-width="2" stroke-dasharray="5 4"/>`,
     `<path d="${linie(k1)}" fill="none" stroke="var(--akz)" stroke-width="2.5" stroke-linejoin="round"/>`,
     `<path d="M${X(km)} 12V170" stroke="var(--ann)" stroke-width="1.5"/>`,
@@ -221,11 +225,11 @@ function verlaufTeil(L, VJ, hat) {
     `<circle cx="${X(km)}" cy="${Yk(k1[km])}" r="5" fill="var(--akz)" stroke="var(--bg)" stroke-width="2"/>`,
     ...M.map(
       (m, i) =>
-        `<text x="${X(i)}" y="190" text-anchor="middle">${m[0]}</text><rect data-a="km" data-v="${i}" x="${X(i) - 15}" y="0" width="30" height="196" fill="transparent" style="cursor:pointer"/>`,
+        `<text x="${X(i)}" y="190" text-anchor="middle">${m[0]}</text><rect data-a="km" data-v="${i}" x="${X(i) - (B - 16) / 22}" y="0" width="${(B - 16) / 11}" height="196" fill="transparent" style="cursor:pointer"/>`,
     ),
   ];
   return `<section><h2>Wie läuft das Jahr?</h2><p class="les">Bis Ende ${M[km]}: <b>${eur(k1[km], 0)}</b>${hat ? `, ein Jahr zuvor ${eur(k0[km], 0)}` : ''}. Tippe auf einen Monat.</p>
-  <svg class="ku" viewBox="0 0 350 196" role="img" aria-label="Aufgelaufene Dividenden ${J}: ${eur(k1[11], 0)} bis Dezember${hat ? `, Vorjahr ${eur(k0[11], 0)}` : ''}">${bild.filter(Boolean).join('')}</svg>
+  <svg class="ku" viewBox="0 0 ${B} 196" role="img" aria-label="Aufgelaufene Dividenden ${J}: ${eur(k1[11], 0)} bis Dezember${hat ? `, Vorjahr ${eur(k0[11], 0)}` : ''}">${bild.filter(Boolean).join('')}</svg>
   <div class="leg"><span><i style="background:var(--akz);height:4px"></i>${J}</span>${hat ? `<span><i style="height:0;border-radius:0;border-top:2px dashed var(--grau)"></i>${J - 1}</span>` : ''}</div><button class="b" data-a="det" data-v="bis|${km}" style="margin-top:12px">Bis ${M[km]} aufschlüsseln</button></section>`;
 }
 const woherTeil = (P) => `<section><h2>Woher kommt das Geld?</h2>${wahl(
@@ -275,6 +279,7 @@ function zeig() {
   gezeigt(zeichne);
 }
 function zeichne() {
+  einmessen();
   RESTE = [];
   const A = alle(),
     alt = nochGeschaetzt(A),
@@ -319,9 +324,10 @@ function zeichne() {
   ]
     .map(
       ([k, n]) =>
-        `<button data-a="tab" data-v="${k}" ${k === S.tab || (k === 'depot' && ['wert', 'bericht', 'plan', 'suche'].includes(S.tab)) || (k === 'start' && S.tab === 'news') ? 'aria-current="page"' : ''}>${n}</button>`,
+        `<button data-a="tab" data-v="${k}" ${k === S.tab || (k === 'depot' && ['wert', 'bericht', 'plan', 'suche'].includes(S.tab)) || (k === 'start' && S.tab === 'news') ? 'aria-current="page"' : ''}>${zeichenFuer(k)}${n}</button>`,
     )
     .join('');
+  verteilen();
   // gewähltes Jahr in die Mitte, Säulen auf die neuesten Jahre
   document.querySelectorAll('#m .roll').forEach((e) => {
     const b = e.querySelector(`[data-a=jahr][data-v="${S.jahr}"]`) || e.querySelector('[aria-pressed=true]');

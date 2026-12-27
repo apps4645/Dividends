@@ -23,6 +23,7 @@ export function app(heute = '2026-06-15') {
   for (const d of [
     'daten',
     'rechnen',
+    'geraet',
     'mosaik',
     'ansichten',
     'aktie',

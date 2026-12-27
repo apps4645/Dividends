@@ -310,7 +310,7 @@ label.f select {
   line-height: 1.2;
 }
 @media (min-width: 860px) {
-  .dk {
+  :root:not(.breit, .schmal) .dk {
     grid-template-columns: repeat(4, 1fr);
   }
 }
@@ -427,7 +427,7 @@ label.f select {
 }
 .roll .wt .sb > button,
 .roll .wt .sbx span {
-  flex: 0 0 64px;
+  flex: 0 0 var(--jahr, 64px);
   margin: 0 3.5px;
 }
 .roll .wt .sb,
@@ -508,7 +508,7 @@ button.zeile.wahl {
   grid-template-columns: repeat(3, 1fr);
 }
 @media (min-width: 860px) {
-  .dreier .jahre {
+  :root:not(.breit, .schmal) .dreier .jahre {
     grid-template-columns: repeat(6, 1fr);
   }
 }
@@ -689,7 +689,7 @@ button.zeile.wahl {
   gap: 8px;
 }
 @media (min-width: 860px) {
-  .treppen {
+  :root:not(.breit, .schmal) .treppen {
     grid-template-columns: repeat(4, 1fr);
   }
 }

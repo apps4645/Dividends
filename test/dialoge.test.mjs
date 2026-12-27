@@ -136,6 +136,19 @@ async function pruefungen() {
   pruef('Plan hat zwei Schritte', PLAN.l.length === 2 && /Noch übrig/.test(q('#m').textContent));
   pruef('Depot unverändert', JSON.stringify(K) === echt);
 
+  // Ansicht umstellen: Klick in den Einstellungen, die Abschnitte stehen danach in Spalten oder untereinander
+  const wurzel = document.documentElement,
+    waehle = (v) => (einst(), q(`#d [data-a=ansicht][data-v=${v}]`).click());
+  S.tab = 'start';
+  waehle('tablet');
+  pruef('Ansicht Tablet', wurzel.classList.contains('breit') && q('#m .spalten').children.length === 2);
+  pruef('Ansicht gemerkt', JSON.parse(localStorage.getItem('dividenden-v1')).E.ansicht === 'tablet');
+  pruef('Hinweis zur Ansicht', d.open && /„Tablet“/.test(q('#eans').textContent));
+  waehle('mobil');
+  pruef('Ansicht Mobil', !wurzel.classList.contains('breit') && !q('#m .spalten'));
+  waehle('auto');
+  d.close();
+
   // Detailfenster öffnen und schließen
   S.tab = 'start';
   zeig();

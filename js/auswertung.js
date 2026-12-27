@@ -81,7 +81,7 @@ const verkauftTeil = () => {
     }));
   l.sort((a, b) => (a.d < b.d ? 1 : -1));
   return l.length
-    ? `<section class="ganz"><h2>Verkauft</h2>${l.map((q) => `<button class="zeile" data-a="wert" data-v="${esc(q.id)}"><span><b>${pkt(q.id)}${esc(q.w.n)}</b><br><span class="mu">verkauft am ${dat(q.d, 1)}</span></span><span style="text-align:right"><b>${q.e ? VE(q.e.ges) : 'offen'}</b><br><span class="mu">${q.von ? `zählt bei ${esc(holeWert(q.von).n)}` : q.e ? VZ(q.e.pz) : 'Kaufkurs fehlt'}</span></span></button>`).join('')}<p class="mu">Kursgewinn und Dividenden ${bnWort()} zusammen. Sie zählen nicht zum Depotwert.</p></section>`
+    ? `<section class="ganz"><h2>Verkauft</h2>${zweier(l.map((q) => `<button class="zeile" data-a="wert" data-v="${esc(q.id)}"><span><b>${pkt(q.id)}${esc(q.w.n)}</b><br><span class="mu">verkauft am ${dat(q.d, 1)}</span></span><span style="text-align:right"><b>${q.e ? VE(q.e.ges) : 'offen'}</b><br><span class="mu">${q.von ? `zählt bei ${esc(holeWert(q.von).n)}` : q.e ? VZ(q.e.pz) : 'Kaufkurs fehlt'}</span></span></button>`).join(''))}<p class="mu">Kursgewinn und Dividenden ${bnWort()} zusammen. Sie zählen nicht zum Depotwert.</p></section>`
     : '';
 };
 // ---- Analyse des Depots, ein Abschnitt je Funktion ----

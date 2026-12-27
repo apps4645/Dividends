@@ -217,7 +217,14 @@ function einst() {
   <h2>Airtable</h2><div style="display:grid;gap:8px"><button type="button" class="b" data-a="aktu">Daten aktualisieren</button><p class="mu" id="est">${stand()}</p><button type="button" class="b" data-a="pruef">Verbindung prüfen</button><div class="pruef" id="erg" role="status"></div></div>
   <label class="f">Airtable-Schlüssel<input id="eto" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(TOKEN)}"></label>
   <h2>Aussehen</h2>
-  <div><b>Farben</b>${wahl(
+  <div><b>Ansicht</b>${wahl(
+    'ansicht',
+    'Ansicht',
+    GERAETE[E.ansicht] ? E.ansicht : 'auto',
+    [['auto', 'Auto'], ...Object.entries(GERAETE)],
+    'margin-top:6px',
+  )}<p class="mu" id="eans" style="margin-top:8px">${ansichtText()}</p></div>
+  <div style="margin-top:14px"><b>Farben</b>${wahl(
     'modus',
     'Farben',
     E.modus,

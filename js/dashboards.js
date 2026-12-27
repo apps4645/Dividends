@@ -143,23 +143,26 @@ function dashGeld(A) {
     mx = Math.max(...P.map((p) => p[1])) * 1.06,
     t0 = TAG(P[0][0]),
     t1 = TAG(P.at(-1)[0]),
-    X = (t) => +(((TAG(t) - t0) / (t1 - t0 || 1)) * 350).toFixed(1),
-    Yk = (v) => +(220 - (v / mx) * 205).toFixed(1),
+    B = bildBreite(),
+    // Höhe der Grundlinie
+    U = LAGE.breit ? 340 : 220,
+    X = (t) => +(((TAG(t) - t0) / (t1 - t0 || 1)) * B).toFixed(1),
+    Yk = (v) => +(U - (v / mx) * (U - 15)).toFixed(1),
     linie = (l) => l.map(([t, v], i) => `${i ? 'L' : 'M'}${X(t)} ${Yk(v)}`).join(''),
     kommt = P.filter(([t]) => t >= heute),
     marken = [];
   for (let s = stufe; s <= mx; s += stufe) marken.push(s);
   const erreicht = marken.map((s) => [s, da.find((p) => p[1] >= s)?.[0]]).filter((q) => q[1]);
   const jahre_ = JAHRE().filter((y) => `${y}-07-01` >= P[0][0]),
-    schritt = Math.ceil(jahre_.length / 6);
+    schritt = Math.ceil(jahre_.length / (LAGE.breit ? 12 : 6));
   const bild = [
     ...marken.map(
-      (s) => `<path d="M0 ${Yk(s)}H350" stroke="var(--ln)"/><text x="0" y="${Yk(s) - 5}">${eur(s, 0)}</text>`,
+      (s) => `<path d="M0 ${Yk(s)}H${B}" stroke="var(--ln)"/><text x="0" y="${Yk(s) - 5}">${eur(s, 0)}</text>`,
     ),
-    `<path d="${linie(da)}L${X(heute)} 220L0 220Z" fill="var(--akz)" fill-opacity=".16"/>`,
+    `<path d="${linie(da)}L${X(heute)} ${U}L0 ${U}Z" fill="var(--akz)" fill-opacity=".16"/>`,
     `<path d="${linie(da)}" fill="none" stroke="var(--akz)" stroke-width="3" stroke-linejoin="round"/>`,
     `<path d="${linie(kommt)}" fill="none" stroke="var(--akz)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/>`,
-    '<path d="M0 220H350" stroke="var(--rand)" stroke-width="1.5"/>',
+    `<path d="M0 ${U}H${B}" stroke="var(--rand)" stroke-width="1.5"/>`,
     ...erreicht
       .slice(-3)
       .map(
@@ -168,7 +171,10 @@ function dashGeld(A) {
       ),
     ...jahre_
       .filter((y, i) => (jahre_.length - 1 - i) % schritt === 0)
-      .map((y) => `<text x="${Math.min(334, Math.max(16, X(`${y}-07-01`)))}" y="240" text-anchor="middle">${y}</text>`),
+      .map(
+        (y) =>
+          `<text x="${Math.min(B - 16, Math.max(16, X(`${y}-07-01`)))}" y="${U + 20}" text-anchor="middle">${y}</text>`,
+      ),
   ];
   // Ziele zur Auswahl: die nächsten runden Beträge und das selbst eingetragene
   const halb = stufe / 2,
@@ -180,7 +186,7 @@ function dashGeld(A) {
     ende = P.at(-1);
   return [
     kopf,
-    `<section><svg class="ku" viewBox="0 0 350 246" role="img" aria-label="Dividenden pro Monat, ${bnWort()}: von ${eur(P[0][1], 0)} im ${monatWort(P[0][0])} auf ${eur(jetzt, 0)} heute, geschätzt ${eur(ende[1], 0)} im ${monatWort(ende[0])}">${bild.join('')}</svg><p class="mu" style="margin-top:8px">Gepunktet: geschätzt, mit deinen heutigen Stückzahlen.</p>${
+    `<section><svg class="ku" viewBox="0 0 ${B} ${U + 26}" role="img" aria-label="Dividenden pro Monat, ${bnWort()}: von ${eur(P[0][1], 0)} im ${monatWort(P[0][0])} auf ${eur(jetzt, 0)} heute, geschätzt ${eur(ende[1], 0)} im ${monatWort(ende[0])}">${bild.join('')}</svg><p class="mu" style="margin-top:8px">Gepunktet: geschätzt, mit deinen heutigen Stückzahlen.</p>${
       erreicht.length
         ? `<div class="drei meilen">${erreicht
             .slice(-3)
@@ -433,8 +439,9 @@ function dashKarte(A) {
     x0 = Math.max(0, Math.floor(Math.min(...jede.map((p) => p.ren * 100)) - 0.3)),
     x1 = Math.max(x0 + 2, Math.min(14, Math.ceil(Math.max(...jede.map((p) => p.ren * 100)) + 0.3))),
     y1 = Math.min(1.8, Math.max(1.2, Math.max(...jede.map((p) => p.aus)) + 0.08)),
-    U = 440,
-    Xk = (v) => 34 + ((Math.min(v, x1 - 0.4) - x0) / (x1 - x0)) * 316,
+    B = bildBreite(),
+    U = LAGE.breit ? 500 : 440,
+    Xk = (v) => 34 + ((Math.min(v, x1 - 0.4) - x0) / (x1 - x0)) * (B - 34),
     Yk = (v) => U - (Math.min(v, y1 - 0.09) / y1) * (U - 4),
     hundert = Yk(1),
     name = (p) =>
@@ -447,9 +454,9 @@ function dashKarte(A) {
         n: name(p),
         x: Xk(p.ren * 100),
         y: Yk(p.aus),
-        r: Math.max(5, Math.sqrt(p.div / P[0].div) * 20),
+        r: Math.max(5, Math.sqrt(p.div / P[0].div) * (LAGE.breit ? 28 : 20)),
       })),
-      350,
+      B,
       U,
       [[34, 4, 245, 26]],
     ),
@@ -458,12 +465,12 @@ function dashKarte(A) {
     w = holeWert(wid),
     jetzt = L.find((p) => p.id === wid),
     weg = jede.filter((p) => p.id === wid),
-    schritt = Math.ceil((x1 - x0) / 7),
+    schritt = Math.ceil((x1 - x0) / (LAGE.breit ? Math.floor((B - 34) / 46) : 7)),
     marken = Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i).filter((v) => v < x1 && (v - x0) % schritt === 0),
     erwartet = P.some((p) => !p.g);
   const bild = [
-    `<rect x="34" y="4" width="316" height="${hundert - 4}" rx="8" fill="var(--ann)" fill-opacity=".13"/><text x="42" y="21" style="fill:var(--ink)">zahlt mehr aus, als sie verdient</text>`,
-    `<path d="M34 ${Yk(0.5)}H350M34 ${U}H350" stroke="var(--ln)"/><path d="M34 ${hundert}H350" stroke="var(--ann)" stroke-width="2"/>`,
+    `<rect x="34" y="4" width="${B - 34}" height="${hundert - 4}" rx="8" fill="var(--ann)" fill-opacity=".13"/><text x="42" y="21" style="fill:var(--ink)">zahlt mehr aus, als sie verdient</text>`,
+    `<path d="M34 ${Yk(0.5)}H${B}M34 ${U}H${B}" stroke="var(--ln)"/><path d="M34 ${hundert}H${B}" stroke="var(--ann)" stroke-width="2"/>`,
     ...[
       [1, '100'],
       [0.5, '50'],
@@ -502,7 +509,7 @@ function dashKarte(A) {
       'Jahr',
       j,
       mit.map((y) => [y, y]),
-    )}<svg class="ku" style="margin-top:14px" viewBox="0 0 350 ${U + 26}" role="img" aria-label="Dividendenrendite und Ausschüttungsquote ${j}: ${P.map((p) => `${esc(p.w.n)} ${PZ(p.ren)} und ${quoteWort(p.aus)}`).join(', ')}">${bild.join('')}</svg><p class="mu" style="margin-top:8px">${j < DIESES ? `Aktien, die du Ende ${j} hattest, mit den Kursen von damals.` : j > DIESES ? `Prognose mit deinen heutigen Aktien und Kursen.` : 'Deine heutigen Aktien und Kurse.'}${erwartet ? ' Gerechnet mit dem erwarteten Gewinn, wo der Jahresbericht noch fehlt.' : ''}${ohne.length ? ` Nicht dabei: ${ohne.map(esc).join(', ')}. Dort kam keine Dividende, oder es fehlen Angaben für ${j}.` : ''}</p></section>`,
+    )}<svg class="ku" style="margin-top:14px" viewBox="0 0 ${B} ${U + 26}" role="img" aria-label="Dividendenrendite und Ausschüttungsquote ${j}: ${P.map((p) => `${esc(p.w.n)} ${PZ(p.ren)} und ${quoteWort(p.aus)}`).join(', ')}">${bild.join('')}</svg><p class="mu" style="margin-top:8px">${j < DIESES ? `Aktien, die du Ende ${j} hattest, mit den Kursen von damals.` : j > DIESES ? `Prognose mit deinen heutigen Aktien und Kursen.` : 'Deine heutigen Aktien und Kurse.'}${erwartet ? ' Gerechnet mit dem erwarteten Gewinn, wo der Jahresbericht noch fehlt.' : ''}${ohne.length ? ` Nicht dabei: ${ohne.map(esc).join(', ')}. Dort kam keine Dividende, oder es fehlen Angaben für ${j}.` : ''}</p></section>`,
     `<section class="abgesetzt"><h2>${pkt(wid)}${esc(w.n)} ${j}</h2>${zahlen}<p class="mu" style="margin-top:8px">Tippe auf einen Kreis, um die Aktie zu wechseln.</p>${
       weg.length > 1
         ? `<h3>Ausschüttungsquote je Jahr</h3>${quotenSaeulen(weg)}<p class="mu" style="margin-top:8px">Die Linie steht bei 100\u00a0%. Unter dem Jahr steht die Dividendenrendite.</p>`

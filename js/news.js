@@ -52,10 +52,12 @@ V.news = () => {
     tage
       .map(
         (t) =>
-          `<h3>${t === heute ? 'Heute' : dat(t, 1)}</h3>${l
-            .filter((m) => m.tag === t)
-            .map((m) => newsZeile(m, !id))
-            .join('')}`,
+          `<h3>${t === heute ? 'Heute' : dat(t, 1)}</h3>${zweier(
+            l
+              .filter((m) => m.tag === t)
+              .map((m) => newsZeile(m, !id))
+              .join(''),
+          )}`,
       )
       .join('') || '<p class="mu">Noch keine Meldungen. Sie kommen einmal am Tag frühmorgens.</p>'
   }<p class="mu" style="margin-top:16px">Schlagzeilen der letzten drei Wochen aus Google News, neu jeden Morgen. Die Auswahl läuft automatisch, einzelne Meldungen können danebenliegen.</p></section>`;

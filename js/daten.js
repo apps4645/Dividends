@@ -244,7 +244,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.26';
+const VERSION = '2.27';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;
@@ -254,7 +254,7 @@ let S = {
   wert: null,
   netto: false,
 };
-let E = { modus: 'auto', farben: {}, frei: 1000, ki: 0, ueb: false, eins: false },
+let E = { modus: 'auto', ansicht: 'auto', farben: {}, frei: 1000, ki: 0, ueb: false, eins: false },
   K = [],
   OFFEN = [],
   // Änderungen, die Airtable endgültig abgelehnt hat, als Sätze für den Hinweis in der App

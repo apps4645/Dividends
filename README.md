@@ -10,6 +10,7 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 | `js/rechnen.js`                       | Bestand, Termine, Steuern. Zeichnet nichts                        |
 | `js/ansichten.js`, `js/auswertung.js` | gemeinsame Bausteine, Analyse, Ausblick, Depotauswertung          |
 | `js/aktie.js`                         | Seite einer Aktie                                                 |
+| `js/geraet.js`                        | Ansicht für Handy, Tablet und Desktop, Aufteilung in Spalten      |
 | `js/bericht.js` | Aktienanalyse hinter dem A-Knopf, Text aus dem Feld „Analyse“ |
 | `js/mosaik.js`                        | Farben, Kacheln, Übersicht, Kalender, Depot                       |
 | `js/detail.js`, `js/detail-depot.js`  | Detailfenster und Firmenprofil, je Fenster eine Funktion          |
@@ -21,7 +22,7 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 | `js/airtable.js`                      | Speichern auf dem Gerät, Abgleich mit Airtable samt Warteschlange |
 | `js/dialoge.js`, `js/version.js`      | Kauf eintragen, Einstellungen, App-Aktualisierung                 |
 | `js/start.js`                         | Klicks und Programmstart, wird zuletzt geladen                    |
-| `css/`                                | `basis.css` für alles, `mosaik.css` für Kacheln und Kalender, `bericht.css` für die Analyse      |
+| `css/`                                | `basis.css` für alles, `mosaik.css` für Kacheln und Kalender, `bericht.css` für die Analyse, `breit.css` für Tablet und Desktop      |
 | `sw.js`                               | hält die App auf dem Gerät bereit                                 |
 | `kurse.mjs`, `news.mjs`               | tägliche Läufe bei GitHub, `hilfe.mjs` enthält das Gemeinsame     |
 
@@ -47,6 +48,12 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 - Suchbegriffe aus der App stehen in der Tabelle „Merkliste“ mit Status `offen`. Gefundene Aktien kommen in „Aktien“ und „Dividenden“, ihre ISIN in die Merkliste, dann ist der Status `gefunden`.
 - Eine gesuchte Aktie zählt nirgends im Depot mit. Mit dem ersten Kauf gehört sie zum Depot.
 - „Je eine Aktie“ rechnet nur beim Zeichnen um (`gezeigt` in `js/einzeln.js`). Speicher und Airtable behalten die echten Stückzahlen.
+
+## Handy, Tablet und Desktop
+
+- „Auto“ erkennt das Gerät, in den Einstellungen lässt sich die Ansicht fest wählen. Unter 760 Pixeln Breite gilt immer die Handy-Ansicht.
+- `einmessen` misst vor jedem Zeichnen das Fenster, `LAGE` enthält das Ergebnis. Ab 1.120 Pixeln steht die Leiste an der Seite.
+- Abschnitte ohne die Klasse `ganz` verteilt `verteilen` auf die Spalten. Bilder fragen ihre Breite mit `bildBreite` ab, damit die Schrift gleich groß bleibt.
 
 ## Ändern und veröffentlichen
 

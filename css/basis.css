@@ -155,11 +155,11 @@ main {
   gap: 26px;
 }
 @media (min-width: 860px) {
-  main {
+  :root:not(.breit, .schmal) main {
     grid-template-columns: 1fr 1fr;
     gap: 34px 48px;
   }
-  main > .ganz {
+  :root:not(.breit, .schmal) main > .ganz {
     grid-column: 1/-1;
   }
 }
@@ -186,6 +186,10 @@ nav button {
   padding: 0 10px;
 }
 .jahre button[data-a='kz'] {
+  padding: 0 4px;
+}
+.jahre button[data-a='ansicht'] {
+  flex: 1 1 auto;
   padding: 0 4px;
 }
 .jahre button[aria-pressed='true'] {
@@ -230,6 +234,10 @@ a {
 .jw10 > b {
   position: sticky;
   left: 0;
+}
+/* steht nur in der Leiste an der Seite */
+.wort {
+  display: none;
 }
 .gross {
   line-height: 1.05;
@@ -356,7 +364,7 @@ a {
   line-height: 1.2;
 }
 @media (min-width: 860px) {
-  .kz {
+  :root:not(.breit, .schmal) .kz {
     grid-template-columns: repeat(4, 1fr);
   }
 }

@@ -2,7 +2,8 @@
 // Klicks, Eingaben und Programmstart. Muss als letzte Datei geladen werden.
 
 // Im Kalender den Monat nach oben holen
-const zumMonat = (m) => $('#m' + m)?.scrollIntoView({ block: m > 1 ? 'start' : 'end' });
+// Im breiten Kalender steht meist schon alles auf dem Schirm
+const zumMonat = (m) => $('#m' + m)?.scrollIntoView({ block: LAGE.breit ? 'nearest' : m > 1 ? 'start' : 'end' });
 // Einstellung ändern, den gedrückten Knopf im offenen Fenster markieren und speichern
 const stelle = (name, v, wert) => {
   E[name] = wert;
@@ -201,6 +202,12 @@ const AK = {
     return 1;
   },
   modus: (v) => stelle('modus', v, v),
+  ansicht: (v) => {
+    stelle('ansicht', v, v);
+    zeig();
+    if ($('#eans')) $('#eans').textContent = ansichtText();
+    return 1;
+  },
 };
 // Schalter, die nur eine Auswahl merken
 for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug', 'pv', 'rang', 'dash', 'wj', 'eq', 'lk', 'mx', 'kj', 'sort'])
@@ -249,6 +256,10 @@ $('#d').addEventListener('submit', (e) => {
   merke();
   zeig();
   if (neu) holen();
+});
+// Tablet gedreht oder Fenster geändert: neu aufteilen, sobald sich die Breite ändert
+addEventListener('resize', () => {
+  if (bereit && document.documentElement.clientWidth !== LAGE.fenster) zeig();
 });
 verbinden();
 schauNeu();

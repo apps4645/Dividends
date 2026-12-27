@@ -1230,3 +1230,74 @@ test('Umschichten ausgleichen: Käufe im gleichen Verhältnis, gedeckt durch Ver
   assert.equal(x('planAusgleich(planRechnung())'), null);
   assert.ok(!x('V.plan()').includes('Käufe ausgleichen'));
 });
+
+test('Ansicht: Auto erkennt das Gerät, die eigene Wahl geht vor, schmale Fenster bleiben beim Handy', () => {
+  const x = app(),
+    g = (gewaehlt, breite, klein, finger) => x(`geraet('${gewaehlt}',${breite},${klein},${finger})`);
+  // Handy hochkant und quer, Tablet quer, hochkant und im geteilten Bildschirm, Rechner
+  assert.equal(g('auto', 390, 390, true), 'mobil');
+  assert.equal(g('auto', 915, 412, true), 'mobil');
+  assert.equal(g('auto', 1400, 876, true), 'tablet');
+  assert.equal(g('auto', 876, 876, true), 'tablet');
+  assert.equal(g('auto', 640, 876, true), 'mobil');
+  assert.equal(g('auto', 1920, 1080, false), 'desktop');
+  assert.equal(g('mobil', 1400, 876, true), 'mobil');
+  assert.equal(g('desktop', 1400, 876, true), 'desktop');
+  assert.equal(g('tablet', 390, 390, true), 'mobil');
+  // alte Gerätespeicher kennen die Einstellung noch nicht
+  assert.equal(g('undefined', 390, 390, true), 'mobil');
+});
+
+test('Ansicht: Spalten füllen die Breite, quer mit Leiste an der Seite', () => {
+  const x = app(),
+    m = (art, breite) => x(`masse('${art}',${breite},900,true,800)`);
+  for (const tab of ['start', 'analyse'])
+    for (const [art, breite] of [
+      ['tablet', 1400],
+      ['tablet', 1280],
+      ['tablet', 876],
+      ['desktop', 1920],
+      ['desktop', 1120],
+      ['tablet', 760],
+    ]) {
+      x(`S.tab='${tab}'`);
+      const l = m(art, breite),
+        voll = l.spalten.reduce((a, b) => a + b, 0) + 32 * (l.spalten.length - 1);
+      assert.ok(voll <= l.innen && voll > l.innen - 4, `${tab} ${art} ${breite}: ${voll} von ${l.innen}`);
+      assert.ok(l.innen + l.seite + 64 <= breite);
+      assert.ok(Math.min(...l.spalten) >= 280, `${tab} ${art} ${breite}`);
+      assert.equal(l.seite > 0, breite >= 1120);
+    }
+  x("S.tab='analyse'");
+  assert.equal(m('desktop', 1920).spalten.length, 3);
+  assert.equal(m('tablet', 1480).spalten.length, 2);
+});
+
+test('Alle Ansichten lassen sich auch für Tablet und Desktop zeichnen', () => {
+  const x = mitDepot('2026-06-15');
+  for (const [art, breite] of [
+    ['tablet', 1400],
+    ['tablet', 876],
+    ['desktop', 1920],
+  ])
+    for (const [t, d] of [
+      ['start'],
+      ['kalender'],
+      ['depot'],
+      ['ausblick'],
+      ['analyse', 'd'],
+      ['analyse', 'w'],
+      ['wert'],
+      ['news'],
+      ['suche'],
+      ['plan'],
+      ...['wuchs', 'geld', 'matrix', 'ernst', 'treppe', 'karte'].map((k) => ['dash', k]),
+    ]) {
+      const h = x(
+        `S.tab='${t}';S.ana=S.dash='${d}';S.wert='XX2';LAGE=masse('${art}',${breite},876,true,800);V.${t}(alle())`,
+      );
+      assert.ok(!/NaN|undefined|Infinity/.test(h), `${art} ${breite} ${t} ${d || ''}`);
+      // jedes Bild ist so breit gezeichnet wie seine Spalte
+      for (const [, b] of h.matchAll(/class="ku"[^>]* viewBox="0 0 (\d+) /g)) assert.equal(+b, x('LAGE.spalten[0]'));
+    }
+});

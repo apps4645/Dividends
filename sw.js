@@ -1,6 +1,6 @@
 // Hält die App vollständig auf dem Gerät: Sie startet ohne auf das Netz zu warten und läuft auch offline.
 // Eine neue Version wird im Hintergrund geladen und erst auf „uebernehmen“ aktiv. Airtable-Daten laufen nie hierüber.
-const VERSION = '2.26',
+const VERSION = '2.27',
   NAME = 'dividenden-',
   SPEICHER = NAME + VERSION;
 const DATEIEN = [
@@ -13,8 +13,10 @@ const DATEIEN = [
   'css/basis.css',
   'css/mosaik.css',
   'css/bericht.css',
+  'css/breit.css',
   'js/daten.js',
   'js/rechnen.js',
+  'js/geraet.js',
   'js/mosaik.js',
   'js/ansichten.js',
   'js/aktie.js',
