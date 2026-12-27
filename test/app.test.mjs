@@ -1069,6 +1069,41 @@ test('Käufe über die Monate: Dividende zählt nur für Raten vor dem Ex-Tag, i
   x("planLaden({geld:1,l:[],mon:{'2027-02':30,quatsch:5,'2027-03':-1}})");
   assert.equal(x('JSON.stringify(PLAN.mon)'), '{"2027-02":30}');
 });
+test('Szenarien: gespeichert wird die Eingabe, geöffnet entsteht derselbe Plan, das Depot bleibt gleich', () => {
+  const x = mitDepot('2026-12-27');
+  x("S.tab='plan';S.netto=false;J1=2028");
+  assert.equal(x('szLeiste()'), '');
+  const vorher = x('JSON.stringify(K)');
+  x(
+    "PLAN={geld:10000,mon:{'2027-03':40},l:[{id:'p1',art:'k',w:'DE1',p:50},{id:'p2',art:'k',w:'neup2',name:'<b>Neu</b>',kurs:10,dps:1,mon:[6],s:20}]}",
+  );
+  assert.equal(x('szUngesichert()'), true);
+  x("SZ=[{id:'s1',name:'Eins <i>',plan:szPlan(PLAN)}];PLAN={...PLAN,sz:'s1'}");
+  assert.equal(x('szUngesichert()'), false);
+  assert.match(x('V.plan()'), /Szenario „Eins &#60;i&#62;“/);
+  // die gerechnete Stückzahl eines Prozent-Kaufs zählt nicht als Änderung, eine neue Eingabe schon
+  x('PLAN={...PLAN,l:planAufteilen(PLAN).l}');
+  assert.equal(x('szUngesichert()'), false);
+  x('PLAN={...PLAN,geld:20000}');
+  assert.equal(x('szUngesichert()'), true);
+  assert.match(x('V.plan()'), /“, geändert/);
+  // das Szenario selbst bleibt dabei, wie es war, auch über Speichern und Lesen
+  x('szLesen(JSON.parse(JSON.stringify(SZ)));PLAN={...planPruefen(SZ[0].plan),sz:SZ[0].id}');
+  assert.equal(x('PLAN.geld+"/"+PLAN.l[0].p+"/"+PLAN.l[1].s+"/"+PLAN.mon["2027-03"]'), '10000/50/20/40');
+  assert.equal(x('szUngesichert()'), false);
+  assert.equal(x('planRechnung().gut.length'), 2);
+  // jedes Szenario rechnet mit seinen eigenen Monaten
+  x('PLAN={...PLAN,mon:{}}');
+  const w = (q) => x(`JSON.stringify(planWirkung(planRechnung(SZ[0].plan)${q}).jahre)`);
+  assert.notEqual(w(',SZ[0].plan.mon'), w(''));
+  assert.doesNotMatch(x('szText(SZ[0].plan)'), /<b>/);
+  // Unbrauchbares fällt beim Lesen weg
+  x("szLesen([null,{id:'a'},{id:'b',name:'B',plan:{}},{id:'c',name:'C',plan:{geld:1,l:[]}}])");
+  assert.equal(x('SZ.map((s)=>s.id).join()'), 'c');
+  x('szLesen(undefined)');
+  assert.equal(x('SZ.length'), 0);
+  assert.equal(x('JSON.stringify(K)'), vorher);
+});
 test('Umschichten: andere Aktie, zu großer Verkauf, Eingabe mit Tausenderpunkt', () => {
   const x = mitDepot('2026-06-15');
   x(

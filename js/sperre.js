@@ -202,7 +202,7 @@ function zuruecksetzen() {
       n
         ? `<p class="warn"><b>${n === 1 ? 'Eine Änderung ist' : n + ' Änderungen sind'} noch nicht in Airtable gespeichert.</b> ${n === 1 ? 'Sie geht' : 'Sie gehen'} dabei verloren.</p>`
         : ''
-    }<p>Das löscht deine Daten, Einstellungen und den Airtable-Schlüssel, aber nur auf diesem Gerät. In Airtable wird nichts gelöscht.</p><p>Danach ist die Sperre aus. Um deine Daten wieder zu laden, trägst du den Airtable-Schlüssel neu ein.</p></div><button class="b v" id="zul">Auf diesem Gerät löschen</button><button class="b" id="zub">Abbrechen</button></div>`,
+    }<p>Das löscht deine Daten, Einstellungen, gespeicherte Szenarien und den Airtable-Schlüssel, aber nur auf diesem Gerät. In Airtable wird nichts gelöscht.</p><p>Danach ist die Sperre aus. Um deine Daten wieder zu laden, trägst du den Airtable-Schlüssel neu ein.</p></div><button class="b v" id="zul">Auf diesem Gerät löschen</button><button class="b" id="zub">Abbrechen</button></div>`,
   );
   $('#zul').onclick = allesWeg;
   $('#zub').onclick = () => sperrStart();

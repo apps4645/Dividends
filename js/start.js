@@ -60,6 +60,12 @@ const AK = {
   },
   bn: (v) => {
     S.netto = !!v;
+    // in der Liste der Szenarien steht der Schalter im Fenster
+    if ($('#szs')) {
+      zeig();
+      szListe();
+      return 1;
+    }
   },
   jahr: (v) => {
     S.gesamt = v === 'alle';
@@ -154,6 +160,32 @@ const AK = {
     PLAN = planMit();
     $('#d').close();
     planMerke();
+    return 1;
+  },
+  szneu: () => {
+    szFenster();
+    return 1;
+  },
+  szliste: () => {
+    szListe();
+    return 1;
+  },
+  szauf: (v) => {
+    const s = SZ.find((x) => x.id === v);
+    if (szUngesichert()) szFrage(s);
+    else szOeffnen(s);
+    return 1;
+  },
+  szja: (v) => {
+    szOeffnen(SZ.find((x) => x.id === v));
+    return 1;
+  },
+  szweg: (v) => {
+    szListe(v);
+    return 1;
+  },
+  szloesch: (v) => {
+    szLoeschen(v);
     return 1;
   },
   // Käufe über die Monate: gleich verteilt oder alles im ersten Monat
@@ -255,10 +287,12 @@ $('#m').addEventListener('submit', (e) => {
 $('#d').addEventListener('input', (e) => {
   if ($('#kf')) feld();
   if ($('#pf')) planFeld(e.target.id);
+  if ($('#szf')) szFeld();
 });
 $('#d').addEventListener('submit', (e) => {
   if (e.target.id === 'kf') return speichern(e);
   if (e.target.id === 'pf') return planSpeichern(e);
+  if (e.target.id === 'szf') return szSpeichern(e);
   if (e.target.id === 'zf') return zielSpeichern(e);
   e.preventDefault();
   E.frei = Math.max(0, num($('#efr').value));

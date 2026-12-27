@@ -16,6 +16,7 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 | `js/mosaik.js`                        | Farben, Kacheln, Übersicht, Kalender, Depot                       |
 | `js/detail.js`, `js/detail-depot.js`  | Detailfenster und Firmenprofil, je Fenster eine Funktion          |
 | `js/planen.js`                        | Umschichten ausprobieren, rechnet mit gedachten Transaktionen     |
+| `js/szenarien.js`                     | Pläne aus dem Umschichten unter einem Namen speichern und öffnen  |
 | `js/einzeln.js`                       | Ansicht mit je einer Aktie, rechnet nur beim Zeichnen um          |
 | `js/dashboards.js`                    | Reiter Dashboards, sechs Ansichten                                |
 | `js/news.js`                          | Schlagzeilen in Übersicht, Aktie und eigener Ansicht              |
@@ -60,6 +61,11 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 
 - Ein gedachter Kauf hat entweder eine feste Stückzahl (`s`) oder einen Anteil (`p`). Prozente gelten für das ganze Geld: neues Geld und Verkaufserlöse nach Steuern. `planAufteilen` rechnet sie bei jedem Zeichnen neu in ganze Stücke um.
 - Ergeben die Anteile 100 %, füllt der Rest vom Abrunden auf, ohne das Geld zu überschreiten.
+
+## Szenarien
+
+- `SZ` enthält die gespeicherten Pläne mit Namen, nur auf dem Gerät. `PLAN.sz` merkt sich das geöffnete Szenario. Gespeichert werden die Eingaben, die Ergebnisse rechnet die App immer mit den heutigen Kursen und Dividenden.
+- Vor dem Öffnen eines anderen Szenarios warnt die App, wenn der jetzige Plan nicht gespeichert ist.
 
 ## Käufe über die Monate
 

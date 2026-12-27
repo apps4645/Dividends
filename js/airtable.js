@@ -12,7 +12,7 @@ const lies = () => {
 const merke = () => {
   if (GELEERT) return;
   try {
-    localStorage.setItem(LS, JSON.stringify({ K, E, TOKEN, DATEN, OFFEN, TZEIT, VERLOREN, PLAN }));
+    localStorage.setItem(LS, JSON.stringify({ K, E, TOKEN, DATEN, OFFEN, TZEIT, VERLOREN, PLAN, SZ }));
     speicher = '';
   } catch (e) {
     speicher = 'Das Speichern hat nicht geklappt. Deine Eingabe gilt nur, bis du die App schließt.';
@@ -295,6 +295,7 @@ function verbinden() {
   if (Array.isArray(d.OFFEN)) OFFEN = d.OFFEN;
   if (Array.isArray(d.VERLOREN)) VERLOREN = d.VERLOREN.map(String);
   planLaden(d.PLAN);
+  szLesen(d.SZ);
   TZEIT = d.TZEIT || 0;
   E = { ...E, ...d.E };
   TOKEN = d.TOKEN || '';

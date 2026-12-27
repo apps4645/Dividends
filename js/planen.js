@@ -213,10 +213,10 @@ function planRaten(kauf, anteile = planAnteile()) {
   });
 }
 // Dividenden im Kaufjahr und im Jahr danach, ohne und mit Plan. Jede Rate zählt erst ab dem ersten Ex-Tag nach ihrem Kauf.
-function planWirkung(R) {
+function planWirkung(R, mon = PLAN.mon || {}) {
   const j = +planMonate()[0].slice(0, 4),
     kauf = R.gut.filter((x) => x.art === 'k'),
-    raten = planRaten(kauf),
+    raten = planRaten(kauf, planAnteile(mon)),
     ohne = alle(),
     feld = bnWort();
   return mitK([...K, ...R.gut.filter((x) => x.art === 'v'), ...raten], () => {
@@ -396,7 +396,7 @@ V.plan = () => {
   const R = planRechnung(),
     leerer = !PLAN.l.length && !PLAN.geld;
   return `<section class="ganz"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">Umschichten ausprobieren</h1><p style="margin-top:8px">Nur zum Durchspielen: Dein Depot und Airtable bleiben unverändert.</p>
-  <div class="drei-knopf"><button class="b" data-a="pgeld">Neues Geld</button><button class="b" data-a="pneu" data-v="v">Verkauf</button><button class="b" data-a="pneu" data-v="k">Kauf</button></div></section>
+  <div class="drei-knopf"><button class="b" data-a="pgeld">Neues Geld</button><button class="b" data-a="pneu" data-v="v">Verkauf</button><button class="b" data-a="pneu" data-v="k">Kauf</button></div>${szLeiste()}</section>
   ${
     leerer
       ? '<section class="ganz"><p class="mu">Trag ein, wie viel Geld du neu anlegen oder welche Aktie du verkaufen willst. Danach wählst du, was du dafür kaufst.</p></section>'
@@ -593,10 +593,10 @@ const planMerke = () => {
   if (bereit) merke();
   zeig();
 };
-// Beim Start zurücklesen, was auf dem Gerät liegt
-const planLaden = (d) => {
-  if (!d || !Array.isArray(d.l)) return;
-  PLAN = {
+// Prüft einen gespeicherten Plan und lässt weg, was nicht stimmt. null, wenn es keiner ist.
+const planPruefen = (d) => {
+  if (!d || !Array.isArray(d.l)) return null;
+  return {
     geld: d.geld > 0 ? +d.geld : 0,
     mon: Object.fromEntries(
       Object.entries(d.mon || {}).filter(([m, v]) => /^\d{4}-\d\d$/.test(m) && v >= 0 && v <= 100),
@@ -605,4 +605,9 @@ const planLaden = (d) => {
       (x) => x && x.id && x.w && (x.art === 'k' || x.art === 'v') && (x.s > 0 || (x.art === 'k' && x.p > 0)),
     ),
   };
+};
+// Beim Start zurücklesen, was auf dem Gerät liegt
+const planLaden = (d) => {
+  const p = planPruefen(d);
+  if (p) PLAN = { ...p, ...(d.sz && { sz: String(d.sz) }) };
 };

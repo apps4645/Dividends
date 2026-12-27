@@ -502,6 +502,42 @@ button.zeile.wahl {
   font-weight: 400;
   color: var(--mu);
 }
+/* Szenarien */
+.szl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.szl p {
+  flex: 1 0 100%;
+  margin: 10px 0 4px;
+  font-weight: 600;
+}
+.szl .b {
+  flex: 1 1 auto;
+}
+#szs {
+  display: grid;
+  gap: 14px;
+}
+#szs .kz > div {
+  padding-inline: 10px;
+}
+#szs .kz b {
+  font-size: clamp(17px, 5.6vw, 22px);
+}
+.szz {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ln);
+}
+.szk {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
 /* Käufe über die Monate */
 .regler {
   margin-top: 8px;

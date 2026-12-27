@@ -31,6 +31,7 @@ export function app(heute = '2026-06-15') {
     'bericht',
     'auswertung',
     'planen',
+    'szenarien',
     'einzeln',
     'news',
     'suche',
