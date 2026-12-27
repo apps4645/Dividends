@@ -145,7 +145,7 @@ function dashGeld(A) {
     t1 = TAG(P.at(-1)[0]),
     B = bildBreite(),
     // Höhe der Grundlinie
-    U = LAGE.breit ? 340 : 220,
+    U = LAGE.breit ? Math.min(400, Math.max(260, LAGE.hoch - 470)) : 220,
     X = (t) => +(((TAG(t) - t0) / (t1 - t0 || 1)) * B).toFixed(1),
     Yk = (v) => +(U - (v / mx) * (U - 15)).toFixed(1),
     linie = (l) => l.map(([t, v], i) => `${i ? 'L' : 'M'}${X(t)} ${Yk(v)}`).join(''),
@@ -440,7 +440,7 @@ function dashKarte(A) {
     x1 = Math.max(x0 + 2, Math.min(14, Math.ceil(Math.max(...jede.map((p) => p.ren * 100)) + 0.3))),
     y1 = Math.min(1.8, Math.max(1.2, Math.max(...jede.map((p) => p.aus)) + 0.08)),
     B = bildBreite(),
-    U = LAGE.breit ? 500 : 440,
+    U = LAGE.breit ? Math.min(540, Math.max(400, LAGE.hoch - 330)) : 440,
     Xk = (v) => 34 + ((Math.min(v, x1 - 0.4) - x0) / (x1 - x0)) * (B - 34),
     Yk = (v) => U - (Math.min(v, y1 - 0.09) / y1) * (U - 4),
     hundert = Yk(1),

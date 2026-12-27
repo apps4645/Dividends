@@ -1,4 +1,4 @@
-/* Tablet und Desktop: mehrere Spalten, quer mit Leiste an der Seite. js/geraet.js setzt .breit und .seite, lädt nach allen anderen */
+/* Tablet und Desktop: mehrere Spalten, lädt nach allen anderen. js/geraet.js setzt .breit, .quer, .oben (Tablet, Menü oben) und .seite (Desktop, Menü links) */
 .breit main {
   max-width: none;
   margin: 0 auto;
@@ -36,7 +36,91 @@
   padding: 28px;
 }
 
-/* Leiste an der Seite: oben der Name, dann die Bereiche, unten Einstellungen und Kauf */
+/* Tablet: Menü oben, beim Scrollen bleibt es stehen. Hochkant steht es in einer eigenen Zeile unter dem Namen */
+.oben body {
+  display: flex;
+  flex-direction: column;
+}
+.oben header,
+.oben nav {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding-inline: max(32px, (100% - var(--innen)) / 2);
+  background: var(--card);
+}
+.oben header {
+  order: -2;
+  padding-block: 14px 4px;
+}
+.oben header > b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.oben nav {
+  order: -1;
+  position: sticky;
+  inset: 0 auto auto;
+  z-index: 2;
+  gap: 4px;
+  padding-block: 8px 10px;
+}
+.oben nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: none;
+  height: 48px;
+  padding: 0 8px;
+  background: none;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.oben nav button[aria-current='page'] {
+  background: var(--btn);
+}
+.oben nav svg {
+  flex: none;
+  width: 20px;
+}
+.oben main {
+  width: 100%;
+  padding-top: 26px;
+  padding-bottom: 48px;
+}
+.oben .zm {
+  scroll-margin-top: 92px;
+}
+/* quer passt alles in eine Zeile: Name, Menü, Einstellungen und Kauf */
+.oben.quer header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 76px;
+  padding-block: 0;
+}
+.oben.quer nav {
+  position: fixed;
+  inset: 0 auto auto 50%;
+  width: max-content;
+  height: 76px;
+  padding: 0;
+  align-items: center;
+  background: none;
+  transform: translateX(-50%);
+}
+.oben.quer nav button {
+  flex: none;
+  padding: 0 13px;
+}
+.oben.quer .matrix button {
+  height: clamp(30px, (100vh - 440px) / 12, 46px);
+}
+
+/* Desktop, Menü an der Seite: oben der Name, dann die Bereiche, unten Einstellungen und Kauf */
 .seite header {
   position: fixed;
   inset: 0 auto 0 0;
@@ -145,7 +229,11 @@
 }
 .breit .roll .sb > button,
 .breit .roll > .sbx span {
-  flex: 1 0 42px;
+  flex: 1 0 33px;
+}
+.breit .roll .sb,
+.breit .roll > .sbx {
+  gap: 4px;
 }
 
 /* Kalender: Zeitleisten nebeneinander */
@@ -177,11 +265,11 @@
   text-align: right;
   font-size: 13.5px;
 }
-:root.breit:not(.seite) .jewert .roll > .sbx,
-:root.breit:not(.seite) .jewert .roll .jw10 {
+:root.breit:not(.quer) .jewert .roll > .sbx,
+:root.breit:not(.quer) .jewert .roll .jw10 {
   grid-template-columns: 178px minmax(0, 1fr);
 }
-:root.breit:not(.seite) .jewert .roll .sbx span {
+:root.breit:not(.quer) .jewert .roll .sbx span {
   font-size: 13px;
 }
 .jewert .jw10 > b {
@@ -191,6 +279,52 @@
 .jewert .roll .jw10 .sbx {
   width: 100%;
   padding: 0;
+}
+/* quer stehen Umschalter und Knöpfe in einer Zeile, damit mehr Inhalt auf den ersten Blick passt */
+.quer .depotkopf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 8px;
+}
+.quer .depotkopf > * {
+  grid-column: 1 / -1;
+}
+.quer .depotkopf > .jahre {
+  grid-area: 1 / 1;
+  width: 100%;
+}
+.quer .depotkopf > .b {
+  grid-area: 1 / 2;
+  margin: 0 !important;
+  height: 48px;
+}
+.quer .depotkopf > .b + .b {
+  grid-column: 3;
+}
+.quer .anakopf {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  column-gap: 16px;
+}
+.quer .anakopf > * {
+  grid-column: 1 / -1;
+}
+.quer .anakopf > .jahre {
+  grid-column: 1;
+}
+.quer .anakopf > .jahre + div:has(> .jahre) {
+  grid-column: 2;
+}
+@media (min-width: 1300px) {
+  .oben .ernst {
+    grid-template-columns: 1fr 1fr;
+  }
+  .oben .ernst > button:not(.b) {
+    grid-template-columns: minmax(0, 1fr) 60px 66px;
+  }
+  .oben .ernst > .b {
+    grid-column: 1 / -1;
+  }
 }
 /* lange Listen in zwei Spalten, von links nach rechts zu lesen */
 .zweier {

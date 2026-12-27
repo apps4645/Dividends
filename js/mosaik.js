@@ -191,10 +191,10 @@ const stapel = (l, mx, H) => {
     : '';
 };
 
-// Monate untereinander, auf breiten Bildschirmen in zwei oder drei Zeitleisten nebeneinander
+// Monate untereinander, auf breiten Bildschirmen in mehreren Zeitleisten nebeneinander
 const jeSpalte = (l) => {
   if (!LAGE.breit) return l.join('');
-  const je = LAGE.seite ? 4 : 6;
+  const je = 12 / LAGE.leisten;
   return `<div class="leisten">${Array.from({ length: 12 / je }, (_, i) => `<div>${l.slice(i * je, (i + 1) * je).join('')}</div>`).join('')}</div>`;
 };
 
@@ -221,7 +221,7 @@ const V = {
       z: `data-a="det" data-v="dw|${esc(id)}"`,
       f: (v) => eur(v, 0),
     })),
-    LAGE.breit ? Math.min(680, Math.max(440, LAGE.hoch - 250)) : gesamt() ? 640 : 520,
+    LAGE.breit ? Math.min(680, Math.max(440, LAGE.hoch - 215)) : gesamt() ? 640 : 520,
   )}</section>
   <section><h2>Kommt als Nächstes</h2>${n.map((z) => zz(z, 1)).join('') || '<p class="mu">Nichts in Sicht.</p>'}</section>
   ${newsTeil()}
@@ -252,7 +252,7 @@ const V = {
     const P = aktiv().map((id) => pos(id)),
       v = sum(P, 'v'),
       c = sum(P, 'c');
-    return `<section class="ganz">${depotWahl()}<h2 style="font-weight:500;font-size:16px;margin:0">${P.length} Werte im Depot</h2><div class="gross">${eur(v, 0)}</div><p style="margin-top:6px">${P.some((p) => p.ohne) ? 'Kaufkurse fehlen noch' : eur(c, 0) + ' eingesetzt, ' + (v >= c ? 'plus ' : 'minus ') + eur(Math.abs(v - c), 0)}</p><p class="mu">${kursText()}, umgerechnet in Euro.</p><button class="b" data-a="zuana" style="margin-top:12px">Depot auswerten</button>${E.eins ? '' : ' <button class="b" data-a="tab" data-v="plan" style="margin-top:12px">Umschichten ausprobieren</button>'}</section>
+    return `<section class="ganz depotkopf">${depotWahl()}<h2 style="font-weight:500;font-size:16px;margin:0">${P.length} Werte im Depot</h2><div class="gross">${eur(v, 0)}</div><p style="margin-top:6px">${P.some((p) => p.ohne) ? 'Kaufkurse fehlen noch' : eur(c, 0) + ' eingesetzt, ' + (v >= c ? 'plus ' : 'minus ') + eur(Math.abs(v - c), 0)}</p><p class="mu">${kursText()}, umgerechnet in Euro.</p><button class="b" data-a="zuana" style="margin-top:12px">Depot auswerten</button>${E.eins ? '' : ' <button class="b" data-a="tab" data-v="plan" style="margin-top:12px">Umschichten ausprobieren</button>'}</section>
   ${gesamt() ? renditeGesamt() : renditeJahr(A)}${verkauftTeil()}`;
   },
 };

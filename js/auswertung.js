@@ -124,7 +124,7 @@ function depotZahlen() {
 const depotKopf = (
   X,
   tk,
-) => `<section class="ganz">${anaTab()}<p>Dein Depot ist heute wert</p><div class="gross">${eur(X.wert, 0)}</div><p style="margin:6px 0 16px">${X.alt ? `Das sind ${eur(Math.abs(X.plus), 0)} ${X.plus >= 0 ? 'mehr' : 'weniger'} als vor einem Jahr, gerechnet mit deinen heutigen Stückzahlen.` : ''}</p>
+) => `<section class="ganz anakopf">${anaTab()}<p>Dein Depot ist heute wert</p><div class="gross">${eur(X.wert, 0)}</div><p style="margin:6px 0 16px">${X.alt ? `Das sind ${eur(Math.abs(X.plus), 0)} ${X.plus >= 0 ? 'mehr' : 'weniger'} als vor einem Jahr, gerechnet mit deinen heutigen Stückzahlen.` : ''}</p>
   <div class="kz"><button data-a="det" data-v="ver|">Kursänderung in einem Jahr<b>${X.alt ? VZ(X.plus / X.alt) : '–'}</b></button><button data-a="det" data-v="kgv|">KGV des Depots<b>${X.kgv ? de(X.kgv, 1) : '–'}</b></button><button data-a="det" data-v="renk|">Dividendenrendite ${X.nj}<b>${PZ(X.div / X.wert)}</b></button><button data-a="det" data-v="trk|">Total Return seit Kauf<b>${tk.pz == null ? 'offen' : VZ(tk.pz)}</b></button></div></section>`;
 // tk Aktien im Depot, tv verkaufte, tg alle zusammen
 function gesamtTeil(tk, tv, tg) {

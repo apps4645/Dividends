@@ -1,29 +1,63 @@
 'use strict';
-// Ansicht für Handy, Tablet und Desktop. Auf breiten Bildschirmen stehen die Abschnitte in Spalten, quer kommt die Leiste an die Seite.
+// Ansicht für Handy, Tablet und Desktop. Auf breiten Bildschirmen stehen die Abschnitte in Spalten.
+// Das Menü steht auf dem Handy unten, auf dem Tablet oben und auf dem Desktop an der Seite.
 
 const GERAETE = { mobil: 'Mobil', tablet: 'Tablet', desktop: 'Desktop' };
-// Ab diesen Breiten passen zwei Spalten und die Leiste an der Seite. Darunter bleibt es bei der Handy-Ansicht.
+// Ab diesen Breiten passen zwei Spalten und, quer gehalten, das Menü in eine Zeile oder an die Seite. Darunter bleibt es bei der Handy-Ansicht.
 const AB_BREIT = 760,
-  AB_SEITE = 1120,
+  AB_QUER = 1120,
   LUECKE = 32;
-// art: Ansicht, breit: mehrere Spalten, seite: Breite der Leiste links, spalten: Breite jeder Spalte, innen: ganze Breite, hoch: Fensterhöhe
-const HANDY = { art: 'mobil', breit: false, seite: 0, spalten: [350], innen: 350, hoch: 800 };
+// art: Ansicht, breit: mehrere Spalten, quer: Platz wie auf einem quer gehaltenen Tablet, seite: Breite der Leiste links,
+// spalten: Breite jeder Spalte, innen: ganze Breite, leisten: Zeitleisten im Kalender, hoch: Höhe ohne das Menü
+const HANDY = {
+  art: 'mobil',
+  breit: false,
+  quer: false,
+  seite: 0,
+  spalten: [350],
+  innen: 350,
+  leisten: 1,
+  hoch: 800,
+};
 let LAGE = HANDY;
 // Welche Ansicht gilt: die gewählte, sonst nach Größe und Bedienung. klein ist die kürzere Seite des Geräts.
 const geraet = (gewaehlt, breite, klein, finger) =>
   breite < AB_BREIT ? 'mobil' : GERAETE[gewaehlt] ? gewaehlt : klein < 600 ? 'mobil' : finger ? 'tablet' : 'desktop';
-// Übersicht und manche Dashboards haben links ein großes Bild und rechts eine schmale Spalte
-const grossesBild = () => S.tab === 'start' || (S.tab === 'dash' && ['geld', 'matrix', 'karte'].includes(S.dash));
+// Übersicht, die Dividenden aller Jahre und manche Dashboards haben links ein großes Bild und rechts eine schmale Spalte
+const grossesBild = () =>
+  S.tab === 'start' ||
+  (S.tab === 'analyse' && S.ana !== 'w' && gesamt()) ||
+  (S.tab === 'dash' && ['geld', 'matrix', 'karte'].includes(S.dash));
 function masse(gewaehlt, breite, klein, finger, hoch) {
   const art = geraet(gewaehlt, breite, klein, finger);
   if (art === 'mobil') return HANDY;
-  const seite = breite < AB_SEITE ? 0 : art === 'tablet' ? 212 : 236,
-    innen = Math.min(art === 'tablet' ? 1280 : 1560, breite - seite - 2 * LUECKE),
-    teile = grossesBild() ? [seite ? 1.6 : 1.35, 1] : art === 'desktop' && innen >= 1240 ? [1, 1, 1] : [1, 1],
+  const tablet = art === 'tablet',
+    quer = breite >= AB_QUER,
+    seite = quer && !tablet ? 236 : 0,
+    innen = Math.min(1560, breite - seite - 2 * LUECKE),
+    // die übrigen Dashboards haben nur zwei Abschnitte, der Ernstfall rechts eine Liste in zwei Spalten
+    drei = innen >= (tablet ? 1180 : 1240) && S.tab !== 'dash',
+    teile = grossesBild()
+      ? [quer ? 1.6 : 1.35, 1]
+      : S.tab === 'dash' && S.dash === 'ernst' && tablet && breite >= 1300
+        ? [1, 1.7]
+        : drei
+          ? [1, 1, 1]
+          : [1, 1],
     platz = (innen - LUECKE * (teile.length - 1)) / teile.reduce((a, t) => a + t);
-  return { art, breit: true, seite, spalten: teile.map((t) => Math.floor(t * platz)), innen, hoch };
+  return {
+    art,
+    breit: true,
+    quer,
+    seite,
+    spalten: teile.map((t) => Math.floor(t * platz)),
+    innen,
+    leisten: !quer ? 2 : tablet && innen >= 1180 ? 4 : 3,
+    hoch: hoch - (seite ? 0 : quer ? 76 : 140),
+  };
 }
 // Misst das Fenster und stellt die Gestaltung darauf ein. Die Höhe wird nur mit einer neuen Breite gemessen, sonst würde die Bildschirmtastatur stören.
+let HOEHE = 0;
 function einmessen() {
   const w = document.documentElement,
     breite = w.clientWidth;
@@ -32,11 +66,13 @@ function einmessen() {
     breite,
     Math.min(screen.width, screen.height),
     matchMedia('(pointer: coarse)').matches,
-    LAGE.breit && LAGE.fenster === breite ? LAGE.hoch : w.clientHeight,
+    (HOEHE = LAGE.fenster === breite ? HOEHE : w.clientHeight),
   );
   LAGE = { ...LAGE, fenster: breite };
   w.classList.toggle('breit', LAGE.breit);
+  w.classList.toggle('quer', LAGE.quer);
   w.classList.toggle('seite', LAGE.seite > 0);
+  w.classList.toggle('oben', LAGE.art === 'tablet');
   // auf einem großen Bildschirm ausdrücklich „Mobil“ gewählt
   w.classList.toggle('schmal', !LAGE.breit && E.ansicht === 'mobil' && breite >= AB_BREIT);
   w.style.setProperty('--seite', LAGE.seite + 'px');
@@ -73,7 +109,7 @@ function verteilen() {
 const hoeheVon = (spalte) => (spalte.lastElementChild ? spalte.getBoundingClientRect().height : 0);
 // Eine lange Liste bekommt auf breiten Bildschirmen zwei Spalten
 const zweier = (h) => (LAGE.breit ? `<div class="zweier">${h}</div>` : h);
-// Zeichen für die Leiste an der Seite
+// Zeichen für das Menü auf breiten Bildschirmen
 const ZEICHEN = {
   start:
     '<rect x="3" y="3" width="10" height="11" rx="2"/><rect x="16" y="3" width="5" height="11" rx="2"/><rect x="3" y="17" width="18" height="4" rx="2"/>',
@@ -84,7 +120,7 @@ const ZEICHEN = {
   dash: '<path d="M5 21v-7M12 21V4M19 21V10"/>',
 };
 const zeichenFuer = (tab) =>
-  LAGE.seite
+  LAGE.breit
     ? `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ZEICHEN[tab]}</svg>`
     : '';
 const ansichtText = () =>

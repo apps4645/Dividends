@@ -52,7 +52,7 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 ## Handy, Tablet und Desktop
 
 - „Auto“ erkennt das Gerät, in den Einstellungen lässt sich die Ansicht fest wählen. Unter 760 Pixeln Breite gilt immer die Handy-Ansicht.
-- `einmessen` misst vor jedem Zeichnen das Fenster, `LAGE` enthält das Ergebnis. Ab 1.120 Pixeln steht die Leiste an der Seite.
+- `einmessen` misst vor jedem Zeichnen das Fenster, `LAGE` enthält das Ergebnis. Das Menü steht auf dem Handy unten, auf dem Tablet oben und auf dem Desktop ab 1.120 Pixeln an der Seite.
 - Abschnitte ohne die Klasse `ganz` verteilt `verteilen` auf die Spalten. Bilder fragen ihre Breite mit `bildBreite` ab, damit die Schrift gleich groß bleibt.
 
 ## Ändern und veröffentlichen

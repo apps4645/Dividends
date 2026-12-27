@@ -36,7 +36,7 @@ const wischen = (Y, je, ganz) =>
   Y.length > 5 && !passt(Y.length, je, ganz) ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : '';
 // Säulen je Jahr mit den Jahreszahlen darunter, frühere Jahre erreicht man durch Wischen
 const jahrSaeulen = (saeulen, Y = JAHRE()) =>
-  `<div class="roll ende" tabindex="0" aria-label="Säulen je Jahr"><div class="sb">${saeulen.join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}</span>`).join('')}</div></div>${legende()}${wischen(Y, 49)}`;
+  `<div class="roll ende" tabindex="0" aria-label="Säulen je Jahr"><div class="sb">${saeulen.join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}</span>`).join('')}</div></div>${legende()}${wischen(Y, 37)}`;
 // „Gesamt“ zählt alles vom ersten Kauf bis heute. Kalender und Aktienseite zeigen immer ein Jahr.
 const gesamt = () => S.gesamt && ['start', 'analyse', 'depot'].includes(S.tab);
 const imZeitraum = (A) => A.filter((z) => (gesamt() ? z.st === 'paid' : z.pay.startsWith(S.jahr)));
@@ -96,7 +96,7 @@ Object.assign(V, {
       // die Dividende wird am Wert im Jahresschnitt gemessen: unterjährig Gekauftes zählt nur für seine Tage im Depot
       schnitt = sum(P, 'vz') || 1,
       drei = sum(P.slice(0, 3), 'div');
-    const kopf = `<section class="ganz">${anaTab()}<div style="margin-bottom:14px">${jahre()}</div><div class="fl" style="margin-bottom:14px"><h1>Dividenden ${J}</h1>${bn()}</div>`;
+    const kopf = `<section class="ganz anakopf">${anaTab()}<div style="margin-bottom:14px">${jahre()}</div><div class="fl" style="margin-bottom:14px"><h1>Dividenden ${J}</h1>${bn()}</div>`;
     if (!(g > 0)) return `${kopf}<p>In diesem Jahr gibt es keine Dividenden.</p></section>`;
     return `${kopf}
   <div class="kz"><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / 12, 0)}</b></button><button data-a="det" data-v="ren|">Dividendenrendite auf ${depotwertWort()}<b>${kursLuecke(P) ? 'offen' : PZ(P.reduce((a, p) => a + (p.v > 0 ? p.div : 0), 0) / schnitt)}</b></button><button data-a="det" data-v="vj|">Gegenüber ${J - 1}<b>${hat ? VZ(g / vg - 1) : '–'}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(drei / (g || 1), 0)}</b></button></div><p class="mu" style="margin-top:8px">Tippe auf Zahlen und Balken, um zu sehen, wie sie sich zusammensetzen.</p></section>
@@ -113,7 +113,7 @@ Object.assign(V, {
 function wachstumBild(A, Y, ganz) {
   const dieses = DIESES,
     BREIT = passt(Y.length, 60, ganz) ? Math.floor(bildBreite(ganz) / Y.length) : 71,
-    SAEULE = LAGE.breit && ganz ? 230 : 150,
+    SAEULE = LAGE.breit && bildBreite(ganz) > 700 ? 230 : 150,
     HOCH = SAEULE + 106,
     je = Y.map((y) => imJahr(A, y)),
     v = je.map((l) => sum(l)),
@@ -157,7 +157,7 @@ function gesamtAna(A, L) {
       .sort((a, b) => b.div - a.div),
     je = Y.map((y) => imJahr(L, y)),
     best = je.reduce((a, l, i) => (sum(l) > sum(je[a]) ? i : a), 0);
-  return `<section class="ganz">${anaTab()}<div style="margin-bottom:14px">${jahre()}</div><div class="fl" style="margin-bottom:8px"><h1>Dividenden gesamt</h1>${bn()}</div><p class="les">${seitKauf()}</p>
+  return `<section class="ganz anakopf">${anaTab()}<div style="margin-bottom:14px">${jahre()}</div><div class="fl" style="margin-bottom:8px"><h1>Dividenden gesamt</h1>${bn()}</div><p class="les">${seitKauf()}</p>
   <div class="kz"><button data-a="det" data-v="yrs|">Gezahlt, ${bnWort()}<b>${eur(g, 0)}</b></button><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / monate(), 0)}</b></button><button data-a="det" data-v="yr|${Y[best]}">Bestes Jahr<b>${Y[best]}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(sum(P.slice(0, 3), 'div') / G, 0)}</b></button></div></section>
   ${wachstumTeil(A)}
   <section><h2>Wer hat am meisten gezahlt?</h2>${P.map((p) => `<button class="bz" data-a="det" data-v="dw|${esc(p.id)}"><span>${esc(p.w.n)}<small>${PZ(p.div / G)} davon${p.s > 0 ? '' : ', verkauft'}</small></span><b>${eur(p.div, 0)}</b><i style="width:${(p.div / P[0].div) * 100}%${fb(p.id)}"></i></button>`).join('')}</section>

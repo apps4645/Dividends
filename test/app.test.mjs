@@ -1248,7 +1248,7 @@ test('Ansicht: Auto erkennt das Gerät, die eigene Wahl geht vor, schmale Fenste
   assert.equal(g('undefined', 390, 390, true), 'mobil');
 });
 
-test('Ansicht: Spalten füllen die Breite, quer mit Leiste an der Seite', () => {
+test('Ansicht: Spalten füllen die Breite, Menü auf dem Desktop an der Seite und auf dem Tablet oben', () => {
   const x = app(),
     m = (art, breite) => x(`masse('${art}',${breite},900,true,800)`);
   for (const tab of ['start', 'analyse'])
@@ -1266,11 +1266,17 @@ test('Ansicht: Spalten füllen die Breite, quer mit Leiste an der Seite', () => 
       assert.ok(voll <= l.innen && voll > l.innen - 4, `${tab} ${art} ${breite}: ${voll} von ${l.innen}`);
       assert.ok(l.innen + l.seite + 64 <= breite);
       assert.ok(Math.min(...l.spalten) >= 280, `${tab} ${art} ${breite}`);
-      assert.equal(l.seite > 0, breite >= 1120);
+      assert.equal(l.seite > 0, art === 'desktop');
+      assert.equal(l.quer, breite >= 1120);
+      assert.equal(12 % l.leisten, 0);
     }
   x("S.tab='analyse'");
   assert.equal(m('desktop', 1920).spalten.length, 3);
-  assert.equal(m('tablet', 1480).spalten.length, 2);
+  assert.equal(m('tablet', 1400).spalten.length, 3);
+  assert.equal(m('tablet', 876).spalten.length, 2);
+  // Dashboards haben nur zwei Abschnitte, eine dritte Spalte bliebe leer
+  x("S.tab='dash';S.dash='wuchs'");
+  assert.equal(m('tablet', 1400).spalten.length, 2);
 });
 
 test('Alle Ansichten lassen sich auch für Tablet und Desktop zeichnen', () => {
