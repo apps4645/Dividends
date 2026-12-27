@@ -1691,3 +1691,34 @@ test('Wachstum: Käufe und Verkäufe sind nach ihrem Jahr getrennt und ergeben z
     );
   }
 });
+
+test('Investiert: je Jahr Käufe minus Verkäufe, zuerst bezahlt aus Netto-Dividenden, der Rest ist neues Geld', () => {
+  const x = mitDepot('2026-08-01');
+  x(
+    "for (const w of Object.values(WERTE)) w.z=[];E.frei=1000;WERTE.DE1.z=[['2025-05-02','2025-05-05',4,'','€'],['2026-05-04','2026-05-06',30,'','€'],['2026-11-04','2026-11-06',9,'','€']]",
+  );
+  x(
+    "K=[{id:'a',w:'DE1',s:100,k:30,g:5,d:'2024-01-02',art:'k'},{id:'b',w:'GB3',s:10,k:50,g:0,d:'2025-02-03',art:'k'},{id:'c',w:'DE1',s:50,k:70,g:0,d:'2025-08-03',art:'v'},{id:'d',w:'GB3',s:100,k:40,g:0,d:'2025-09-03',art:'k'}]",
+  );
+  const R = x('investiert(alle())'),
+    [a, b, c] = R;
+  assert.equal(R.map((q) => q.y).join(), '2024,2025,2026');
+  assert.deepEqual([a.kauf, a.verkauf, a.saldo, a.div, a.neu], [3000, 0, 3000, 0, 3000]);
+  // 2025: 400 € Dividende, vom Pauschbetrag gedeckt. Verkauf 3.500 € mit 1.997,50 € Gewinn, davon sind noch 600 € frei.
+  assert.deepEqual([b.kauf, b.verkauf, b.saldo], [4500, 3500, 1000]);
+  nah(b.div, 400);
+  nah(b.steuer, (1997.5 - 600) * 0.26375);
+  nah(b.neu, 1000 + b.steuer - 400);
+  nah(b.ausDiv + b.neu, b.saldo + b.steuer);
+  // 2026: nichts gekauft, nur die schon gezahlte Dividende zählt, und sie blieb übrig
+  nah(c.div, 1000 + 500 * 0.73625);
+  nah(c.neu, -c.div);
+  nah(c.ausDiv, 0);
+  // unabhängig vom Schalter Brutto/Netto
+  x('S.netto=true');
+  nah(x('investiert(alle())')[2].div, c.div);
+  x("S.tab='dash';S.dash='invest';S.fj='2026'");
+  assert.match(x('V.dash(alle())'), /Nicht wieder angelegt.*2026 hast du nichts gekauft oder verkauft/s);
+  x("S.fj=''");
+  assert.match(x('V.dash(alle())'), /Reingeflossen seit 2024.*4\.000.*gekauft 3\.000.*verkauft 3\.500/s);
+});

@@ -574,9 +574,16 @@ button.zeile.wahl {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
 }
+/* bleibt am Ende ein Knopf allein, füllt er die Zeile */
+.dreier .jahre button:last-child:nth-child(3n + 1) {
+  grid-column: 1/-1;
+}
 @media (min-width: 860px) {
   :root:not(.breit, .schmal) .dreier .jahre {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
+  }
+  :root:not(.schmal) .dreier .jahre button:last-child {
+    grid-column: auto;
   }
 }
 .kz .hell {
@@ -638,6 +645,36 @@ button.zeile.wahl {
 .kraft i {
   width: 100%;
   border-radius: 4px;
+}
+.kraft.inv,
+.kraft.inv + .leg {
+  --neu: var(--grau);
+}
+.kraft button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+.kraft button[aria-pressed='true'] {
+  font-weight: 700;
+}
+@media (max-width: 340px) {
+  .kraft.inv button {
+    font-size: 11.5px;
+    letter-spacing: -0.03em;
+  }
+}
+.kraft.inv span {
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+.kraft.inv:has([aria-pressed='true']) button:not([aria-pressed='true']) span {
+  opacity: 0.45;
 }
 .meilen {
   margin-top: 14px;

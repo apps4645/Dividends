@@ -210,13 +210,16 @@
   gap: 10px;
 }
 .breit .dreier .jahre {
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
+}
+.breit .dreier .jahre button:last-child {
+  grid-column: auto;
 }
 .breit .jahre.roll button {
   flex: 1 0 52px;
   padding: 0 4px;
 }
-.breit .jahre.roll button[data-v='alle'] {
+.breit .jahre.roll button:is([data-v='alle'], [data-v='']) {
   flex: 0 0 82px;
   box-shadow: 0 0 0 3px var(--card);
 }

@@ -1,5 +1,5 @@
 'use strict';
-// Reiter „Dashboards“: sechs Ansichten auf dieselben Zahlen, je eine Funktion, die rechnet, und eine, die zeichnet.
+// Reiter „Dashboards“: Ansichten auf dieselben Zahlen, je eine Funktion, die rechnet, und eine, die zeichnet. „Investiert“ steht in investiert.js.
 
 const DASH = [
   ['wuchs', 'Wachstum'],
@@ -8,6 +8,7 @@ const DASH = [
   ['ernst', 'Ernstfall'],
   ['treppe', 'Treppen'],
   ['karte', 'Landkarte'],
+  ['invest', 'Investiert'],
 ];
 const dashKopf = (titel, text, schalter = bn()) =>
   `<div class="fl" style="margin-top:18px"><h1 style="font-size:28px">${titel}</h1>${schalter}</div><p class="les" style="margin:8px 0 0">${text}</p>`;

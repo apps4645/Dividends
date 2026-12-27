@@ -4,7 +4,7 @@
 // ---- Ansichten ----
 // Umschalter: Klick-Aktion, Beschriftung für Vorleseprogramme, gewählter Wert, [[Wert, Name], …]
 const wahl = (aktion, was, gewaehlt, liste, stil = '') =>
-  `<div class="jahre${liste.length > 6 ? ' roll' : ''}" role="group" aria-label="${was}"${stil && ` style="${stil}"`}>${liste.map(([v, n]) => `<button type="button" data-a="${aktion}" data-v="${v}" aria-pressed="${v === gewaehlt}">${n}</button>`).join('')}</div>`;
+  `<div class="jahre${liste.length > 6 && aktion !== 'dash' ? ' roll' : ''}" role="group" aria-label="${was}"${stil && ` style="${stil}"`}>${liste.map(([v, n]) => `<button type="button" data-a="${aktion}" data-v="${v}" aria-pressed="${v === gewaehlt}">${n}</button>`).join('')}</div>`;
 const bn = () =>
   wahl('bn', 'Brutto oder netto', S.netto ? 1 : '', [
     ['', 'Brutto'],
