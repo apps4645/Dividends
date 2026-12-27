@@ -155,6 +155,16 @@ const AK = {
     planMerke();
     return 1;
   },
+  paus: () => {
+    planAusgleichen();
+    planMerke();
+    return 1;
+  },
+  pzur: () => {
+    planZurueck();
+    planMerke();
+    return 1;
+  },
   pleer: () => {
     PLAN = { geld: 0, l: [] };
     planMerke();

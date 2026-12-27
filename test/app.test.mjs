@@ -1192,3 +1192,41 @@ test('Merkliste: Löschen verträgt schon gelöschte Zeilen, bei anderen Fehlern
   assert.equal(x('S.smeld'), 'x');
   assert.equal(x('S.sucht'), 0);
 });
+
+test('Umschichten ausgleichen: Käufe im gleichen Verhältnis, gedeckt durch Verkauf und neues Geld', () => {
+  const x = app();
+  x(`uebernimm(${JSON.stringify(DATEN)});K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'}];
+    var plan=(geld,a,b)=>{PLAN={geld,l:[{id:'v',art:'v',w:'DE1',s:50},{id:'a',art:'k',w:'n1',name:'A',kurs:7,dps:0,mon:[6],s:a},{id:'b',art:'k',w:'n2',name:'B',kurs:90,dps:0,mon:[6],s:b}]}};
+    var stueck=()=>PLAN.l.map((q)=>q.s).join()`);
+  // zu viel und zu wenig gekauft, mit und ohne neues Geld
+  for (const [geld, a, b] of [
+    [0, 900, 70],
+    [0, 20, 1],
+    [5000, 3000, 10],
+  ]) {
+    x(`plan(${geld},${a},${b})`);
+    const vorher = x('stueck()'),
+      v = x('planRechnung()');
+    x('planAusgleichen()');
+    const n = x('planRechnung()'),
+      [s, na, nb] = x('stueck()').split(',').map(Number);
+    assert.equal(s, 50);
+    assert.ok(n.rest >= -0.01 && n.rest < 7, `Rest ${n.rest}`);
+    assert.equal(n.erloes + geld - n.steuer, v.erloes + geld - v.steuer);
+    const f = (n.kaeufe + n.rest) / v.kaeufe;
+    // B kostet 90, A 7: B liegt höchstens ein Stück daneben, A höchstens um denselben Betrag
+    assert.ok(Math.abs(nb - b * f) <= 1 && Math.abs(na - a * f) * 7 <= 97);
+    assert.ok(Number.isInteger(na) && Number.isInteger(nb));
+    // ein zweites Mal ändert sich nichts, Rückgängig stellt den alten Stand her
+    assert.equal(x('planAusgleich(planRechnung())'), null);
+    x('planZurueck()');
+    assert.equal(x('stueck()'), vorher);
+  }
+  assert.ok(x("S.tab='plan';V.plan()").includes('Käufe ausgleichen'));
+  // ohne Verkauf und Geld gibt es nichts zu verteilen, und für je ein Stück muss es reichen
+  x('PLAN={geld:0,l:PLAN.l.slice(1)}');
+  assert.equal(x('planAusgleich(planRechnung())'), null);
+  x('PLAN={...PLAN,geld:50}');
+  assert.equal(x('planAusgleich(planRechnung())'), null);
+  assert.ok(!x('V.plan()').includes('Käufe ausgleichen'));
+});

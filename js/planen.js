@@ -64,6 +64,48 @@ function planRechnung(plan = PLAN) {
   };
 }
 
+// Passt alle Käufe im gleichen Verhältnis an, damit Verkäufe nach Steuern und neues Geld sie genau bezahlen.
+// Gibt den neuen Plan zurück, null wenn schon alles passt oder das Geld nicht für je ein Stück reicht.
+function planAusgleich(R) {
+  const geld = R.rest + R.kaeufe,
+    kauf = R.gut.filter((x) => x.art === 'k');
+  if (!kauf.length || !(geld > 0)) return null;
+  // Ganze Stücke, mindestens eins. Die teuerste Aktie zuerst, die günstigste nimmt am Ende auf, was beim Runden übrig ist.
+  const neu = new Map(),
+    l = kauf.sort((a, b) => b.k - a.k);
+  let frei = geld;
+  for (const [i, x] of l.entries()) {
+    const rest = l.slice(i),
+      anteil = (frei * x.s * x.k) / rest.reduce((a, q) => a + q.s * q.k, 0),
+      // so viel muss für je ein Stück der übrigen bleiben
+      hoechstens = Math.floor((frei - rest.slice(1).reduce((a, q) => a + q.k, 0)) / x.k + 1e-9);
+    if (hoechstens < 1) return null;
+    const s = Math.min(hoechstens, Math.max(1, Math.round(anteil / x.k)));
+    neu.set(x.id, i === l.length - 1 ? hoechstens : s);
+    frei -= neu.get(x.id) * x.k;
+  }
+  if (kauf.every((x) => neu.get(x.id) === x.s)) return null;
+  return { ...PLAN, l: PLAN.l.map((x) => (neu.has(x.id) ? { ...x, s: neu.get(x.id) } : x)) };
+}
+// Stand vor und nach dem letzten Ausgleichen. „Rückgängig“ gibt es, bis sich am Plan etwas ändert.
+let PVOR = null;
+function planAusgleichen() {
+  const nach = planAusgleich(planRechnung());
+  if (!nach) return;
+  PVOR = { vor: PLAN, nach };
+  PLAN = nach;
+}
+function planZurueck() {
+  if (PVOR?.nach === PLAN) PLAN = PVOR.vor;
+  PVOR = null;
+}
+const ausgleichTeil = (R) =>
+  PVOR?.nach === PLAN
+    ? '<p class="mu" style="margin-top:12px">Käufe im gleichen Verhältnis angepasst, nur ganze Stücke.</p><button class="b" data-a="pzur" style="margin-top:8px">Ausgleichen rückgängig machen</button>'
+    : planAusgleich(R)
+      ? '<button class="b v" data-a="paus" style="margin-top:12px;width:100%">Käufe ausgleichen</button><p class="mu" style="margin-top:8px">Passt alle Käufe im gleichen Verhältnis an, damit Verkäufe und neues Geld sie genau bezahlen.</p>'
+      : '';
+
 // ---- Ansicht ----
 const planZeile = (x, falsch) =>
   `<button class="zeile wahl" data-a="pedit" data-v="${esc(x.id)}"><span>${x.art === 'v' ? 'Verkauf' : 'Kauf'} ${esc(planName(x))}<br><span class="mu">${falsch ? 'passt nicht mehr zu deinem Bestand und zählt nicht mit' : `${stk(x)} zu ${eur(x.k)}`}</span></span><b>${falsch ? '–' : VE(x.art === 'v' ? x.s * x.k : -x.s * x.k)}</b></button>`;
@@ -147,7 +189,7 @@ V.plan = () => {
     Math.abs(R.steuer) >= 0.5 && ['Steuern auf Verkäufe', VE(-R.steuer), 'farbig'],
     R.kaeufe > 0 && ['Käufe', VE(-R.kaeufe)],
     [R.rest < -0.5 ? 'Es fehlen' : 'Noch übrig', eur(Math.abs(R.rest) < 0.5 ? 0 : Math.abs(R.rest), 0), 'summe'],
-  ])}<button class="b" data-a="pleer" style="margin-top:12px">Alles zurücksetzen</button></section>
+  ])}${ausgleichTeil(R)}<button class="b" data-a="pleer" style="margin-top:12px">Alles zurücksetzen</button></section>
   ${R.gut.length ? planErgebnis(R) + planVerteilung(R) : ''}
   <section class="ganz"><p class="mu">${kursText()}. Dividenden für ${R.nj} sind zum Teil geschätzt.</p></section>`
   }`;
