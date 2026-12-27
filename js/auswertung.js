@@ -45,8 +45,25 @@ function vergleichTeil(tg, G) {
     j
       ? 'Als hättest du dein Depot vor einem Jahr und alle Käufe seitdem in den Index gesteckt. Alles in Euro, mit Dividenden.'
       : 'Als hättest du an denselben Tagen dasselbe Geld in den Index gesteckt und genauso viel entnommen.'
-  }</p></section>`;
+  }</p>${j ? '' : verkaufVergleich(tg, G)}</section>`;
 }
+// Nur netto, unter dem Vergleich: Depot und Index heute verkauft, beide mit der Steuer auf ihren Gewinn
+function verkaufVergleich(tg, G) {
+  const R = S.netto ? nachVerkauf(tg, G) : [];
+  if (!R.length) return '';
+  const wert = (q) => q.pa ?? q.pz,
+    mx = Math.max(0.001, ...R.map((q) => Math.abs(wert(q))));
+  return `<h2 style="margin:28px 0 0">Heute alles verkauft und versteuert</h2><p class="mu" style="margin:4px 0 8px">Nur durchgerechnet: Depot und Index werden heute verkauft und zahlen beide die Steuer auf ihren Gewinn.${R[0].pa == null ? '' : ' Die Prozente rechts sind pro Jahr.'}</p>${[
+    ...R,
+  ]
+    .sort((a, b) => wert(b) - wert(a))
+    .map(
+      (q) =>
+        `<button class="bz" data-a="det" data-v="vgs|"><span>${q.ich ? `<strong>${q.n}</strong>` : esc(q.n)}<small>Total Return ${VZ(q.pz)}<br>Gewinn ${VE(q.ges)}<br>${verkaufSteuerWort(q)} ${eur(Math.abs(q.steuer), 0)}</small></span><b>${VZ(wert(q))}</b><i style="width:${(Math.abs(wert(q)) / mx) * 100}%${wert(q) < 0 ? ';background:var(--ann)' : q.ich ? '' : ';background:var(--grau)'}"></i></button>`,
+    )
+    .join('')}`;
+}
+const verkaufSteuerWort = (q) => (q.steuer < -0.5 ? 'Steuererstattung beim Verkauf' : 'Steuern beim Verkauf');
 // Was beim Total Return fehlt oder nur angenommen ist
 const trHinweis = (art, ohne, id, gesch = []) => {
   const t = [

@@ -24,6 +24,7 @@ export function app(heute = '2026-06-15') {
     'sperre',
     'daten',
     'rechnen',
+    'vergleich',
     'geraet',
     'mosaik',
     'ansichten',

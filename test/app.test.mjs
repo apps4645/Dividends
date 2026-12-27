@@ -1722,3 +1722,61 @@ test('Investiert: je Jahr Käufe minus Verkäufe, zuerst bezahlt aus Netto-Divid
   x("S.fj=''");
   assert.match(x('V.dash(alle())'), /Reingeflossen seit 2024.*4\.000.*gekauft 3\.000.*verkauft 3\.500/s);
 });
+
+test('Vergleich nach Verkauf: der Index zahlt Vorabpauschale, Steuern auf Entnahmen und auf den Verkauf', () => {
+  const x = mitDepot('2026-08-01'),
+    d = structuredClone(DATEN),
+    satz = 0.26375;
+  d.vgl = [
+    {
+      Index: 'Testindex',
+      ETF: 'Test-ETF',
+      Kurse:
+        '2024-12-30: 100\n2025-01-02: 100\n2025-12-31: 110\n2026-01-02: 110\n2026-05-05: 120\n2026-05-07: 120\n2026-07-31: 150',
+    },
+  ];
+  x(`uebernimm(${JSON.stringify(d)});WERTE.DE1.z=[];E.frei=0;S.netto=true`);
+  // Kauf im März 2025, damit zählen für 2025 zehn Zwölftel der Vorabpauschale
+  const kurs = x("standAm(INDEX[0].l,TAG('2025-03-03'))"),
+    s0 = 3000 / kurs,
+    vp = ((100 * 0.7 * 0.0253) / 1) * (10 / 12),
+    vorab = s0 * vp * 0.7 * satz;
+  x("K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-03-03',art:'k'}]");
+  let r = x('indexVerkauf(INDEX[0],fluss(["DE1"],grundlage()))');
+  // die Vorabsteuer wird aus dem ETF bezahlt, auch dieser Verkauf kostet Steuern
+  const raus1 = vorab / (110 - (110 - kurs - vp) * 0.7 * satz),
+    s1 = s0 - raus1;
+  nah(r.v, s1 * 150);
+  nah(r.steuer, s1 * (150 - kurs - vp) * 0.7 * satz);
+  nah(r.bisher, vorab + raus1 * (110 - kurs - vp) * 0.7 * satz);
+  // Verkauf im Depot: nach Steuern kommt aus dem ETF derselbe Betrag
+  x("K.push({id:'b',w:'DE1',s:20,k:30,g:0,d:'2026-05-06',art:'v'})");
+  r = x('indexVerkauf(INDEX[0],fluss(["DE1"],grundlage()))');
+  const raus2 = 600 / (120 - (120 - kurs - vp) * 0.7 * satz);
+  nah(r.v, (s1 - raus2) * 150);
+  // Mit großem Pauschbetrag fällt nirgends Steuer an, dann ist es der einfache Vergleich
+  x('E.frei=1e6');
+  const n = x("nachVerkauf(ertraege('g'),grundlage())"),
+    v = x("vergleich(['DE1'])[0]");
+  nah(n[1].v, v.v);
+  nah(n[1].ges, v.ges);
+  nah(n[1].pa ?? 0, v.pa ?? 0);
+  // Das Depot rechnet wie der gedachte Verkauf auf der Aktienseite
+  x('E.frei=1000');
+  const p = x("probeVerkauf('DE1')"),
+    [ich] = x("nachVerkauf(ertraege('g'),grundlage())");
+  nah(ich.steuer, p.steuer);
+  nah(ich.ges, p.ges);
+  nah(ich.pz, p.pz);
+  nah(ich.pa ?? 0, p.pa ?? 0);
+  // steht nur netto und nur beim Vergleich seit Beginn
+  const da = /Heute alles verkauft und versteuert/;
+  x("S.tab='analyse';S.ana='w';S.vgl='g'");
+  assert.match(x('V.analyse(alle())'), da);
+  x("S.vgl='j'");
+  assert.doesNotMatch(x('V.analyse(alle())'), da);
+  x("S.vgl='g';S.netto=false");
+  assert.doesNotMatch(x('V.analyse(alle())'), da);
+  // Verlust am Index: keine Steuer, und mehr entnehmen, als da ist, geht nicht
+  assert.equal(x("indexVerkauf(INDEX[0],[[TAG('2025-03-03'),-100],[TAG('2026-05-06'),500]])"), null);
+});

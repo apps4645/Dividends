@@ -87,6 +87,43 @@ Object.assign(FENSTER, {
         trHinweis('k', e.ohne),
     };
   },
+  // Depot gegen Indizes, beide heute verkauft und versteuert
+  vgs() {
+    const G = grundlage(),
+      e = ertraege('g', G),
+      R = nachVerkauf(e, G),
+      [ich, ...X] = R,
+      pz = (q) => (q == null ? 'offen' : VZ(q)),
+      teil = (q) =>
+        bloecke(
+          [
+            ['Wert heute', eur(q.v, 0)],
+            [verkaufSteuerWort(q), (q.steuer > 0 ? '− ' : q.steuer < 0 ? '+' : '') + eur(Math.abs(q.steuer), 0)],
+            ['Auszahlung nach Steuern', eur(q.v - q.steuer, 0), 'summe'],
+          ],
+          [
+            ['Gewinn', VE(q.ges), 'farbig'],
+            ['Total Return', VZ(q.pz)],
+            ['Pro Jahr', pz(q.pa)],
+            !q.ich && [
+              ich.ges >= q.ges ? 'Dein Vorsprung' : 'Dein Rückstand',
+              eur(Math.abs(ich.ges - q.ges), 0),
+              'summe',
+            ],
+          ],
+        );
+    if (!ich) return { titel: 'Verkauft und versteuert', wert: 'offen', unter: 'Dafür fehlen noch Kurse.', inhalt: '' };
+    return {
+      titel: 'Verkauft und versteuert',
+      wert: pz(ich.pa ?? ich.pz),
+      unter: `Dein Depot ${ich.pa == null ? 'insgesamt' : 'pro Jahr'}, wenn du heute alles verkaufst`,
+      inhalt:
+        teil(ich) +
+        X.map((q) => `<div>${zwischen(esc(q.n))}${teil(q)}</div>`).join('') +
+        `<p class="mu">Der Total Return misst den Gewinn an allem, was du je für Aktien ausgegeben hast, bei allen gleich.</p><p class="mu">So ist der Index versteuert: 30 % der Gewinne sind steuerfrei, wie bei jedem Aktien-ETF. Für jede Dividende und jeden Verkauf in deinem Depot werden auch dort Anteile verkauft und versteuert, bis nach Steuern derselbe Betrag herauskommt. Jeden Januar kommt die Steuer auf die Vorabpauschale dazu. Zusammen waren das vor dem Verkauf ${X.map((q) => `${eur(q.bisher, 0)} beim ${esc(q.n)}`).join(' und ')}. Der Pauschbetrag gilt auch dort jedes Jahr, in deinem Depot verbrauchen ihn zuerst die Dividenden.</p>` +
+        (e.ohne.length ? `<p class="mu">Nicht dabei: ${e.ohne.map(esc).join(', ')}. Dort fehlt der Kaufkurs.</p>` : ''),
+    };
+  },
   kgv: (x, c) => kennzahlFenster('kgv', x, c),
   renk: (x, c) => kennzahlFenster('renk', x, c),
   aus: (x, c) => kennzahlFenster('aus', x, c),

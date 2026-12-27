@@ -273,25 +273,29 @@ function ertrag(id, art, G = grundlage()) {
     ges = kurs + div - st;
   return { id, w, v: p.v, start, zukauf, ein, erloes, kurs, div, st, ges, pz: ges / ein, gesch: !!s0 && !w.alt };
 }
-// Gedachter Verkauf: alle Stücke dieser Aktie und ihrer Abspaltungen gehen heute zum letzten Kurs weg. K bleibt, wie es ist.
+// Steuer und Gewinn, wie die Bank sie rechnet, wenn alle Stücke dieser Aktien heute zum letzten Kurs weggehen. K bleibt, wie es ist.
+function probeSteuer(da, G) {
+  const weg = da.map((i) => ({ id: `probe-${i}`, w: i, s: bestand(i), k: holeWert(i).kurs, g: 0, d: heute, art: 'v' })),
+    vorher = verkaufSteuern(G.A),
+    danach = mitK([...K, ...weg], () => verkaufSteuern(alle())),
+    mehr = (q) => sum(danach, q) - sum(vorher, q);
+  return { steuer: mehr('steuer'), gewinn: mehr('gewinn') };
+}
+// Gedachter Verkauf: alle Stücke dieser Aktie und ihrer Abspaltungen gehen heute zum letzten Kurs weg.
 // Die Steuer ist das, was über alle Verkäufe dazukommt. So zählen der restliche Pauschbetrag und die Verluste wie bei einem echten Verkauf.
 // Gibt null zurück, wenn nichts mehr da ist oder Kaufkurs oder Kurs fehlen.
 function probeVerkauf(id, G = grundlage()) {
   const da = mitAbspaltungen([id]).filter((i) => bestand(i) > 0),
     e = ertrag(id, 'k', G);
   if (!e || !da.length || da.some((i) => !(holeWert(i).kurs > 0))) return null;
-  const weg = da.map((i) => ({ id: `probe-${i}`, w: i, s: bestand(i), k: holeWert(i).kurs, g: 0, d: heute, art: 'v' })),
-    vorher = verkaufSteuern(G.A),
-    danach = mitK([...K, ...weg], () => verkaufSteuern(alle())),
-    steuer = sum(danach, 'steuer') - sum(vorher, 'steuer'),
+  const { steuer, gewinn } = probeSteuer(da, G),
     ges = e.ges - steuer;
   return {
     e,
     da,
     erloes: e.v,
     steuer,
-    // Gewinn, wie ihn die Bank rechnet
-    gewinn: sum(danach, 'gewinn') - sum(vorher, 'gewinn'),
+    gewinn,
     ges,
     pz: ges / e.ein,
     pa: zuKurz([id]) ? null : zinsfuss([...fluss([id], G), [TAG(heute), e.v - steuer]]),
@@ -423,42 +427,6 @@ const dauerWort = (l) => {
 const zuKurz = (l) => !l.length || haltedauer(l).jahre * 365.25 < 365;
 const proJahr = (l, G = grundlage()) =>
   zuKurz(l) ? null : zinsfuss([...fluss(l, G), [TAG(heute), mitAbspaltungen(l).reduce((a, id) => a + pos(id).v, 0)]]);
-// Dasselbe Geld an denselben Tagen in einen Index gesteckt und genauso entnommen: was wäre er heute wert?
-function vergleich(l, G = grundlage()) {
-  const F = fluss(l, G);
-  if (!F.length) return [];
-  const ab = vorEinemJahr(heute),
-    J = ertraege('j', G),
-    FJ = fluss(
-      J.l.map((e) => e.id),
-      G,
-      J.l.map((e) => e.id),
-    ).filter(([t]) => t > TAG(ab)),
-    raus = (l) => l.reduce((a, f) => a + f[1], 0);
-  return INDEX.map((x) => {
-    const [bis, jetzt] = x.l.at(-1),
-      tag = TAGNAME(bis),
-      // heutiger Wert, wenn alle Beträge stattdessen in den Index geflossen wären, null ohne Kurse
-      endwert = (l) => {
-        const st = l.map(([t]) => standAm(x.l, t));
-        return st.includes(null) ? null : l.reduce((a, [, b], i) => a - (b * jetzt) / st[i], 0);
-      },
-      v = endwert(F),
-      // ein Jahr zurück ab dem letzten Kurs, damit auch bei veralteten Kursen ein ganzes Jahr verglichen wird
-      jahr = [[TAG(vorEinemJahr(tag)), -J.start], ...FJ],
-      vJahr = J.ein > 0 ? endwert(jahr) : null;
-    if (v === null) return null;
-    return {
-      n: x.n,
-      etf: x.etf,
-      tag,
-      v,
-      ges: v + raus(F),
-      pa: zuKurz(l) ? null : zinsfuss([...F, [TAG(heute), v]]),
-      jahr: vJahr === null ? null : (vJahr + raus(jahr)) / J.ein,
-    };
-  }).filter(Boolean);
-}
 // Erster Tag, an dem mehr verkauft als gekauft wäre, sonst undefined
 const zuVielVerkauft = (l, id) => {
   let s = 0;
