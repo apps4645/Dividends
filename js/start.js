@@ -61,7 +61,7 @@ const AK = {
   bn: (v) => {
     S.netto = !!v;
     // in der Liste der Szenarien steht der Schalter im Fenster
-    if ($('#szs')) {
+    if ($('#d').open && $('#szs')) {
       zeig();
       szListe();
       return 1;

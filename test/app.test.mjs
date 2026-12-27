@@ -1575,3 +1575,90 @@ test('Alle Ansichten lassen sich auch für Tablet und Desktop zeichnen', () => {
       for (const [, b] of h.matchAll(/class="ku"[^>]* viewBox="0 0 (\d+) /g)) assert.equal(+b, x('LAGE.spalten[0]'));
     }
 });
+
+test('Verkaufssteuer: Verluste aus Fonds zählen auch gegen Gewinne aus Aktien, umgekehrt nicht', () => {
+  const x = mitDepot('2026-08-01'),
+    kauf =
+      "{id:'a',w:'DE1',s:100,k:30,g:0,d:'2023-01-02',art:'k'},{id:'b',w:'GB3',s:100,k:50,g:0,d:'2023-01-02',art:'k'}";
+  x('WERTE.DE1.z=[];WERTE.GB3.z=[];WERTE.GB3.tf=.3;E.frei=0');
+  // Fonds 1.000 Verlust, davon zählen 700. Aktie 2.000 Gewinn.
+  x(
+    `K=[${kauf},{id:'c',w:'GB3',s:100,k:40,g:0,d:'2025-02-03',art:'v'},{id:'d',w:'DE1',s:100,k:50,g:0,d:'2025-03-03',art:'v'}]`,
+  );
+  nah(x("sum(verkaufSteuern(alle()),'steuer')"), 1300 * 0.26375);
+  // Der Rest geht ins nächste Jahr, aber nur, was noch nicht verrechnet ist
+  x(
+    `K=[${kauf},{id:'c',w:'GB3',s:100,k:40,g:0,d:'2024-02-03',art:'v'},{id:'d',w:'DE1',s:20,k:50,g:0,d:'2024-03-03',art:'v'},{id:'e',w:'DE1',s:80,k:50,g:0,d:'2025-03-03',art:'v'}]`,
+  );
+  nah(x("sum(verkaufSteuern(alle()),'steuer')"), (1600 - 300) * 0.26375);
+  // Aktie 1.000 Verlust, Fonds 1.000 Gewinn: 700 bleiben steuerpflichtig
+  x(
+    `K=[${kauf},{id:'c',w:'DE1',s:100,k:20,g:0,d:'2025-02-03',art:'v'},{id:'d',w:'GB3',s:100,k:60,g:0,d:'2025-03-03',art:'v'}]`,
+  );
+  nah(x("sum(verkaufSteuern(alle()),'steuer')"), 700 * 0.26375);
+});
+
+test('Fehlt eine verkaufte Aktie in Airtable, zeichnen auch netto alle Ansichten', () => {
+  const x = mitDepot();
+  x(
+    "K.push({id:'u',w:'XX9',s:10,k:5,g:0,d:'2024-01-02',art:'k'},{id:'v',w:'XX9',s:10,k:9,g:0,d:'2025-01-02',art:'v'});S.netto=true",
+  );
+  for (const a of ["S.tab='depot';V.depot(alle())", "S.tab='analyse';S.ana='w';V.analyse(alle())"])
+    assert.ok(!/NaN|undefined/.test(x(a)), a);
+});
+
+test('Ohne einen Kauf und nur mit gesuchten Aktien gibt es weder Fehler noch leere Zahlen', () => {
+  const x = mitDepot();
+  x("K=[];DATEN.such=[{rid:'r',Suchbegriff:'Muster',ISIN:'DE0007164600',Status:'gefunden'}]");
+  for (const g of [false, true])
+    for (const t of ['start', 'kalender', 'depot', 'ausblick', 'suche', 'analyse', 'analyse w', 'plan', 'news']) {
+      const [tab, ana] = t.split(' '),
+        h = x(`S.gesamt=${g};S.tab='${tab}';S.ana='${ana || 'd'}';V.${tab}(alle())`);
+      assert.ok(!/NaN|undefined/.test(h), `${t} ${g}`);
+    }
+  for (const d of x('DASH.map(([k])=>k)'))
+    assert.ok(!/NaN|undefined/.test(x(`S.gesamt=false;S.tab='dash';S.dash='${d}';V.dash(alle())`)), d);
+});
+
+test('Umschichten ohne Schätzungen für das Kaufjahr zeigt einen Hinweis statt eines Fehlers', () => {
+  const x = mitDepot('2026-12-10');
+  x("J1=2026;S.tab='plan';PLAN={geld:1000,l:[{id:'p',art:'k',w:'DE1',s:10}]}");
+  assert.match(x('V.plan(alle())'), /Für 2027 gibt es noch keine Schätzungen/);
+});
+
+test('Monatsgeld: runde Abstände auch bei großen Beträgen, ein Tippfehler lässt die App nicht hängen', () => {
+  const x = mitDepot();
+  for (const [v, s] of [
+    [1, 0.5],
+    [4, 1],
+    [30, 10],
+    [300, 100],
+    [600, 250],
+    [5000, 1000],
+    [90000, 25000],
+  ])
+    assert.equal(x(`geldStufe(${v})`), s, `${v}`);
+  x("WERTE.DE1.z.push(['2027-05-04','2027-05-06',1e12,'s','€']);J1=2027;S.tab='dash';S.dash='geld'");
+  assert.ok(x('V.dash(alle())').length < 60000);
+});
+
+test('Woher kommt das Geld: Dividenden zählen zur Währung, in der die Firma zahlt', () => {
+  const x = mitDepot();
+  // Kurs in Euro, Dividende in Dollar
+  x("WERTE.DE1.z.forEach((z)=>(z[4]='$'));S.tab='analyse';S.auf='w';S.jahr=2026");
+  const g = x(
+    "gruppenK(nachZahlwaehrung([{id:'DE1',w:WERTE.DE1,div:0},{id:'GB3',w:WERTE.GB3,div:0}],imJahr(alle(),2026)),'w','div','dg',String)",
+  );
+  assert.equal(g.map((q) => q.n).join(), 'US-Dollar,Britisches Pfund');
+  const f = x("FENSTER.dg('US-Dollar',{J:2026,g:1,P:[{id:'DE1',s:1,w:WERTE.DE1,div:0}],V0:1,L:imJahr(alle(),2026)})");
+  assert.equal(f.wert, x('eur(2000/1.25)'));
+});
+
+test('Je eine Aktie: kleine Veränderungen gelten nicht als gleich geblieben', () => {
+  const x = mitDepot('2026-12-01');
+  x(
+    "WERTE.DE1.z=[['2025-05-02','2025-05-05',.1,'','€'],['2026-05-04','2026-05-06',.3,'','€']];K=[{id:'a',w:'DE1',s:1,k:30,g:0,d:'2024-01-02',art:'k'}];J0=2025;S.tab='dash';S.dash='wuchs';E.eins=true",
+  );
+  const h = x('gezeigt(()=>V.dash(alle()))');
+  assert.match(h, /wären deine Dividenden 2026 um <b>0,20/);
+});

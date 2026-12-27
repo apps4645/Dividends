@@ -153,6 +153,13 @@ function kacheln(l, H, W = bildBreite()) {
     return `<button class="ka" ${q.z} aria-label="${esc(q.n)}, ${esc(n)}" title="${esc(q.n)}, ${esc(n)}" style="left:${(x / W) * 100}%;top:${(y / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%;background-color:${q.c}${eng ? ';padding:5px' : ''}"><span style="font-size:${fs.toFixed(1)}px;${stil}">${esc(name)}</span><div><b style="font-size:${fa.toFixed(1)}px">${n}</b>${teile}</div></button>`;
   }).join('')}</div>`;
 }
+// Dividenden nach der Währung, in der die Firma zahlt. Sie kann von der Währung des Kurses abweichen: ein Eintrag je Aktie und Währung.
+const nachZahlwaehrung = (P, L) =>
+  P.flatMap((p) => {
+    const g = {};
+    for (const z of L) if (z.id === p.id) g[z.u || '€'] = (g[z.u || '€'] || 0) + z.v;
+    return Object.entries(g).map(([u, div]) => ({ ...p, div, w: { ...p.w, u } }));
+  });
 // Gruppen (Branche, Währung) tragen die Farbe ihrer größten Aktie, der Streifen unten zeigt alle Aktien darin
 const gruppenK = (P, art, feld, z, f) => {
   const g = {};

@@ -109,7 +109,7 @@ function dashWuchs(A) {
       j,
       Y.map((y) => [y, y]),
     )}<div class="kz" style="margin:12px 0"><div>${j - 1}, ${bnWort()}<b>${eur(a, 0)}</b></div><div class="hell">${j}, ${bnWort()}<b>${eur(b, 0)}</b></div></div>${R.map(reihe).join('')}<p class="mu" style="margin-top:8px">Tippe auf eine Zeile, um die Aktien dahinter zu sehen.${S.netto ? ' Die ersten vier Zeilen sind brutto, der Unterschied bei den Steuern steht darunter.' : ''}</p></section>`,
-    `<section class="abgesetzt"><h2>Aus eigener Kraft</h2><p class="les">Erhöhungen minus Kürzungen, gemessen an den Dividenden des Vorjahres, brutto.</p><div class="kraft">${kraft.map((q) => `<div${q.y === j ? ' class="an"' : ''}><b>${VZ(q.v)}</b><span style="height:${ko * px}px"><i style="height:${Math.max(0, q.v) * px}px;background:var(--gut)"></i></span><span class="u" style="height:${ku * px}px"><i style="height:${Math.max(0, -q.v) * px}px;background:var(--ann)"></i></span>${q.y}</div>`).join('')}</div><p style="margin-top:14px">Ohne Käufe, Verkäufe und Wechselkurse wären deine Dividenden ${j} ${Math.abs(eigen_) < 0.5 ? 'gleich geblieben' : `um <b>${eur(Math.abs(eigen_), 0)}</b> ${eigen_ < 0 ? 'gesunken' : 'gestiegen'}`}, vor Steuern.</p></section>`,
+    `<section class="abgesetzt"><h2>Aus eigener Kraft</h2><p class="les">Erhöhungen minus Kürzungen, gemessen an den Dividenden des Vorjahres, brutto.</p><div class="kraft">${kraft.map((q) => `<div${q.y === j ? ' class="an"' : ''}><b>${VZ(q.v)}</b><span style="height:${ko * px}px"><i style="height:${Math.max(0, q.v) * px}px;background:var(--gut)"></i></span><span class="u" style="height:${ku * px}px"><i style="height:${Math.max(0, -q.v) * px}px;background:var(--ann)"></i></span>${q.y}</div>`).join('')}</div><p style="margin-top:14px">Ohne Käufe, Verkäufe und Wechselkurse wären deine Dividenden ${j} ${Math.abs(eigen_) < kleinst() ? 'gleich geblieben' : `um <b>${eur(Math.abs(eigen_), 0)}</b> ${eigen_ < 0 ? 'gesunken' : 'gestiegen'}`}, vor Steuern.</p></section>`,
   ];
 }
 
@@ -117,7 +117,9 @@ function dashWuchs(A) {
 const letzteZwoelf = (A, tag) => sum(A.filter((z) => z.pay > vorEinemJahr(tag) && z.pay <= tag)) / 12;
 // Punkte [Tag, Betrag]: jedes Monatsende ab einem Jahr nach dem ersten Kauf, dazu heute
 function geldVerlauf(A) {
-  const ab = einJahrSpaeter(ersterKauf(ids())),
+  const erster = ersterKauf(ids());
+  if (!erster) return [];
+  const ab = einJahrSpaeter(erster),
     r = [];
   for (let y = +ab.slice(0, 4); y <= J1; y++)
     for (let m = 1; m <= 12; m++) {
@@ -127,7 +129,14 @@ function geldVerlauf(A) {
   if (heute >= ab) r.push([heute, letzteZwoelf(A, heute)]);
   return r.sort((a, b) => (a[0] < b[0] ? -1 : 1));
 }
-const geldStufe = (v) => [0.5, 1, 2.5, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000].find((s) => v / s <= 5) || 10000;
+// Abstand der Linien, rund und so groß, dass höchstens fünf bis zum Betrag passen
+const geldStufe = (v) => {
+  const zehner = 10 ** Math.floor(Math.log10(Math.max(v, 1) / 5));
+  return Math.max(
+    0.5,
+    [1, 2.5, 5, 10].map((s) => s * zehner).find((s) => v / s <= 5),
+  );
+};
 const monatWort = (tag) => `${M[tag.slice(5, 7) - 1]} ${tag.slice(0, 4)}`;
 function dashGeld(A) {
   const P = geldVerlauf(A),
@@ -139,8 +148,9 @@ function dashGeld(A) {
       kopf,
       '<section><p class="mu">Die Linie erscheint, wenn dein erster Kauf mehr als ein Jahr her ist.</p></section>',
     ];
-  const stufe = geldStufe(jetzt),
-    mx = Math.max(...P.map((p) => p[1])) * 1.06,
+  const mx = Math.max(...P.map((p) => p[1])) * 1.06,
+    // liegt die Schätzung weit über heute, richtet sich der Abstand nach ihr
+    stufe = geldStufe(mx > 20 * geldStufe(jetzt) ? mx : jetzt),
     t0 = TAG(P[0][0]),
     t1 = TAG(P.at(-1)[0]),
     B = bildBreite(),
@@ -351,6 +361,7 @@ function dashTreppe() {
 // ---- Landkarte: Dividendenrendite gegen Ausschüttungsquote ----
 const kurzName = (n) => (n.length > 16 ? n.split(' ').slice(0, 2).join(' ').slice(0, 18) : n);
 // Sucht für jeden Kreis {x,y,r,n} einen Platz für den Namen, an dem er möglichst nichts verdeckt. Große Kreise kommen zuerst.
+// auf: der Name liegt trotzdem auf einem Kreis und braucht einen Rand, damit er lesbar bleibt.
 function namenSetzen(l, B, H, belegt = []) {
   const flaeche = [...belegt],
     kreise = l.map((q) => [q.x - q.r, q.y - q.r, q.x + q.r, q.y + q.r]),
@@ -372,7 +383,7 @@ function namenSetzen(l, B, H, belegt = []) {
       if (!best || note < best.note) best = { note, k, tx: x, ty: y + 5, a };
     });
     flaeche.push(best.k);
-    return { ...q, ...best };
+    return { ...q, ...best, auf: kreise.some((f) => deckt(best.k, f) > 0) };
   });
 }
 // Ausschüttungsquote eines Jahres: Dividende je Aktie geteilt durch den Gewinn je Aktie. Infinity heißt Verlust, null heißt unbekannt.
@@ -483,7 +494,7 @@ function dashKarte(A) {
     ),
     ...K_.map(
       (q) =>
-        `<text x="${q.tx.toFixed(1)}" y="${q.ty.toFixed(1)}" text-anchor="${q.a}" style="fill:var(--ink)${q.id === wid ? ';font-weight:700' : ''}">${esc(q.n)}</text>`,
+        `<text x="${q.tx.toFixed(1)}" y="${q.ty.toFixed(1)}" text-anchor="${q.a}" style="fill:var(--ink)${q.id === wid ? ';font-weight:700' : ''}${q.auf ? ';stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;paint-order:stroke' : ''}">${esc(q.n)}</text>`,
     ),
     // größere, unsichtbare Tippflächen, kleine Kreise obenauf
     ...K_.map(

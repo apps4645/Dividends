@@ -170,7 +170,7 @@ const schnittWort = (p) => `im Jahresschnitt ${de(p.sz, stellen(p.sz))} Stück`;
 
 const bnWort = () => (S.netto ? 'netto' : 'brutto');
 // Steuern auf Verkäufe, wie die Bank rechnet: zuerst gekaufte Stücke gelten zuerst als verkauft, Gebühren mindern den Gewinn.
-// Verluste aus Aktien zählen nur gegen Gewinne aus Aktien, im selben Jahr auch rückwirkend, der Rest geht ins nächste Jahr. Fonds haben einen eigenen Topf.
+// Verluste zählen im selben Jahr auch rückwirkend, der Rest geht ins nächste Jahr: aus Aktien nur gegen Gewinne aus Aktien, aus Fonds gegen beides. Mit Dividenden werden sie nicht verrechnet.
 // Vom Pauschbetrag gilt nur, was die Dividenden des Jahres übrig lassen. Werte ohne Kaufkurs bleiben außen vor.
 function verkaufSteuern(A) {
   const ohne = new Set(K.filter((k) => !(k.k > 0) && !herkunft(k.w)).map((k) => k.w)),
@@ -199,17 +199,17 @@ function verkaufSteuern(A) {
     bisher = 0;
   for (const v of r) {
     const j = v.d.slice(0, 4),
-      tf = holeWert(v.id).tf || 0;
+      tf = holeWert(v.id)?.tf || 0;
     if (j !== jahr) {
       // Gewinne des alten Jahres sind versteuert, nur Verluste gehen mit
+      topf.f = Math.min(0, topf.f + Math.max(0, topf.a));
       topf.a = Math.min(0, topf.a);
-      topf.f = Math.min(0, topf.f);
       frei = Math.max(0, pauschbetrag(j) - sum(imJahr(A, j), 'frei'));
       jahr = j;
       bisher = 0;
     }
     topf[tf ? 'f' : 'a'] += v.gewinn * (1 - tf);
-    const steuer = (Math.max(0, Math.max(0, topf.a) + Math.max(0, topf.f) - frei) * (1.055 + E.ki)) / (4 + E.ki);
+    const steuer = (Math.max(0, Math.max(0, topf.a) + topf.f - frei) * (1.055 + E.ki)) / (4 + E.ki);
     v.steuer = steuer - bisher;
     bisher = steuer;
   }
@@ -281,9 +281,9 @@ function probeVerkauf(id, G = grundlage()) {
     e = ertrag(id, 'k', G);
   if (!e || !da.length || da.some((i) => !(holeWert(i).kurs > 0))) return null;
   const weg = da.map((i) => ({ id: `probe-${i}`, w: i, s: bestand(i), k: holeWert(i).kurs, g: 0, d: heute, art: 'v' })),
-    vorher = sum(verkaufSteuern(G.A), 'steuer'),
+    vorher = verkaufSteuern(G.A),
     danach = mitK([...K, ...weg], () => verkaufSteuern(alle())),
-    steuer = sum(danach, 'steuer') - vorher,
+    steuer = sum(danach, 'steuer') - sum(vorher, 'steuer'),
     ges = e.ges - steuer;
   return {
     e,
@@ -291,7 +291,7 @@ function probeVerkauf(id, G = grundlage()) {
     erloes: e.v,
     steuer,
     // Gewinn, wie ihn die Bank rechnet
-    gewinn: sum(danach.slice(-weg.length), 'gewinn'),
+    gewinn: sum(danach, 'gewinn') - sum(vorher, 'gewinn'),
     ges,
     pz: ges / e.ein,
     pa: zuKurz([id]) ? null : zinsfuss([...fluss([id], G), [TAG(heute), e.v - steuer]]),

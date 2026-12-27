@@ -51,6 +51,7 @@ function dividendeTeil(id, T, Y) {
           .join('')}</button>`,
     ),
     Y,
+    js.flat().some((t) => status(t) === 'est'),
   )}${w.info ? `<p class="mu" style="margin-top:12px">${esc(w.info)}</p>` : ''}</section>`;
 }
 // Wie viel vom Geld für alle Käufe schon als Dividende zurückgekommen ist
@@ -205,7 +206,7 @@ function verkauftKopf(id) {
   };
   const kauf = seite(false),
     verkauf = seite(true),
-    kurs = (q) => (q ? eur(q.wert / q.s) : 'fehlt'),
+    kurs = (q) => (q?.s > 0 ? eur(q.wert / q.s) : 'fehlt'),
     wert = (q) => (q ? eur(q.wert) : 'fehlt'),
     stueck = (q) => q && stk(q);
   return (

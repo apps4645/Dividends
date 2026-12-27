@@ -27,7 +27,7 @@ function balken(l, f = (v) => eur(v)) {
 }
 const zahlungen = (l) =>
   l.length
-    ? `<div>${l.map((z) => `<div class="zeile"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">${dat(z.pay, 1)}, ${WORT[z.st]}<br>${anzahl(z.s_)} × ${de(z.dps, 3)} €</span></span><b>${eur(z.v)}</b></div>`).join('')}</div>`
+    ? `<div>${l.map((z) => `<div class="zeile"><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">${dat(z.pay, 1)}, ${WORT[z.st]}<br>${malText(z)}</span></span><b>${eur(z.v)}</b></div>`).join('')}</div>`
     : '<p class="mu">Hier gibt es keine Zahlungen.</p>';
 // Balken: welche Aktie wie viel zu diesen Zahlungen beiträgt
 const beitraege = (l) => {
@@ -81,7 +81,7 @@ const FENSTER = {
     };
   },
   // Anteil einer Branche oder Währung an den Dividenden
-  dg: (x, c) => gruppenFenster(x, c, S.auf, 'div'),
+  dg: (x, c) => gruppenFenster(x, S.auf === 'w' ? { ...c, P: nachZahlwaehrung(c.P, c.L) } : c, S.auf, 'div'),
   // Dividenden einer Aktie im Jahr
   dw: (x, { J, L, g, E0, p }) => ({
     titel: esc(p.w.n),

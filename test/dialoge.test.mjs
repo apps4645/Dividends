@@ -255,6 +255,10 @@ async function pruefungen() {
   q('[data-a=szweg]').click();
   q('[data-a=szloesch]').click();
   pruef('Alle gelöscht', !d.open && !SZ.length && PLAN.geld === 777);
+  // das geschlossene Fenster darf beim Umschalten auf der Seite nicht wieder aufgehen
+  q('#m [data-a=bn][data-v="1"]').click();
+  pruef('Netto auf der Seite öffnet kein Fenster', S.netto && !d.open);
+  q('#m [data-a=bn][data-v=""]').click();
   pruef('Leeres Feld: Stückzahl bleibt', !zwei()[0].p && zwei()[0].s === fest && noch.value === '20');
   pruef('Depot unverändert', JSON.stringify(K) === echt);
 

@@ -105,6 +105,8 @@ function planRechnung(plan = PLAN) {
     erloes = planBetrag(gut, 'v'),
     kaeufe = planBetrag(gut, 'k'),
     steuer = erloes ? planSteuern(danach) - planSteuern(K) : 0;
+  // „vor“ und „nach“ sind aufwendig und werden erst gerechnet, wenn sie jemand braucht
+  let vor, nach;
   return {
     nj,
     gut,
@@ -117,8 +119,12 @@ function planRechnung(plan = PLAN) {
     kaeufe,
     steuer,
     rest: plan.geld + erloes - steuer - kaeufe,
-    vor: planBild(nj),
-    nach: mitK(danach, () => planBild(nj)),
+    get vor() {
+      return (vor ??= planBild(nj));
+    },
+    get nach() {
+      return (nach ??= mitK(danach, () => planBild(nj)));
+    },
   };
 }
 
@@ -388,6 +394,7 @@ const planWirkTeil = (w) => `${kopfBn('Deine Dividende damit')}${planTabelle(w)}
 function planTabelle(w) {
   const luecke = w.aktien.filter((x) => x.luecke).map((x) => esc(x.n)),
     [erst, dann] = w.jahre;
+  if (!erst) return `<p class="mu">Für ${w.j} gibt es noch keine Schätzungen.</p>`;
   return `<div class="vn"><span></span><span class="mu">ohne Plan</span><span class="mu">mit Plan</span>${w.jahre.map((q) => `<span>${q.y}</span><span>${eur(q.ohne, 0)}</span><b>${eur(q.mit, 0)}</b>`).join('')}</div>
   <p class="mu" style="margin:12px 0">${erst.y} zählt jeder Kauf erst ab dem nächsten Ex-Tag.${dann ? ` ${dann.y} sind alle Käufe dabei.` : ''} Künftige Dividenden sind zum Teil geschätzt.${luecke.length ? ` Für ${luecke.join(', ')} fehlt noch die Schätzung für ${dann.y}.` : ''}</p>`;
 }
