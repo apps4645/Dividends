@@ -715,3 +715,41 @@ button.zeile.wahl {
 .treppen strong {
   font-size: 18px;
 }
+.quoten {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  margin-top: 10px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.quoten > div {
+  flex: 1;
+}
+.quoten b {
+  /* steht über der Linie bei 100 % */
+  position: relative;
+  z-index: 1;
+  display: table;
+  margin: 0 auto;
+  padding: 0 2px;
+  background: var(--card);
+}
+.quoten i {
+  display: block;
+  border-radius: 4px 4px 0 0;
+}
+.quoten u {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--ink);
+}
+.quoten.unten {
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1.5px solid var(--rand);
+}

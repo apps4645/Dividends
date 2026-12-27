@@ -169,7 +169,7 @@ const AK = {
   },
 };
 // Schalter, die nur eine Auswahl merken
-for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug', 'pv', 'rang', 'dash', 'wj', 'eq', 'lk', 'mx'])
+for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug', 'pv', 'rang', 'dash', 'wj', 'eq', 'lk', 'mx', 'kj'])
   AK[k] = (v) => {
     S[k] = v;
   };

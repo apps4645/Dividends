@@ -367,28 +367,82 @@ function namenSetzen(l, B, H, belegt = []) {
     return { ...q, ...best };
   });
 }
-function dashKarte() {
-  const X = depotZahlen(),
-    P = X.P.filter((p) => p.aus != null && p.ren > 0).sort((a, b) => b.div - a.div),
-    ohne = X.P.filter((p) => !P.includes(p)).map((p) => p.w.n),
+// Ausschüttungsquote eines Jahres: Dividende je Aktie geteilt durch den Gewinn je Aktie. Infinity heißt Verlust, null heißt unbekannt.
+function quote(id, j) {
+  const w = holeWert(id),
+    T = imJahr(termine(id), j),
+    g = w.gj?.[j];
+  if (!T.length || !jahrKomplett(id, j)) return null;
+  const euro = sum(T, 'dps');
+  if (g) {
+    if (!(g.v > 0)) return { q: Infinity, g };
+    const gleich = T.every((t) => t.u === g.u && t.p > 0);
+    return { q: gleich ? sum(T, 'p') / g.v : euro / (g.v * inEuro(`${j}-12-31`, g.u)), g };
+  }
+  // Der Jahresbericht kommt erst im Frühjahr. Bis dahin zählt der erwartete Gewinn, auch noch für das gerade beendete Jahr.
+  return +j >= DIESES - 1 && w.gw ? { q: euro / w.gw, g: null } : null;
+}
+// Punkt einer Aktie auf der Landkarte: Dividendenrendite wie im Reiter Depot (nur Dividenden, die du bekommen hast), Quote und deine Dividende, brutto
+function kartenPunkt(id, j, A) {
+  const nach = +j > DIESES,
+    p = nach ? pos(id) : posEnde(id, j),
+    div = nach
+      ? p.s * dpsJahr(id, j)
+      : sum(
+          imJahr(A, j).filter((z) => z.id === id),
+          'brutto',
+        ),
+    wert = nach ? p.v : p.vz,
+    q = quote(id, j);
+  return { id, j: +j, w: p.w, s: p.s, div, ren: wert > 0 ? div / wert : 0, aus: q?.q ?? null, g: q?.g, da: p.s > 0 };
+}
+const quoteWort = (q) => (q === Infinity ? 'Verlust' : PZ(q, 0));
+// Quote einer Aktie Jahr für Jahr als Säulen, darunter die Dividendenrendite. Über 200 % endet die Säule am oberen Rand.
+function quotenSaeulen(l) {
+  const mx = Math.min(2, Math.max(1.1, ...l.map((p) => p.aus))),
+    hoch = (q) => (Math.min(q, mx) / mx) * 120;
+  return `<div class="quoten">${l
+    .map(
+      (p) =>
+        `<div><b>${quoteWort(p.aus)}</b><i${p.j > DIESES ? ' class="ges"' : ''} style="height:${hoch(p.aus).toFixed(1)}px;background-color:var(${p.aus > 1 ? '--ann' : '--akz'})"></i></div>`,
+    )
+    .join(
+      '',
+    )}<u style="bottom:${hoch(1).toFixed(1)}px"></u></div><div class="quoten unten">${l.map((p) => `<div><b>${p.j}</b>${PZ(p.ren)}</div>`).join('')}</div>`;
+}
+function dashKarte(A) {
+  const nj = naechstesJahr(),
+    Y = JAHRE().filter((y) => y <= nj),
+    alle_ = Y.map((y) => ids().map((id) => kartenPunkt(id, y, A))),
+    gut = (p) => p.da && p.ren > 0 && p.aus != null,
+    mit = Y.filter((y, i) => alle_[i].some(gut)),
+    j = mit.includes(+S.kj) ? +S.kj : mit.at(-1),
     kopf = dashKopf(
       'Hohe Rendite, wie gut gedeckt?',
       'Nach rechts mehr Dividendenrendite, nach oben mehr vom Gewinn ausgeschüttet. Je größer der Kreis, desto mehr zahlt dir die Aktie.',
       '',
     );
-  if (!P.length) return [kopf, '<section><p class="mu">Dafür fehlen noch Gewinnschätzungen.</p></section>'];
-  const x0 = Math.max(0, Math.floor(Math.min(...P.map((p) => p.ren * 100)) - 0.3)),
-    x1 = Math.ceil(Math.max(...P.map((p) => p.ren * 100)) + 0.3),
-    // über 200 % wird nur noch der obere Rand benutzt
-    y1 = Math.min(2, Math.max(1.2, Math.max(...P.map((p) => p.aus)) + 0.08)),
+  if (!mit.length) return [kopf, '<section><p class="mu">Dafür fehlen noch Gewinne.</p></section>'];
+  const L = alle_[Y.indexOf(j)],
+    P = L.filter(gut).sort((a, b) => b.div - a.div),
+    ohne = L.filter((p) => p.da && !gut(p)).map((p) => p.w.n),
+    // Die Achsen gelten für alle Jahre, damit sich beim Wechseln nur die Kreise bewegen. Ausreißer stehen am Rand und zeigen ihre Zahl.
+    jede = alle_.flat().filter(gut),
+    x0 = Math.max(0, Math.floor(Math.min(...jede.map((p) => p.ren * 100)) - 0.3)),
+    x1 = Math.max(x0 + 2, Math.min(14, Math.ceil(Math.max(...jede.map((p) => p.ren * 100)) + 0.3))),
+    y1 = Math.min(1.8, Math.max(1.2, Math.max(...jede.map((p) => p.aus)) + 0.08)),
     U = 440,
-    Xk = (v) => 34 + ((v - x0) / (x1 - x0)) * 316,
-    Yk = (v) => U - (Math.min(v, y1 - 0.05) / y1) * (U - 4),
+    Xk = (v) => 34 + ((Math.min(v, x1 - 0.4) - x0) / (x1 - x0)) * 316,
+    Yk = (v) => U - (Math.min(v, y1 - 0.09) / y1) * (U - 4),
     hundert = Yk(1),
+    name = (p) =>
+      [kurzName(p.w.n), p.aus > y1 - 0.09 && quoteWort(p.aus), p.ren * 100 > x1 - 0.4 && `${PZ(p.ren)} Rendite`]
+        .filter(Boolean)
+        .join(', '),
     K_ = namenSetzen(
       P.map((p) => ({
         id: p.id,
-        n: kurzName(p.w.n),
+        n: name(p),
         x: Xk(p.ren * 100),
         y: Yk(p.aus),
         r: Math.max(5, Math.sqrt(p.div / P[0].div) * 20),
@@ -397,9 +451,14 @@ function dashKarte() {
       U,
       [[34, 4, 245, 26]],
     ),
-    an = P.find((p) => p.id === S.lk) || [...P].sort((a, b) => b.aus - a.aus)[0],
+    // die gewählte Aktie bleibt beim Wechsel des Jahres gewählt, auch wenn sie in diesem Jahr fehlt
+    wid = jede.some((p) => p.id === S.lk) ? S.lk : [...P].sort((a, b) => b.aus - a.aus)[0].id,
+    w = holeWert(wid),
+    jetzt = L.find((p) => p.id === wid),
+    weg = jede.filter((p) => p.id === wid),
     schritt = Math.ceil((x1 - x0) / 7),
-    marken = Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i).filter((v) => v < x1 && (v - x0) % schritt === 0);
+    marken = Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i).filter((v) => v < x1 && (v - x0) % schritt === 0),
+    erwartet = P.some((p) => !p.g);
   const bild = [
     `<rect x="34" y="4" width="316" height="${hundert - 4}" rx="8" fill="var(--ann)" fill-opacity=".13"/><text x="42" y="21" style="fill:var(--ink)">zahlt mehr aus, als sie verdient</text>`,
     `<path d="M34 ${Yk(0.5)}H350M34 ${U}H350" stroke="var(--ln)"/><path d="M34 ${hundert}H350" stroke="var(--ann)" stroke-width="2"/>`,
@@ -411,11 +470,11 @@ function dashKarte() {
     ...marken.map((v) => `<text x="${Xk(v)}" y="${U + 20}" text-anchor="middle">${v}\u00a0%</text>`),
     ...K_.map(
       (q) =>
-        `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${q.r.toFixed(1)}" fill="${farbe(q.id)}" stroke="var(${q.id === an.id ? '--ink' : '--bg'})" stroke-width="${q.id === an.id ? 3 : 2}"/>`,
+        `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${q.r.toFixed(1)}" fill="${farbe(q.id)}" stroke="var(${q.id === wid ? '--ink' : '--bg'})" stroke-width="${q.id === wid ? 3 : 2}"/>`,
     ),
     ...K_.map(
       (q) =>
-        `<text x="${q.tx.toFixed(1)}" y="${q.ty.toFixed(1)}" text-anchor="${q.a}" style="fill:var(--ink)${q.id === an.id ? ';font-weight:700' : ''}">${esc(q.n)}</text>`,
+        `<text x="${q.tx.toFixed(1)}" y="${q.ty.toFixed(1)}" text-anchor="${q.a}" style="fill:var(--ink)${q.id === wid ? ';font-weight:700' : ''}">${esc(q.n)}</text>`,
     ),
     // größere, unsichtbare Tippflächen, kleine Kreise obenauf
     ...K_.map(
@@ -423,10 +482,30 @@ function dashKarte() {
         `<circle data-a="lk" data-v="${esc(q.id)}" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${Math.max(16, q.r).toFixed(1)}" fill="transparent" style="cursor:pointer"/>`,
     ),
   ];
+  const gewinnWort_ = w.art ? esc(w.art) : 'Gewinn',
+    einheit = (g) => `${de(g.v)} ${g.u}`,
+    zahlen = !(jetzt?.da && gut(jetzt))
+      ? `<p class="mu">${jetzt?.da ? `Für ${j} fehlen Angaben.` : `Ende ${j} nicht im Depot.`}</p>`
+      : zeile('Dividendenrendite', PZ(jetzt.ren)) +
+        zeile('Ausschüttungsquote', quoteWort(jetzt.aus)) +
+        zeile(
+          `${gewinnWort_} je Aktie${jetzt.g ? '' : ', erwartet'}`,
+          jetzt.g ? einheit(jetzt.g) : `${de(w.gw / (FX[w.u] || 1))} ${w.u}`,
+        ) +
+        zeile('Deine Dividende, brutto', eur(jetzt.div, 0));
   return [
     kopf,
-    `<section><svg class="ku" viewBox="0 0 350 ${U + 26}" role="img" aria-label="Dividendenrendite und Ausschüttungsquote ${X.nj}: ${P.map((p) => `${esc(p.w.n)} ${PZ(p.ren)} und ${PZ(p.aus, 0)}`).join(', ')}">${bild.join('')}</svg></section>`,
-    `<section class="abgesetzt"><h2>${pkt(an.id)}${esc(an.w.n)}</h2>${zeile(`Dividendenrendite ${X.nj}`, PZ(an.ren))}${zeile('Ausschüttungsquote', PZ(an.aus, 0))}${zeile(`Deine Dividende ${X.nj}, brutto`, eur(an.div, 0))}<p class="mu" style="margin:8px 0 12px">Tippe auf einen Kreis, um die Aktie zu wechseln. Gerechnet mit der Dividende ${X.nj}, zum Teil geschätzt, und dem erwarteten ${an.w.art ? esc(an.w.art) : 'Gewinn'}.${ohne.length ? ` Nicht dabei: ${ohne.map(esc).join(', ')}. Dort gibt es keine Dividende oder keine Gewinnschätzung.` : ''}</p><button class="b" ${zuFenster('aus', an.id)} style="background:var(--bg)">Rechnung ansehen</button></section>`,
+    `<section>${wahl(
+      'kj',
+      'Jahr',
+      j,
+      mit.map((y) => [y, y]),
+    )}<svg class="ku" style="margin-top:14px" viewBox="0 0 350 ${U + 26}" role="img" aria-label="Dividendenrendite und Ausschüttungsquote ${j}: ${P.map((p) => `${esc(p.w.n)} ${PZ(p.ren)} und ${quoteWort(p.aus)}`).join(', ')}">${bild.join('')}</svg><p class="mu" style="margin-top:8px">${j < DIESES ? `Aktien, die du Ende ${j} hattest, mit den Kursen von damals.` : j > DIESES ? `Prognose mit deinen heutigen Aktien und Kursen.` : 'Deine heutigen Aktien und Kurse.'}${erwartet ? ' Gerechnet mit dem erwarteten Gewinn, wo der Jahresbericht noch fehlt.' : ''}${ohne.length ? ` Nicht dabei: ${ohne.map(esc).join(', ')}. Dort kam keine Dividende, oder es fehlen Angaben für ${j}.` : ''}</p></section>`,
+    `<section class="abgesetzt"><h2>${pkt(wid)}${esc(w.n)} ${j}</h2>${zahlen}<p class="mu" style="margin-top:8px">Tippe auf einen Kreis, um die Aktie zu wechseln.</p>${
+      weg.length > 1
+        ? `<h3>Ausschüttungsquote je Jahr</h3>${quotenSaeulen(weg)}<p class="mu" style="margin-top:8px">Die Linie steht bei 100\u00a0%. Unter dem Jahr steht die Dividendenrendite.</p>`
+        : ''
+    }${w.gjText ? `<p class="mu" style="margin-top:12px">${esc(w.gjText)}</p>` : ''}</section>`,
   ];
 }
 

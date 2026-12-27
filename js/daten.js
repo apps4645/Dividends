@@ -134,11 +134,22 @@ function uebernimm(d) {
       von: String(a['Abspaltung von'] || '').trim(),
       tag: istTag(a.Kurstag) ? a.Kurstag : '',
       je: {},
+      gj: {},
+      gjText: '',
       z: [],
     };
     // Zeilen „2024: 28,79“. Fehlt das Vorjahr, dient im Dezember der Kurs von vor einem Jahr.
     for (const m of String(a.Jahresendkurse || '').matchAll(/(20\d\d): *([\d.,]+)/g))
       W[id].je[m[1]] = num(m[2]) * inEuro(m[1] + '-12-31', u);
+    // Gewinn je Aktie früherer Jahre, Zeilen „2024: 3,51“ oder „2024: 3,76 $“. Zeilen ohne Jahr sind Hinweise.
+    for (const x of String(a['Gewinn je Jahr'] || '')
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean)) {
+      const m = x.match(/^(20\d\d): *(-?[\d.,]+) *(\$|€|Pence)?$/);
+      if (m) W[id].gj[m[1]] = { v: num(m[2]), u: m[3] || u };
+      else W[id].gjText += (W[id].gjText && ' ') + x;
+    }
     if (W[id].alt && /-12-/.test(a.Kurstag)) W[id].je[a.Kurstag.slice(0, 4) - 1] ||= W[id].alt;
     name[a.Aktie.trim().toLowerCase()] = id;
     if (a.Kurs > 0 && istTag(a.Kurstag)) T.push(a.Kurstag);
@@ -221,7 +232,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.21';
+const VERSION = '2.22';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

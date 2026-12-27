@@ -339,6 +339,7 @@ test('Texte aus Airtable können keinen Code einschleusen', () => {
       'Auffällig',
       'Angebotstext',
       'Gewinnart',
+      'Gewinn je Jahr',
       'Geschäft',
       'Größe',
       'Umsatzquellen',
@@ -1024,4 +1025,32 @@ test('Wachstum: anders verteilte Zahlungen derselben Höhe sind weder Erhöhung 
   const u = x("ursachen(2026).find((q)=>q.id==='XX2')");
   nah(u.hoch, 0);
   nah(u.runter, 0);
+});
+
+test('Landkarte: Quote je Jahr aus dem Gewinn dieses Jahres, Verlust und fehlende Jahre', () => {
+  const x = app('2026-12-20'),
+    d = structuredClone(DATEN);
+  const z = (j, b, w = 'USD') => ({
+    Aktie: 'Sample Inc',
+    'Ex-Tag': `${j}-05-01`,
+    Zahltag: `${j}-05-10`,
+    Betrag: b,
+    Währung: w,
+    Status: 'gezahlt',
+  });
+  d.div = [z(2023, 1), z(2024, 2), z(2025, 3), z(2026, 4)];
+  d.aktien[1]['Gewinn je Jahr'] = '2023: 4\n2024: 2,50 $\n2025: -0,13\nEin Hinweis.';
+  d.aktien[1]['Gewinn erwartet'] = 5;
+  x(`uebernimm(${JSON.stringify(d)});K=[{id:'a',w:'XX2',s:10,k:10,g:0,d:'2022-01-01',art:'k'}]`);
+  nah(x("quote('XX2',2023).q"), 0.25);
+  nah(x("quote('XX2',2024).q"), 0.8);
+  assert.equal(x("quote('XX2',2025).q"), Infinity);
+  // für das laufende Jahr zählt der erwartete Gewinn, für ein älteres ohne Angabe nichts
+  nah(x("quote('XX2',2026).q"), 0.8);
+  x('delete WERTE.XX2.gj[2023]');
+  assert.equal(x("quote('XX2',2023)"), null);
+  assert.equal(x('WERTE.XX2.gjText'), 'Ein Hinweis.');
+  // andere Währung als die Dividende: Umrechnung über den Euro
+  x("WERTE.XX2.gj[2024]={v:2,u:'€'}");
+  nah(x("quote('XX2',2024).q"), 2 / 1.25 / 2);
 });
