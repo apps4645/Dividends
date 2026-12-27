@@ -102,20 +102,33 @@ function renditeTeil(id, imDepot) {
 function probeTeil(id, G) {
   const p = S.netto ? probeVerkauf(id, G) : null;
   if (!p) return '';
-  const ohne = Math.abs(p.steuer) < 0.005,
+  const e = p.e,
+    kt = kursTeile(e),
     mit = p.da.filter((i) => i !== id).map((i) => esc(holeWert(i).n)),
-    tag = holeWert(id).tag;
+    tag = holeWert(id).tag,
+    // Gewinntreiber: Betrag und sein Anteil an der Gesamtrendite, zusammen ergeben sie „Zusammen“ und „Gesamtrendite“
+    treiber = (n, b) => [
+      `${n}<br><span class="mu">${VZ(b / e.ein)}</span>`,
+      Math.abs(b) < 0.005 ? eur(0) : VE(b, 2),
+      'farbig',
+    ];
   return `<h2 style="margin:28px 0 0">Wenn du heute alles verkaufst</h2><p class="mu" style="margin-top:4px">Nur durchgerechnet${tag ? `, zum Kurs vom ${dat(tag, 1)}` : ''}. An deinem Depot ändert sich nichts.</p>${bloecke(
     [
-      ['Verkaufswert', eur(p.erloes)],
-      [
-        p.steuer < 0 && !ohne ? 'Steuererstattung durch den Verkauf' : 'Steuern auf den Verkauf',
-        ohne ? eur(0) : VE(-p.steuer, 2),
-        'farbig',
-      ],
-      ['Auszahlung', eur(p.erloes - p.steuer), 'summe'],
+      ['Kaufwert', eur(e.ein)],
+      kt.erloes > 0 && ['Schon früher verkauft', eur(kt.erloes)],
+      ['Verkaufswert heute', eur(p.erloes)],
+      ['Auszahlung nach Steuern', eur(p.erloes - p.steuer)],
     ],
-    [['Zusammen mit Dividenden', VE(p.ges, 2), 'farbig'], ['Gesamtrendite', VZ(p.pz)], paReihe(p.pa, [id])],
+    [
+      treiber(gewinnWort(kt.selbst, true), kt.selbst),
+      ...kt.ab.map((a) => treiber(`Abspaltung ${esc(a.n)}`, a.kurs)),
+      treiber(`Gezahlte Dividenden ${bnWort()}`, e.div),
+      Math.abs(e.st) >= 0.005 &&
+        treiber(e.st < 0 ? 'Steuererstattung aus früheren Verkäufen' : 'Steuern auf frühere Verkäufe', -e.st),
+      treiber(p.steuer <= -0.005 ? 'Steuererstattung durch diesen Verkauf' : 'Steuern auf diesen Verkauf', -p.steuer),
+      ['Zusammen', VE(p.ges, 2), 'summe'],
+    ],
+    [['Gesamtrendite', VZ(p.pz)], paReihe(p.pa, [id])],
   )}<p class="mu" style="margin-top:12px">${mit.length ? `Mitverkauft: ${mit.join(', ')}. ` : ''}${
     p.gewinn < 0 && p.steuer > -0.005
       ? 'Bei einem Verlust fällt keine Steuer an. Er zählt gegen spätere Gewinne, das ist hier nicht eingerechnet.'

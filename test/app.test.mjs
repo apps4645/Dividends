@@ -295,13 +295,16 @@ test('Gedachter Verkauf steht nur netto und nur bei Aktien im Depot auf der Seit
   x('S.netto=true');
   assert.match(
     seite('DE1'),
-    /Total Return.*Zusammen.*Gesamtrendite.*Wenn du heute alles verkaufst.*Verkaufswert.*5\.000,00.*Steuern auf den Verkauf.*− 524,86.*Auszahlung.*4\.475,14.*Zusammen.*Gesamtrendite.*Rendite pro Jahr/s,
+    /Wenn du heute alles verkaufst.*Kaufwert.*3\.000,00.*Verkaufswert heute.*5\.000,00.*Auszahlung nach Steuern.*4\.475,14.*Kursgewinn.*\+66,7.*\+2\.000,00.*Gezahlte Dividenden netto.*\+57,9.*\+1\.736,25.*Steuern auf diesen Verkauf.*− 17,5.*− 524,86.*Zusammen.*\+3\.211,39.*Gesamtrendite.*\+107,0.*Rendite pro Jahr/s,
   );
   // Kaufkurs fehlt
   assert.doesNotMatch(seite('XX2'), da);
   // Verlust: keine Steuer
   x('K[0].k=80');
-  assert.match(seite('DE1'), /Steuern auf den Verkauf<\/span><span>0,00.*Bei einem Verlust fällt keine Steuer an/s);
+  assert.match(
+    seite('DE1'),
+    /Kursverlust.*− 3\.000,00.*Steuern auf diesen Verkauf<br><span class="mu">0,0\u00a0%<\/span><\/span><span>0,00.*Bei einem Verlust fällt keine Steuer an/s,
+  );
   // Kurs fehlt oder alles verkauft
   x('K[0].k=30;WERTE.DE1.kurs=0');
   assert.equal(x("probeVerkauf('DE1')"), null);
@@ -318,6 +321,13 @@ test('Gedachter Verkauf nimmt noch vorhandene Abspaltungen mit', () => {
   nah(x("probeVerkauf('DE1').erloes"), 5250);
   nah(x("probeVerkauf('DE1').steuer"), 2250 * 0.26375);
   assert.match(x('V.wert(alle())'), /Mitverkauft: Probe plc\./);
+  assert.match(x('V.wert(alle())').split('alles verkaufst')[1], /Kursgewinn.*2\.000,00.*Abspaltung Probe plc.*250,00/s);
+  // schon früher ein Teil verkauft: Erlös und Steuer stehen getrennt vom gedachten Verkauf
+  x("K.push({id:'v',w:'DE1',s:50,k:40,g:0,d:'2026-07-01',art:'v'})");
+  assert.match(
+    x('V.wert(alle())').split('alles verkaufst')[1],
+    /Schon früher verkauft.*2\.000,00.*Verkaufswert heute.*2\.750,00.*Steuern auf frühere Verkäufe.*Steuern auf diesen Verkauf.*Zusammen/s,
+  );
 });
 
 test('Vergleich mit dem Index: gleiche Einzahlungen und Entnahmen', () => {

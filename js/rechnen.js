@@ -286,6 +286,7 @@ function probeVerkauf(id, G = grundlage()) {
     steuer = sum(danach, 'steuer') - vorher,
     ges = e.ges - steuer;
   return {
+    e,
     da,
     erloes: e.v,
     steuer,
