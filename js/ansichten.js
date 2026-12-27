@@ -56,14 +56,11 @@ Object.assign(V, {
   ausblick(A) {
     const Y = JAHRE(),
       G = Y.map((y) => imJahr(A, y)),
-      mx = Math.max(1, ...G.map((l) => sum(l)));
-    const dieses = Math.min(J1, Math.max(J0, DIESES)),
+      dieses = Math.min(J1, Math.max(J0, DIESES)),
       v = sum(G[dieses - J0]),
       x = sum(G[J1 - J0]);
     return `<section><div class="fl"><div><h1>${eur(x, 0)} im Jahr ${J1}</h1><p>${dieses === J1 ? 'Weiter reichen die Schätzungen noch nicht.' : `${dieses} sind es ${eur(v, 0)}.`}</p></div>${bn()}</div></section>
-  <section>${jahrSaeulen(
-    G.map((l, i) => `<button data-a="det" data-v="yr|${Y[i]}">${eur(sum(l), 0)}${stapel(l, mx, 164)}</button>`),
-  )}</section>
+  <section>${wachstumBild(A, Y)}</section>
   <section><h2>Je Wert</h2><div class="roll ende" tabindex="0" aria-label="Dividenden je Wert und Jahr"><div class="sbx"><b style="display:contents">${Y.map((y) => `<span>${y}</span>`).join('')}</b></div>${ids()
     .filter((id) => A.some((z) => z.id === id))
     .map(
@@ -105,12 +102,11 @@ Object.assign(V, {
   },
 });
 // ---- Analyse der Dividenden, ein Abschnitt je Funktion ----
-// Säulen je Jahr bis zum nächsten Jahr, darüber Pfeile mit der Veränderung zum Vorjahr. A sind alle Zahlungen, auch erwartete.
-function wachstumTeil(A) {
+// Säulen je Jahr, darüber Pfeile mit der Veränderung zum Vorjahr. A sind alle Zahlungen, auch erwartete, Y die Jahre.
+function wachstumBild(A, Y) {
   const dieses = DIESES,
     BREIT = 71,
     HOCH = 256,
-    Y = JAHRE().filter((y) => y <= dieses + 1),
     je = Y.map((y) => imJahr(A, y)),
     v = je.map((l) => sum(l)),
     mx = Math.max(1, ...v),
@@ -132,10 +128,16 @@ function wachstumTeil(A) {
   const knopf = (y, i) =>
       `<button data-a="det" data-v="yr|${y}" aria-label="${y}: ${eur(v[i], 0)}${wuchs[i] == null ? '' : `, ${VZ(wuchs[i])} gegenüber ${y - 1}`}">${eur(v[i], 0)}${saeule[i]}</button>`,
     offen = sum(je[Y.indexOf(dieses)].filter((z) => z.st !== 'paid')),
-    prognose = Y.at(-1) > dieses;
-  return `<section><h2>Wie viel kam in welchem Jahr?</h2><p class="les">Die Pfeile zeigen die Veränderung zum Vorjahr, ${bnWort()}.${offen > 0 ? ` In ${dieses} sind ${eur(offen, 0)} enthalten, die noch kommen.` : ''}${prognose ? ` ${dieses + 1} ist eine Prognose mit deinen heutigen Stückzahlen.` : ''}</p>
-  <div class="roll ende" tabindex="0" aria-label="Dividenden je Jahr"><div class="wt" style="width:${Y.length * BREIT}px"><svg viewBox="0 0 ${Y.length * BREIT} ${HOCH}" width="${Y.length * BREIT}" height="${HOCH}" aria-hidden="true">${wuchs.map(pfeil).join('')}</svg><div class="sb" style="height:${HOCH}px">${Y.map(knopf).join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}${y > dieses ? '<br>Prognose' : ''}</span>`).join('')}</div></div></div>${prognose ? legende() : ''}${Y.length > 5 ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : ''}</section>`;
+    kommend = Y.filter((y) => y > dieses),
+    prognose = kommend.length > 0;
+  return `<p class="les">Die Pfeile zeigen die Veränderung zum Vorjahr, ${bnWort()}.${offen > 0 ? ` In ${dieses} sind ${eur(offen, 0)} enthalten, die noch kommen.` : ''}${prognose ? ` ${kommend.join(' und ')} ${kommend.length > 1 ? 'sind Prognosen' : 'ist eine Prognose'} mit deinen heutigen Stückzahlen.` : ''}</p>
+  <div class="roll ende" tabindex="0" aria-label="Dividenden je Jahr"><div class="wt" style="width:${Y.length * BREIT}px"><svg viewBox="0 0 ${Y.length * BREIT} ${HOCH}" width="${Y.length * BREIT}" height="${HOCH}" aria-hidden="true">${wuchs.map(pfeil).join('')}</svg><div class="sb" style="height:${HOCH}px">${Y.map(knopf).join('')}</div><div class="sbx">${Y.map((y) => `<span>${y}${y > dieses ? '<br>Prognose' : ''}</span>`).join('')}</div></div></div>${prognose ? legende() : ''}${Y.length > 5 ? '<p class="mu">Für frühere Jahre nach rechts wischen.</p>' : ''}`;
 }
+const wachstumTeil = (A) =>
+  `<section><h2>Wie viel kam in welchem Jahr?</h2>${wachstumBild(
+    A,
+    JAHRE().filter((y) => y <= DIESES + 1),
+  )}</section>`;
 // Alles seit dem ersten Kauf: A sind alle Zahlungen, L nur die schon gezahlten
 function gesamtAna(A, L) {
   const g = sum(L),

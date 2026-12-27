@@ -896,3 +896,13 @@ test('Umschichten: andere Aktie, zu großer Verkauf, Eingabe mit Tausenderpunkt'
   x("planLaden({geld:-5,l:[null,{id:'a'},{id:'b',w:'DE1',s:1,art:'k'}]})");
   assert.equal(x('PLAN.geld+"/"+PLAN.l.length'), '0/1');
 });
+
+test('Ausblick zeigt Pfeile mit der Veränderung bis zum letzten Jahr', () => {
+  const x = mitDepot('2026-06-15');
+  x(
+    "K=[{id:'a',w:'DE1',s:10,k:30,g:0,d:'2025-01-01',art:'k'}];J0=2025;J1=2028;WERTE.DE1.z=[['2025-05-04','2025-05-06',10,'','€'],['2026-05-04','2026-05-06',12,'','€'],['2027-05-04','2027-05-06',15,'s','€'],['2028-05-04','2028-05-06',12,'s','€']];S.netto=false",
+  );
+  const h = x('V.ausblick(alle())');
+  assert.match(h, />\+20.%<\/text>.*>\+25.%<\/text>.*>− 20.%<\/text>/s);
+  assert.match(h, /2027 und 2028 sind Prognosen/);
+});
