@@ -1151,6 +1151,13 @@ test('Neue Aktien: gefundene ohne Kauf stehen auf der Liste, zählen aber nicht 
   assert.equal(x('aktiv().join()'), 'DE1');
   assert.ok(Math.abs(x("merkWerte('US0378331005').ren") - 0.04) < 1e-9);
   assert.equal(x("merkWerte('US0378331005').kgv"), 20);
+  // netto: volle 26,375 % ohne Pauschbetrag, der Schalter ändert KGV und Ausschüttungsquote nicht
+  const aus = x("merkWerte('US0378331005').aus");
+  x('S.netto=true');
+  assert.ok(Math.abs(x("merkWerte('US0378331005').ren") - 0.04 * (1 - 0.26375)) < 1e-9);
+  assert.equal(x("merkWerte('US0378331005').aus"), aus);
+  assert.ok(x("S.wert='US0378331005';V.wert(alle())").includes('ohne deinen Pauschbetrag'));
+  x('S.netto=false');
   const seite = x('V.suche()');
   assert.ok(seite.includes('wartet auf die Suche') && !seite.includes('<b>eins') && !seite.includes('Probe <i>'));
   for (const id of ['US0378331005', 'DE0007164600']) {

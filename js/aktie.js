@@ -109,22 +109,22 @@ function kaeufeTeil(id) {
 }
 const klapp = (t) =>
   `<summary style="min-height:44px;padding:10px 0;font-weight:700;border-top:1px solid var(--ln)">${t}</summary>`;
-// T alle Termine der Aktie, Z die eigenen Zahlungen daraus. Ohne Z (Aktie nie gekauft) stehen die Beträge je Aktie da.
+// T alle Termine der Aktie, Z die eigenen Zahlungen daraus. Ohne Z (Aktie nie gekauft) stehen die Beträge je Aktie da, T kommt dann aus merkZahlungen().
 function zahlungenTeil(T, Z, Y) {
   const zeile = (t) => {
     const z = Z?.find((q) => q.pay === t.pay && q.ex === t.ex && q.dps === t.dps),
       krumm = t.u !== 'Pence' && +(t.p * 100).toFixed(4) % 1,
       betrag = t.p ? `${de(t.p, krumm ? 4 : 2)} ${t.u}, ` : '';
-    return `<div class="zeile"><span>${dat(t.pay)}, ${WORT[status(t)]}<br><span class="mu">${betrag}Ex-Tag ${dat(t.ex)}</span></span><b>${z ? eur(z.v) : Z ? 'nicht im Depot' : eur(t.dps, 3)}</b></div>`;
+    return `<div class="zeile"><span>${dat(t.pay)}, ${WORT[status(t)]}<br><span class="mu">${betrag}Ex-Tag ${dat(t.ex)}</span></span><b>${z ? eur(z.v) : Z ? 'nicht im Depot' : eur(t.v, 3)}</b></div>`;
   };
   const jahr = (y) =>
-    `<details ${y === S.jahr ? 'open' : ''}>${klapp(`${y}: ${Z ? eur(sum(imJahr(Z, y))) : eur(sum(imJahr(T, y), 'dps'), 3)}`)}${imJahr(
+    `<details ${y === S.jahr ? 'open' : ''}>${klapp(`${y}: ${Z ? eur(sum(imJahr(Z, y))) : eur(sum(imJahr(T, y)), 3)}`)}${imJahr(
       T,
       y,
     )
       .map(zeile)
       .join('')}</details>`;
-  return `<section><h2>Alle Zahlungen${Z ? `, ${bnWort()}` : ' je Aktie, brutto'}</h2>${[...Y].reverse().map(jahr).join('')}</section>`;
+  return `<section><h2>Alle Zahlungen${Z ? '' : ' je Aktie'}, ${bnWort()}</h2>${[...Y].reverse().map(jahr).join('')}</section>`;
 }
 // Kacheln oben auf der Seite einer Aktie: [Name, Wert, Zusatz]
 const kennKacheln = (l) =>

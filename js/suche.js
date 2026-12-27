@@ -8,15 +8,25 @@ const isins = (z) => String(z.ISIN || '').match(/\b[A-Z]{2}[A-Z\d]{9}\d\b/g) || 
 const imBuch = (id) => K.some((k) => k.w === id);
 // Gefundene Aktien, zu denen es noch keinen Kauf gibt
 const gemerkt = () => [...new Set(suchen().flatMap(isins))].filter((id) => WERTE[id] && !imBuch(id));
-// Kennzahlen je Aktie, brutto und am heutigen Kurs
+// Zahlungen für eine einzelne Aktie, v ist der Betrag nach dem Schalter Brutto/Netto.
+// Netto ohne Pauschbetrag, denn den verbrauchen meist schon die Dividenden aus dem Depot.
+const merkZahlungen = (id) =>
+  versteuern(
+    termine(id).map((t) => ({ ...t, id, brutto: t.dps })),
+    true,
+  );
+const merkSteuer = () => (S.netto ? ' Netto ist ohne deinen Pauschbetrag gerechnet.' : '');
+// Kennzahlen je Aktie am heutigen Kurs
 function merkWerte(id) {
   const w = WERTE[id],
     nj = naechstesJahr(),
-    ren = (j) => (w.kurs > 0 ? dpsJahr(id, j) / w.kurs : null);
+    Z = merkZahlungen(id),
+    ren = (j) => (w.kurs > 0 ? sum(imJahr(Z, j)) / w.kurs : null);
   return {
     id,
     w,
     nj,
+    Z,
     ren: ren(DIESES),
     renNj: ren(nj),
     kgv: w.gw && w.kurs > 0 ? w.kurs / w.gw : null,
@@ -67,7 +77,7 @@ V.suche = () => {
   ${rest.length ? `<section class="ganz"><h2>Suchbegriffe</h2>${rest.map(begriffZeile).join('')}</section>` : ''}
   ${
     P.length
-      ? `<section class="ganz"><h2 style="font-size:22px">Dividendenrendite ${DIESES}</h2><p class="les">Brutto, gemessen am heutigen Kurs. Diese Aktien zählen nirgends in deinem Depot mit.</p>${
+      ? `<section class="ganz"><div class="fl" style="margin-bottom:12px"><h2 style="margin:0;font-size:22px">Dividendenrendite ${DIESES}</h2>${bn()}</div><p class="les">Gemessen am heutigen Kurs, ${bnWort()}.${merkSteuer()} Diese Aktien zählen nirgends in deinem Depot mit.</p>${
           P.length > 2
             ? wahl(
                 'sort',
@@ -85,24 +95,24 @@ V.suche = () => {
 // ---- Seite einer gesuchten Aktie ----
 function merkSeite(id) {
   const p = merkWerte(id),
-    { w } = p,
-    T = termine(id),
+    { w, Z: T } = p,
     Y = JAHRE().filter((y) => imJahr(T, y).length),
     art = w.art || 'Gewinn',
     auf = suchen().some((z) => isins(z).includes(id));
   return `${aktienKopf(id, 'suche', 'Neue Aktien', zahltText(T))}
+<section class="ganz">${kopfBn('Kennzahlen')}${S.netto ? `<p class="mu">${merkSteuer().trim()}</p>` : ''}</section>
 ${kennKacheln(
   [
     ['Aktueller Kurs', w.kurs ? eur(w.kurs) : 'fehlt', kursZusatz(w)],
     ['Kursänderung in einem Jahr', w.alt && w.kurs ? VZ(w.kurs / w.alt - 1) : 'offen'],
     [
-      `Dividendenrendite ${DIESES}, brutto`,
+      `Dividendenrendite ${DIESES}, ${bnWort()}`,
       oder(p.ren, PZ),
       T.some((t) => t.s && t.pay.startsWith(DIESES)) && 'zum Teil geschätzt',
     ],
-    p.nj > DIESES && [`Dividendenrendite ${p.nj}, brutto`, oder(p.renNj, PZ), 'geschätzt'],
+    p.nj > DIESES && [`Dividendenrendite ${p.nj}, ${bnWort()}`, oder(p.renNj, PZ), 'geschätzt'],
     [w.art ? `Kurs geteilt durch ${esc(w.art)}` : 'KGV', oder(p.kgv, (v) => de(v, 1)), 'mit erwartetem Gewinn'],
-    ['Ausschüttungsquote', oder(p.aus, (v) => PZ(v, 0)), `Anteil am ${esc(art)} ${p.nj}`],
+    ['Ausschüttungsquote', oder(p.aus, (v) => PZ(v, 0)), `brutto, Anteil am ${esc(art)} ${p.nj}`],
     ['Ausländische Quellensteuer', PZ(w.q, 0)],
   ].filter(Boolean),
 )}

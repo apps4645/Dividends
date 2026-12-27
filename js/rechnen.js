@@ -92,13 +92,14 @@ function alle() {
   return versteuern(r);
 }
 // Ergänzt Zahlungen, nach Zahltag geordnet, um Steuern, Netto und v, den Betrag nach dem Schalter Brutto/Netto
-function versteuern(r) {
+// Mit „ohneFrei“ zählt kein Pauschbetrag.
+function versteuern(r, ohneFrei) {
   // Bei Fonds bleibt zuerst die Teilfreistellung außen vor. Dann der Freibetrag, dann 25 % mit Anrechnung der Quellensteuer (Überhang bleibt im Jahrestopf), Soli und Kirchensteuer darauf
   const rest = {},
     topf = {};
   for (const z of r) {
     const j = z.pay.slice(0, 4);
-    rest[j] ??= pauschbetrag(j);
+    rest[j] ??= ohneFrei ? 0 : pauschbetrag(j);
     topf[j] ??= 0;
     z.teil = z.brutto * (holeWert(z.id).tf || 0);
     z.frei = Math.min(rest[j], z.brutto - z.teil);
