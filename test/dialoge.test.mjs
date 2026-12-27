@@ -146,6 +146,47 @@ async function pruefungen() {
   pruef('Betrag zu ganzen Stücken', q('#ps').value === '10');
   ab('#pf');
   pruef('Plan hat zwei Schritte', PLAN.l.length === 2 && /Noch übrig/.test(q('#m').textContent));
+  // Käufe in Prozent: 15.000 Euro minus Steuern, erst einzeln, dann alle zusammen
+  const zwei = () => PLAN.l.filter((x) => x.art === 'k'),
+    stueck = () => planRechnung().gut.filter((x) => x.art === 'k');
+  q('[data-a=pneu][data-v=k]').click();
+  q('#pw').value = auf('Probe plc');
+  tippe('#pp', '20');
+  // von 15.000 Euro gehen Steuern auf den Verkauf ab, deshalb etwas unter 3.000
+  const teil = num(q('#pb').value);
+  pruef(
+    'Prozent füllt Stück und Betrag',
+    (teil > 2800 && teil <= 3000 && +q('#ps').value > 0) || [q('#ps').value, teil],
+  );
+  ab('#pf');
+  pruef('Prozent gemerkt', !d.open && zwei()[1].p === 20 && /20.% vom Geld/.test(q('#m').textContent));
+  q('[data-a=pedit][data-v=' + zwei()[1].id + ']').click();
+  pruef('Prozent steht wieder da', q('#pp').value === '20');
+  tippe('#ps', '7');
+  pruef('Stück macht wieder fest', q('#pp').value === '');
+  d.close();
+  q('[data-a=pteil]').click();
+  const [eins, noch] = d.querySelectorAll('[data-p]');
+  const setz = (e, v) => ((e.value = v), e.dispatchEvent(new Event('input', { bubbles: true })));
+  setz(eins, '90');
+  ab('#pf');
+  pruef('Über 100 % abgelehnt', d.open && /110.%/.test(q('#pm').textContent) && !zwei()[0].p);
+  setz(eins, '80');
+  pruef('Verteilung sichtbar', /100.%/.test(q('#pe').textContent) && /Stück/.test(q('#d [data-r]').textContent));
+  ab('#pf');
+  pruef(
+    '20 und 80 %',
+    !d.open &&
+      zwei()
+        .map((x) => x.p)
+        .join() === '80,20' &&
+      planRechnung().rest < 5,
+  );
+  q('[data-a=pteil]').click();
+  const fest = stueck()[0].s;
+  setz(d.querySelector('[data-p]'), '');
+  ab('#pf');
+  pruef('Leeres Feld: Stückzahl bleibt', !zwei()[0].p && zwei()[0].s === fest && noch.value === '20');
   pruef('Depot unverändert', JSON.stringify(K) === echt);
 
   // Ansicht umstellen: Klick in den Einstellungen, die Abschnitte stehen danach in Spalten oder untereinander

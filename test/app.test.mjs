@@ -958,6 +958,48 @@ test('Umschichten: Steuern, Rest und Dividende stimmen, das echte Depot bleibt u
   assert.equal(x('JSON.stringify(K)'), vorher);
   assert.match(x('V.plan()'), /Noch übrig/);
 });
+test('Umschichten nach Prozent: Das Geld nach Steuern wird verteilt und bei jeder Änderung neu gerechnet', () => {
+  const x = app();
+  x(`uebernimm(${JSON.stringify(DATEN)});K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'}];
+    var kauf=(id,kurs,m)=>({id,art:'k',w:'n'+id,name:id,kurs,dps:0,mon:[6],...m});
+    var stueck=()=>planRechnung().gut.filter((q)=>q.art==='k').map((q)=>q.id+q.s).join()`);
+  // 20 und 80 % von 10.000 Euro, Kurse 30 und 45: 66 mal 30 und 178 mal 45, 10 Euro bleiben
+  x("PLAN={geld:10000,l:[kauf('A',30,{p:20}),kauf('B',45,{p:80})]}");
+  assert.equal(x('stueck()'), 'A66,B178');
+  nah(x('planRechnung().rest'), 10);
+  // mehr Geld: ohne neue Eingabe mehr Stücke
+  x('PLAN.geld=20000');
+  assert.equal(x('stueck()'), 'A132,B356');
+  // mit Verkauf: verteilt wird der Erlös nach Steuern, nie mehr als da ist
+  x("PLAN={...PLAN,geld:0,l:[{id:'v',art:'v',w:'DE1',s:50},...PLAN.l]}");
+  const R = x('planRechnung()');
+  assert.ok(R.steuer > 0);
+  nah(R.geld, 2500 - R.steuer);
+  assert.ok(R.rest >= 0 && R.rest < 30, `Rest ${R.rest}`);
+  // Rest vom Abrunden füllt nur bei 100 % auf
+  x("PLAN={geld:1000,l:[kauf('A',300,{p:50}),kauf('B',7,{p:50})]}");
+  assert.equal(x('stueck()'), 'A2,B57');
+  x("PLAN={geld:1000,l:[kauf('A',300,{p:50}),kauf('B',7,{p:40})]}");
+  assert.equal(x('stueck()'), 'A1,B57');
+  assert.match(x('V.plan()'), /90\u00a0% von 1\.000\u00a0€ sind verteilt, nur ganze Stücke\. 10\u00a0% sind noch frei/);
+  // neben fester Stückzahl gelten Prozente für das ganze Geld
+  x("PLAN={geld:1000,l:[kauf('A',10,{s:80}),kauf('B',10,{p:20})]}");
+  assert.equal(x('stueck()'), 'A80,B20');
+  nah(x('planRechnung().rest'), 0);
+  x('PLAN.l[1].p=50');
+  assert.match(x('V.plan()'), /Es fehlen.*zusammen ist das zu viel/s);
+  // reicht nicht für ein Stück oder noch kein Geld: der Schritt bleibt stehen, zählt aber nicht
+  x("PLAN={geld:0,l:[kauf('A',10,{p:100})]}");
+  assert.equal(x('planRechnung().leer.length'), 1);
+  assert.match(x('V.plan()'), /100\u00a0% vom Geld, das reicht nicht für ein Stück/);
+  assert.doesNotMatch(x('V.plan()'), /NaN|undefined/);
+  // Speichern und Lesen, Ausgleichen ist dann nicht nötig
+  x(
+    "PLAN.geld=100;planLaden(JSON.parse(JSON.stringify({geld:100,l:[kauf('A',10,{p:30}),{id:'z',w:'DE1',art:'v',p:30}]})))",
+  );
+  assert.equal(x('PLAN.l.length+"/"+PLAN.l[0].p'), '1/30');
+  assert.equal(x('planAusgleich(planRechnung())'), null);
+});
 test('Umschichten: andere Aktie, zu großer Verkauf, Eingabe mit Tausenderpunkt', () => {
   const x = mitDepot('2026-06-15');
   x(

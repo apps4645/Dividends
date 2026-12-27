@@ -156,6 +156,10 @@ const AK = {
     planMerke();
     return 1;
   },
+  pteil: () => {
+    planTeilen();
+    return 1;
+  },
   paus: () => {
     planAusgleichen();
     planMerke();
