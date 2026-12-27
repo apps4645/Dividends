@@ -101,8 +101,11 @@ nav button[aria-current='page'] {
 }
 .ms i,
 .sb i {
-  flex: 0 1 0;
+  flex: none;
   border-radius: 3px;
+}
+.st i {
+  flex: 0 1 0;
 }
 .sb {
   gap: 7px;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { app, lies, DATEN } from './laden.mjs';
 
 const nah = (a, b) => assert.ok(Math.abs(a - b) < 0.005, `${a} statt ${b}`);
@@ -1053,4 +1053,10 @@ test('Landkarte: Quote je Jahr aus dem Gewinn dieses Jahres, Verlust und fehlend
   // andere Währung als die Dividende: Umrechnung über den Euro
   x("WERTE.XX2.gj[2024]={v:2,u:'€'}");
   nah(x("quote('XX2',2024).q"), 2 / 1.25 / 2);
+});
+
+test('einfache Säulen dürfen nicht auf Höhe null schrumpfen', () => {
+  const css = readFileSync(new URL('../css/mosaik.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ms i,\n\.sb i \{\n {2}flex: none;/);
+  assert.match(css, /\.st i \{\n {2}flex: 0 1 0;/);
 });
