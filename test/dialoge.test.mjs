@@ -46,6 +46,18 @@ function vorher(daten) {
     return gut({ records: (daten[FELDER[name]] || []).map((fields, i) => ({ id: 'rec' + i, fields })) });
   };
   localStorage.clear();
+  // Entsperrung des Geräts: Attrappe, JA steuert, ob der Nutzer sich bestätigt
+  window.JA = true;
+  const schluessel = async () => {
+    if (!window.JA) throw new DOMException('abgebrochen', 'NotAllowedError');
+    const daten = new Uint8Array(37).fill(5).buffer;
+    return {
+      rawId: new Uint8Array([1, 2, 3]).buffer,
+      response: { authenticatorData: daten, getAuthenticatorData: () => daten },
+    };
+  };
+  Object.defineProperty(navigator, 'credentials', { value: { create: schluessel, get: schluessel } });
+  window.PublicKeyCredential = { isUserVerifyingPlatformAuthenticatorAvailable: async () => true };
 }
 // Läuft im Browser, nach der App. Jede Prüfung meldet true oder den gefundenen Wert.
 async function pruefungen() {
@@ -156,6 +168,46 @@ async function pruefungen() {
   pruef('Detailfenster', d.open && /Gesamtrendite/.test(d.textContent));
   q('#d [data-a=zu]').click();
   pruef('Detailfenster zu', !d.open);
+
+  // Gerätesperre: einschalten, sperren, Abbruch, entsperren, ausschalten
+  const sichtbar = (s) => q(s).getClientRects().length > 0,
+    gespeichert = () => localStorage.getItem('dividenden-sperre');
+  einst();
+  await ruhe();
+  pruef('Sperre ist zuerst aus', !q('#esp').checked && !q('#esp').disabled && gespeichert() === null);
+  window.JA = false;
+  q('#esp').click();
+  await ruhe();
+  pruef('Einschalten abgebrochen', !q('#esp').checked && gespeichert() === null);
+  window.JA = true;
+  q('#esp').click();
+  await ruhe();
+  pruef('Sperre eingeschaltet', q('#esp').checked && !!gespeichert());
+  K = [{ id: 'a', w: auf('Muster AG'), s: 100, k: 30, g: 0, d: '2025-01-01', art: 'k', rid: 'rec1' }];
+  window.JA = false;
+  sperren();
+  zeig();
+  await ruhe();
+  pruef(
+    'Gesperrt ist nichts zu sehen',
+    !d.open && !d.innerHTML && !q('#m').innerHTML && !q('#n').innerHTML && !['header', '#m', '#n'].some(sichtbar),
+  );
+  pruef('Sperrbildschirm', sichtbar('#zua') && sichtbar('#zur') && /Nicht entsperrt/.test(q('#zu').textContent));
+  window.JA = true;
+  q('#zua').click();
+  await ruhe();
+  pruef('Entsperrt', !q('#zu') && sichtbar('header') && /Muster/.test(q('#m').textContent));
+  einst();
+  await ruhe();
+  window.JA = false;
+  q('#esp').click();
+  await ruhe();
+  pruef('Ausschalten abgebrochen', q('#esp').checked && !!gespeichert());
+  window.JA = true;
+  q('#esp').click();
+  await ruhe();
+  pruef('Sperre ausgeschaltet', !q('#esp').checked && gespeichert() === null);
+  d.close();
   return E;
 }
 const seite = () => {

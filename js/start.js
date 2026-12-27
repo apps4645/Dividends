@@ -215,6 +215,7 @@ for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug', 'pv', 'rang', 'dash'
     S[k] = v;
   };
 document.addEventListener('click', (e) => {
+  if (ZU) return;
   const b = e.target.closest('[data-a]');
   if (b && !AK[b.dataset.a](b.dataset.v, b)) zeig();
 });
@@ -261,7 +262,7 @@ $('#d').addEventListener('submit', (e) => {
 addEventListener('resize', () => {
   if (bereit && document.documentElement.clientWidth !== LAGE.fenster) zeig();
 });
-verbinden();
+sperreStarten();
 schauNeu();
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) schauNeu();

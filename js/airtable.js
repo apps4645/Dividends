@@ -10,6 +10,7 @@ const lies = () => {
   }
 };
 const merke = () => {
+  if (GELEERT) return;
   try {
     localStorage.setItem(LS, JSON.stringify({ K, E, TOKEN, DATEN, OFFEN, TZEIT, VERLOREN, PLAN }));
     speicher = '';

@@ -284,6 +284,8 @@ const ueb = (w) =>
   `<div class="warn"><b>${esc(w.n)} könnte übernommen werden.</b><span>${esc(w.gtext)}${w.gebot ? ` Das wären rund ${eur(w.gebot)} je Aktie.` : ''}</span>${w.ab ? `<label class="sch"><input type="checkbox" id="uebs" ${E.ueb ? 'checked' : ''}>Mit Übernahme rechnen</label>` : ''}</div>`;
 
 function zeig() {
+  // gesperrt: auch ein laufender Abgleich mit Airtable zeichnet nichts
+  if (ZU) return;
   farben();
   gezeigt(zeichne);
 }

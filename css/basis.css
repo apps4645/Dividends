@@ -590,3 +590,58 @@ form h2.erst {
   border: 0;
   padding: 0;
 }
+
+/* Sperrbildschirm: Solange gesperrt ist, gibt es nichts anderes auf der Seite */
+.gesperrt header,
+.gesperrt main,
+.gesperrt nav,
+.gesperrt dialog {
+  display: none !important;
+}
+#zu {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 32px 24px max(24px, env(safe-area-inset-bottom));
+  overflow: auto;
+  background: var(--bg);
+}
+#zu > div {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 320px;
+  margin: auto;
+  text-align: center;
+}
+#zu img {
+  margin: 0 auto;
+  border-radius: 20px;
+}
+#zu .b {
+  min-height: 52px;
+}
+#zu #zur {
+  background: none;
+  color: var(--mu);
+}
+#zu .frage {
+  max-width: 440px;
+  text-align: left;
+}
+#zut {
+  display: grid;
+  gap: 12px;
+}
+#esm:not(:empty) {
+  margin-top: 6px;
+}
+#zut .warn {
+  display: block;
+}
+.sch:has(:disabled) {
+  color: var(--mu);
+}

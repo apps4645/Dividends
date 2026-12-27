@@ -10,6 +10,7 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 | `js/rechnen.js`                       | Bestand, Termine, Steuern. Zeichnet nichts                        |
 | `js/ansichten.js`, `js/auswertung.js` | gemeinsame Bausteine, Analyse, Ausblick, Depotauswertung          |
 | `js/aktie.js`                         | Seite einer Aktie                                                 |
+| `js/sperre.js`                        | Gerätesperre mit Fingerabdruck, Gesicht oder PIN, wird zuerst geladen |
 | `js/geraet.js`                        | Ansicht für Handy, Tablet und Desktop, Aufteilung in Spalten      |
 | `js/bericht.js` | Aktienanalyse hinter dem A-Knopf, Text aus dem Feld „Analyse“ |
 | `js/mosaik.js`                        | Farben, Kacheln, Übersicht, Kalender, Depot                       |
@@ -54,6 +55,13 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 - „Auto“ erkennt das Gerät, in den Einstellungen lässt sich die Ansicht fest wählen. Unter 760 Pixeln Breite gilt immer die Handy-Ansicht.
 - `einmessen` misst vor jedem Zeichnen das Fenster, `LAGE` enthält das Ergebnis. Das Menü steht auf dem Handy unten, auf dem Tablet oben und auf dem Desktop ab 1.120 Pixeln an der Seite.
 - Abschnitte ohne die Klasse `ganz` verteilt `verteilen` auf die Spalten. Bilder fragen ihre Breite mit `bildBreite` ab, damit die Schrift gleich groß bleibt.
+
+## Gerätesperre
+
+- Schalter in den Einstellungen unter „App“, Standard ist aus. Er gilt nur auf dem Gerät: Der Eintrag `dividenden-sperre` enthält die Kennung des Schlüssels und geht nie an Airtable.
+- Die Sperre nutzt WebAuthn mit der Entsperrung des Geräts, ohne Server. Geöffnet wird nur, wenn das Gerät die Prüfung des Nutzers bestätigt (UV-Flag). Sie verschlüsselt nichts und schützt nur vor neugierigen Blicken.
+- Solange `ZU` gilt, zeichnet `zeig` nichts. Beim Start liest die App ihre Daten erst nach dem Entsperren, nach mehr als fünf Minuten im Hintergrund entfernt `sperren` alles Gezeichnete.
+- „App zurücksetzen“ löscht nur die Einträge dieser App auf dem Gerät und warnt vor Änderungen, die noch nicht in Airtable stehen.
 
 ## Ändern und veröffentlichen
 

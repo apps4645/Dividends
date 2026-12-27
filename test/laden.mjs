@@ -21,6 +21,7 @@ export function app(heute = '2026-06-15') {
     navigator: {},
   });
   for (const d of [
+    'sperre',
     'daten',
     'rechnen',
     'geraet',
