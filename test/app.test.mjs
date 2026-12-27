@@ -909,6 +909,20 @@ test('Ausblick zeigt Pfeile mit der Veränderung bis zum letzten Jahr', () => {
   assert.match(h, /2027 und 2028 sind Prognosen/);
 });
 
+test('Ausblick: größte Depotposition oben, verkaufte Aktien ganz unten', () => {
+  const x = mitDepot('2026-06-15'),
+    folge = () => [...x('V.ausblick(alle())').matchAll(/jw10"><b><i[^>]*><\/i>([^<]*)/g)].map((m) => m[1]);
+  // Wert heute: Muster 100 mal 50, Sample 50 mal 100 plus eine Aktie mehr, Probe 100 mal 5
+  x('K[1].s=51');
+  assert.deepEqual(folge(), ['Sample Inc', 'Muster AG', 'Probe plc']);
+  // alles von Sample verkauft: nach unten, auch hinter kleine Positionen
+  x(
+    "K[1].d='2025-01-01';WERTE.XX2.z.push(['2025-08-01','2025-09-01',1,'','$']);K.push({id:'d',w:'XX2',s:51,k:90,g:0,d:'2026-01-10',art:'v'})",
+  );
+  assert.deepEqual(folge(), ['Muster AG', 'Probe plc', 'Sample Inc']);
+  assert.equal(x('nachGroesse().length'), x('ids().length'));
+});
+
 test('Haltedauer: Zeit im Depot und Zeit, die das Geld im Schnitt angelegt war', () => {
   const x = mitDepot('2026-06-15');
   // 1.000 Euro für vier Jahre, 1.000 Euro für zwei Jahre

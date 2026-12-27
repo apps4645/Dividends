@@ -59,6 +59,15 @@ const steuerTeil = (L) =>
   `<section><h2>Steuern ${gesamt() ? 'insgesamt' : S.jahr}</h2>${[['Dividenden brutto', 'brutto', 1], ['davon steuerfrei durch Pauschbetrag', 'frei', 1], ...(sum(L, 'teil') ? [['davon steuerfrei bei Fonds (Teilfreistellung)', 'teil', 1]] : []), ...(sum(L, 'quelle') ? [['Quellensteuer im Ausland, 15 %', 'quelle', -1]] : []), [sum(L, 'quelle') ? 'Kapitalertragsteuer, Rest auf 25 %' : 'Kapitalertragsteuer, 25 %', 'kest', -1], ['Solidaritätszuschlag, 5,5 % davon', 'soli', -1], ...(E.ki ? [['Kirchensteuer, ' + de(E.ki * 100, 0) + ' %', 'kirche', -1]] : [])].map(([n, q, f]) => zeile(n, (f < 0 && sum(L, q) ? '− ' : '') + eur(sum(L, q)))).join('')}${zeile('Netto', eur(sum(L, 'netto')), 1)}<button class="b" data-a="ein">Steuern einstellen</button></section>`;
 const rechenTeil = () =>
   `<section><h2>Womit gerechnet wird</h2><p class="mu">Gezahlte Dividenden sind mit dem Wechselkurs vom Zahltag umgerechnet, alles andere mit den heutigen EZB-Kursen: ${KURSINFO}. Deine Bank nimmt leicht andere Kurse.${!gesamt() && K.some((k) => k.an && k.d.slice(0, 4) >= S.jahr) ? ` Für ${S.jahr} fehlen Dividenden, weil der Kauftag einiger Aktien nicht bekannt und später angenommen ist.` : angenommen() ? ' Bei einigen Käufen ist der Kauftag angenommen.' : ''}${angenommen() ? ' Tippe im Depot auf einen Wert, um das zu ändern.' : ''}</p></section>`;
+// Erst das Depot nach heutigem Wert, die größte Position oben, danach die verkauften Aktien, die zuletzt verkaufte zuerst
+const nachGroesse = () => {
+  const wert = (id) => bestand(id) * holeWert(id).kurs,
+    ende = (id) => K.reduce((a, k) => (k.w === id && k.art === 'v' && k.d > a ? k.d : a), '');
+  return [
+    ...aktiv().sort((a, b) => wert(b) - wert(a)),
+    ...verkauft().sort((a, b) => ende(b).localeCompare(ende(a)) || holeWert(a).n.localeCompare(holeWert(b).n)),
+  ];
+};
 Object.assign(V, {
   ausblick(A) {
     const Y = JAHRE(),
@@ -68,7 +77,7 @@ Object.assign(V, {
       x = sum(G[J1 - J0]);
     return `<section${LAGE.breit ? ' class="ganz"' : ''}><div class="fl"><div><h1>${eur(x, 0)} im Jahr ${J1}</h1><p>${dieses === J1 ? 'Weiter reichen die Schätzungen noch nicht.' : `${dieses} sind es ${eur(v, 0)}.`}</p></div>${bn()}</div></section>
   <section${LAGE.breit ? ' class="ganz"' : ''}>${wachstumBild(A, Y, 1)}</section>
-  <section${LAGE.breit ? ' class="ganz jewert"' : ''}><h2>Je Wert</h2><div class="roll ende" tabindex="0" aria-label="Dividenden je Wert und Jahr"><div class="sbx"><b style="display:contents">${Y.map((y) => `<span>${y}</span>`).join('')}</b></div>${ids()
+  <section${LAGE.breit ? ' class="ganz jewert"' : ''}><h2>Je Wert</h2><div class="roll ende" tabindex="0" aria-label="Dividenden je Wert und Jahr"><div class="sbx"><b style="display:contents">${Y.map((y) => `<span>${y}</span>`).join('')}</b></div>${nachGroesse()
     .filter((id) => A.some((z) => z.id === id))
     .map(
       (id) =>
