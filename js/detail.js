@@ -167,7 +167,7 @@ const FENSTER = {
       return {
         titel: `${esc(holeWert(S.wert).n)} ${x}`,
         wert: eur(sum(Z), 3),
-        unter: `Dividende je Aktie, ${bnWort()}.${merkSteuer()}`,
+        unter: `Dividende je Aktie, ${bnWort()}. ${merkSteuer()}`,
         inhalt: zeilen(Z.map((t) => [`${dat(t.pay)}, ${WORT[status(t)]}`, eur(t.v, 3)])),
       };
     }

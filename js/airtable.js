@@ -121,12 +121,7 @@ async function senden(o) {
       : (
           await at(TR + '?filterByFormula=' + encodeURIComponent(`{App-ID}='${String(k.id).replace(/[^\w-]/g, '')}'`))
         ).records.map((x) => x.id);
-    for (const i of ids)
-      try {
-        await at(T + i, { method: 'DELETE' });
-      } catch (e) {
-        if (e.status !== 404 && !(e.status === 403 && (await weg(i)))) throw e;
-      }
+    for (const i of ids) await loeschen(TR, i);
     return null;
   }
   if (k.rid) return (await at(T + k.rid, { method: 'PATCH', body: JSON.stringify({ fields: zuZeile(k) }) })).id;
@@ -141,12 +136,20 @@ async function senden(o) {
     })
   ).records[0].id;
 }
-const weg = async (i) => !(await saetze(TR)).some((x) => x.id === i);
+const weg = async (t, i) => !(await saetze(t)).some((x) => x.id === i);
+// Löscht eine Zeile. Ist sie auf einem anderen Gerät schon gelöscht, ist das auch gut.
+async function loeschen(t, i) {
+  try {
+    await at(`${t}/${i}`, { method: 'DELETE' });
+  } catch (e) {
+    if (e.status !== 404 && !(e.status === 403 && (await weg(t, i)))) throw e;
+  }
+}
 // Liegt der Fehler am Eintrag selbst und nicht an Verbindung, Schlüssel oder Kontingent? Dann darf er die späteren Änderungen nicht aufhalten.
 // 'weg': Die Zeile wurde in Airtable gelöscht, zum Beispiel auf einem anderen Gerät, die Änderung kann nie ankommen.
 // 'nein': Airtable lehnt die Angaben ab. Der Eintrag bleibt in der Schlange, bis er geändert oder gelöscht wird. '': alles andere, dann wartet die ganze Schlange.
 async function hindernis(o, e) {
-  if (o.op === 'set' && o.k.rid && [403, 404, 422].includes(e.status) && (await weg(o.k.rid))) return 'weg';
+  if (o.op === 'set' && o.k.rid && [403, 404, 422].includes(e.status) && (await weg(TR, o.k.rid))) return 'weg';
   return e.status === 422 ? 'nein' : '';
 }
 const nenne = (k) =>

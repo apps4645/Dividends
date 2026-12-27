@@ -277,7 +277,8 @@ function zeig() {
 function zeichne() {
   RESTE = [];
   const A = alle(),
-    alt = nochGeschaetzt(A);
+    alt = nochGeschaetzt(A),
+    kurstag = kurstage().neu;
   $('#m').innerHTML =
     (NEU
       ? `<section class="ganz fl"><span>Version ${esc(NEU)} der App ist da.</span><button class="b v" data-a="app">Aktualisieren</button></section>`
@@ -288,8 +289,8 @@ function zeichne() {
     (VERLOREN.length
       ? `<section class="ganz" role="alert"><p>${VERLOREN.map(esc).join('<br>')}</p><button class="b" data-a="gelesen" style="margin-top:10px">Verstanden</button></section>`
       : '') +
-    (KURSE.tag && TAG(heute) - TAG(KURSE.tag) > 7
-      ? `<p class="mu ganz">Die Kurse sind vom ${tagLang(KURSE.tag)}. Der tägliche Abruf bei GitHub läuft anscheinend nicht.</p>`
+    (kurstag && TAG(heute) - TAG(kurstag) > 7
+      ? `<p class="mu ganz">Die Kurse sind vom ${tagLang(kurstag)}. Der tägliche Abruf bei GitHub läuft anscheinend nicht.</p>`
       : '') +
     (!DATEN && !TOKEN ? erst : ids().length || gemerkt().length || S.tab === 'suche' ? V[S.tab](A) : leer) +
     (DATEN && fehlt()

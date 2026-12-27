@@ -19,8 +19,8 @@ test('Kurse und Dividenden werden in Euro umgerechnet', () => {
   nah(x("termine('XX2')[0].dps"), 10);
   nah(x("termine('GB3')[0].dps"), 1);
   assert.equal(x("termine('XX2')[0].u"), '$');
-  assert.equal(x('KURSE.tag'), '2026-06-12');
-  assert.equal(x('KURSE.alt'), '2026-06-11');
+  assert.equal(x('kurstage().neu'), '2026-06-12');
+  assert.equal(x('kurstage().alt'), '2026-06-11');
 });
 
 test('Steuer: Pauschbetrag zuerst, dann 25 % mit Anrechnung der Quellensteuer und Soli', () => {
@@ -1149,6 +1149,10 @@ test('Neue Aktien: gefundene ohne Kauf stehen auf der Liste, zählen aber nicht 
   x(`uebernimm(${JSON.stringify(d)});K=[{id:'a',w:'DE1',s:10,k:30,g:0,d:'2025-01-01',art:'k'}]`);
   assert.equal(x('gemerkt().join()'), 'US0378331005,DE0007164600');
   assert.equal(x('aktiv().join()'), 'DE1');
+  // ein alter Kurs einer gesuchten Aktie ändert den Kursstand des Depots nicht
+  const stand = x('kursText()');
+  x("WERTE.DE0007164600.tag='2025-01-02'");
+  assert.equal(x('kursText()'), stand);
   assert.ok(Math.abs(x("merkWerte('US0378331005').ren") - 0.04) < 1e-9);
   assert.equal(x("merkWerte('US0378331005').kgv"), 20);
   // netto: volle 26,375 % ohne Pauschbetrag, der Schalter ändert KGV und Ausschüttungsquote nicht
@@ -1168,4 +1172,23 @@ test('Neue Aktien: gefundene ohne Kauf stehen auf der Liste, zählen aber nicht 
   x("K.push({id:'b',w:'US0378331005',s:1,k:80,g:0,d:'2026-01-02',art:'k'})");
   assert.equal(x('gemerkt().join()'), 'DE0007164600');
   assert.ok(x("S.wert='US0378331005';V.wert(alle())").includes('Bestand'));
+});
+
+test('Merkliste: Löschen verträgt schon gelöschte Zeilen, bei anderen Fehlern bleibt die Liste stehen', async () => {
+  const x = app();
+  x(`uebernimm(${JSON.stringify({
+    ...structuredClone(DATEN),
+    such: [
+      { rid: 'r1', Suchbegriff: 'eins' },
+      { rid: 'r2', Suchbegriff: 'zwei' },
+    ],
+  })});
+    zeig=()=>{};var code=404;at=async()=>{const e=Error('x');e.status=code;throw e;}`);
+  await x("begriffWeg('r1')");
+  assert.equal(x('suchen().map((z)=>z.rid).join()'), 'r2');
+  x('code=500');
+  await x("begriffWeg('r2')");
+  assert.equal(x('suchen().length'), 1);
+  assert.equal(x('S.smeld'), 'x');
+  assert.equal(x('S.sucht'), 0);
 });

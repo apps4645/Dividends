@@ -15,7 +15,7 @@ const merkZahlungen = (id) =>
     termine(id).map((t) => ({ ...t, id, brutto: t.dps })),
     true,
   );
-const merkSteuer = () => (S.netto ? ' Netto ist ohne deinen Pauschbetrag gerechnet.' : '');
+const merkSteuer = () => (S.netto ? 'Netto ist ohne deinen Pauschbetrag gerechnet.' : '');
 // Kennzahlen je Aktie am heutigen Kurs
 function merkWerte(id) {
   const w = WERTE[id],
@@ -77,7 +77,7 @@ V.suche = () => {
   ${rest.length ? `<section class="ganz"><h2>Suchbegriffe</h2>${rest.map(begriffZeile).join('')}</section>` : ''}
   ${
     P.length
-      ? `<section class="ganz"><div class="fl" style="margin-bottom:12px"><h2 style="margin:0;font-size:22px">Dividendenrendite ${DIESES}</h2>${bn()}</div><p class="les">Gemessen am heutigen Kurs, ${bnWort()}.${merkSteuer()} Diese Aktien zählen nirgends in deinem Depot mit.</p>${
+      ? `<section class="ganz"><div class="fl" style="margin-bottom:12px"><h2 style="margin:0;font-size:22px">Dividendenrendite ${DIESES}</h2>${bn()}</div><p class="les">Gemessen am heutigen Kurs, ${bnWort()}. ${merkSteuer()} Diese Aktien zählen nirgends in deinem Depot mit.</p>${
           P.length > 2
             ? wahl(
                 'sort',
@@ -100,7 +100,7 @@ function merkSeite(id) {
     art = w.art || 'Gewinn',
     auf = suchen().some((z) => isins(z).includes(id));
   return `${aktienKopf(id, 'suche', 'Neue Aktien', zahltText(T))}
-<section class="ganz">${kopfBn('Kennzahlen')}${S.netto ? `<p class="mu">${merkSteuer().trim()}</p>` : ''}</section>
+<section class="ganz">${kopfBn('Kennzahlen')}${S.netto ? `<p class="mu">${merkSteuer()}</p>` : ''}</section>
 ${kennKacheln(
   [
     ['Aktueller Kurs', w.kurs ? eur(w.kurs) : 'fehlt', kursZusatz(w)],
@@ -131,10 +131,12 @@ async function merkliste(f) {
   zeig();
   try {
     S.smeld = await f();
-    merke();
   } catch (e) {
-    S.smeld = e instanceof TypeError ? 'Keine Verbindung zu Airtable. Es wurde nichts geändert.' : e.message;
+    S.smeld =
+      e instanceof TypeError ? 'Keine Verbindung zu Airtable. Bitte versuche es später noch einmal.' : e.message;
   }
+  // auch nach einem Fehler, denn ein Teil kann schon geändert sein
+  merke();
   S.sucht = 0;
   zeig();
 }
@@ -156,15 +158,15 @@ function begriffSenden(text) {
     return `„${t}“ ist gespeichert und wartet auf die Suche durch Claude.`;
   });
 }
+// Ändert eine Zeile der Merkliste, erst in Airtable, dann auf dem Gerät. Ohne Felder wird sie gelöscht.
+async function zeileSetzen(rid, fields) {
+  if (fields) await at(`${ML}/${rid}`, { method: 'PATCH', body: JSON.stringify({ fields }) });
+  else await loeschen(ML, rid);
+  DATEN.such = suchen().flatMap((z) => (z.rid !== rid ? z : fields ? { ...z, ...fields } : []));
+}
 const begriffWeg = (rid) =>
   merkliste(async () => {
-    try {
-      await at(`${ML}/${rid}`, { method: 'DELETE' });
-    } catch (e) {
-      // auf einem anderen Gerät schon gelöscht
-      if (e.status !== 404 && !(e.status === 403 && !(await saetze(ML)).some((x) => x.id === rid))) throw e;
-    }
-    DATEN.such = suchen().filter((z) => z.rid !== rid);
+    await zeileSetzen(rid, null);
     return '';
   });
 // Nimmt eine Aktie von der Liste. Fand der Begriff noch andere, bleiben die stehen.
@@ -176,11 +178,7 @@ function merkWeg(id) {
       const ISIN = isins(z)
         .filter((i) => i !== id)
         .join('\n');
-      if (ISIN) await at(`${ML}/${z.rid}`, { method: 'PATCH', body: JSON.stringify({ fields: { ISIN } }) });
-      else await at(`${ML}/${z.rid}`, { method: 'DELETE' });
-      DATEN.such = ISIN
-        ? suchen().map((q) => (q.rid === z.rid ? { ...q, ISIN } : q))
-        : suchen().filter((q) => q.rid !== z.rid);
+      await zeileSetzen(z.rid, ISIN ? { ISIN } : null);
     }
     return `${WERTE[id].n} ist von der Liste genommen.`;
   });

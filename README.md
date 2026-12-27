@@ -42,6 +42,12 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 - Dividenden kommen nur einmal pro Woche neu, weil sie vier der zehn Abfragen eines Tages kosten. „Daten aktualisieren“ in den Einstellungen lädt sofort alles.
 - Änderungen warten in einer Schlange, bis Airtable sie bestätigt. Liegt ein Fehler an einem einzelnen Eintrag, hält er die übrigen nicht auf: Wurde seine Zeile in Airtable gelöscht, verwirft die App die Änderung und nennt sie. Lehnt Airtable die Angaben ab, bleibt der Eintrag in der Schlange, wird genannt und höchstens einmal pro Stunde neu versucht.
 
+## Neue Aktien und Vorzeigen
+
+- Suchbegriffe aus der App stehen in der Tabelle „Merkliste“ mit Status `offen`. Gefundene Aktien kommen in „Aktien“ und „Dividenden“, ihre ISIN in die Merkliste, dann ist der Status `gefunden`.
+- Eine gesuchte Aktie zählt nirgends im Depot mit. Mit dem ersten Kauf gehört sie zum Depot.
+- „Je eine Aktie“ rechnet nur beim Zeichnen um (`gezeigt` in `js/einzeln.js`). Speicher und Airtable behalten die echten Stückzahlen.
+
 ## Ändern und veröffentlichen
 
 1. Ändern, dann `node --test` laufen lassen.

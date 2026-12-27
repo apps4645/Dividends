@@ -13,17 +13,30 @@ let FX_ALT = {},
   INDEX = [],
   VERWAIST = 0,
   NEWS = [],
-  KURSE = { tag: '', alt: 0 },
   KURSINFO = '',
   TOKEN = '',
   DATEN = null,
   laden = 0;
 const tagLang = (d) =>
   new Date(d + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
-const kursText = () =>
-  KURSE.tag
-    ? `Schlusskurse vom ${tagLang(KURSE.tag)}${KURSE.alt ? `, einzelne noch vom ${tagLang(KURSE.alt)}` : ''}`
+// Neuester und ältester Kurstag der Aktien im Depot. Nur gesuchte Aktien zählen nicht, solange es ein Depot gibt.
+function kurstage() {
+  const tage = (l) =>
+      l
+        .map((id) => WERTE[id])
+        .filter((w) => w?.kurs > 0 && w.tag)
+        .map((w) => w.tag)
+        .sort(),
+    depot = tage(aktiv()),
+    T = depot.length ? depot : tage(Object.keys(WERTE));
+  return { neu: T.at(-1) || '', alt: T[0] || '' };
+}
+function kursText() {
+  const { neu, alt } = kurstage();
+  return neu
+    ? `Schlusskurse vom ${tagLang(neu)}${alt < neu ? `, einzelne noch vom ${tagLang(alt)}` : ''}`
     : 'Noch keine Kurse';
+}
 const istTag = (x) => /^\d{4}-\d\d-\d\d$/.test(x || '');
 // Zeilen „2026-12-23: 111,4“ -> [[Tageszahl, Wert], …]
 const TAG = (d) => Date.parse(d + 'T12:00Z') / 864e5,
@@ -97,8 +110,7 @@ function uebernimm(d) {
   FX_ALT = { $: verlauf(usd.Verlauf), Pence: verlauf(gbp.Verlauf) };
   const W = {},
     H = {},
-    name = {},
-    T = [];
+    name = {};
   let verwaist = 0;
   for (const a of d.aktien) {
     const id = String(a.ISIN || '').trim(),
@@ -153,7 +165,6 @@ function uebernimm(d) {
     }
     if (W[id].alt && /-12-/.test(a.Kurstag)) W[id].je[a.Kurstag.slice(0, 4) - 1] ||= W[id].alt;
     name[a.Aktie.trim().toLowerCase()] = id;
-    if (a.Kurs > 0 && istTag(a.Kurstag)) T.push(a.Kurstag);
   }
   for (const z of d.div) {
     const w =
@@ -175,8 +186,6 @@ function uebernimm(d) {
   HIN = H;
   VERWAIST = verwaist;
   NEWS = schlagzeilen(d.news || []).filter((m) => W[m.id]);
-  T.sort();
-  KURSE = { tag: T.at(-1) || '', alt: T.length && T[0] < T.at(-1) ? T[0] : 0 };
   KURSINFO = `1 € = ${de(gbp['Kurs je Euro'], 5)} £ und ${de(usd['Kurs je Euro'], 4)} $`;
   INDEX = (d.vgl || [])
     .map((z) => ({
@@ -235,7 +244,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.25.1';
+const VERSION = '2.25.2';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

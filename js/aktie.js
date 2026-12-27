@@ -19,7 +19,7 @@ ${tilgungTeil(id, p.s > 0)}
 ${renditeTeil(id, p.s > 0)}
 ${newsWert(id)}
 ${dividendeTeil(id, T, Y)}
-${WERTE[id]?.gtext ? `<section>${ueb(WERTE[id])}</section>` : ''}
+${w.gtext ? `<section>${ueb(w)}</section>` : ''}
 ${kaeufeTeil(id)}
 ${zahlungenTeil(T, Z, Y)}`;
 };
