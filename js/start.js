@@ -156,6 +156,12 @@ const AK = {
     planMerke();
     return 1;
   },
+  // Käufe über die Monate: gleich verteilt oder alles im ersten Monat
+  pmon: (v) => {
+    PLAN = { ...PLAN, mon: v === 'erster' ? planSchieben(planMonate()[0], 100, {}) : {} };
+    planMerke();
+    return 1;
+  },
   pteil: () => {
     planTeilen();
     return 1;
@@ -229,6 +235,8 @@ $('#d').addEventListener('click', (e) => {
 $('#neu').onclick = () => kauf();
 $('#ein').onclick = einst;
 document.addEventListener('change', (e) => {
+  // Regler losgelassen: Plan auf dem Gerät speichern
+  if (e.target.dataset?.pm && bereit) merke();
   if (e.target.id === 'uebs') {
     E.ueb = e.target.checked;
     zeig();
@@ -238,6 +246,7 @@ document.addEventListener('change', (e) => {
 // Suchfeld für neue Aktien. Der Text bleibt stehen, wenn die Ansicht neu gezeichnet wird.
 $('#m').addEventListener('input', (e) => {
   if (e.target.id === 'sb') S.such = e.target.value;
+  if (e.target.dataset.pm) planSchieber(e.target);
 });
 $('#m').addEventListener('submit', (e) => {
   e.preventDefault();

@@ -61,6 +61,11 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 - Ein gedachter Kauf hat entweder eine feste Stückzahl (`s`) oder einen Anteil (`p`). Prozente gelten für das ganze Geld: neues Geld und Verkaufserlöse nach Steuern. `planAufteilen` rechnet sie bei jedem Zeichnen neu in ganze Stücke um.
 - Ergeben die Anteile 100 %, füllt der Rest vom Abrunden auf, ohne das Geld zu überschreiten.
 
+## Käufe über die Monate
+
+- Gedachte Käufe verteilen sich gleichmäßig auf die Monate ab jetzt bis Jahresende, im Dezember auf das ganze nächste Jahr. `PLAN.mon` enthält nur die mit den Reglern verschobenen Monate in Prozent, `planAnteile` macht daraus immer 100 %.
+- `planWirkung` rechnet mit datierten Raten: Jede zählt erst ab dem nächsten Ex-Tag. Gezeigt werden das Kaufjahr und das Jahr danach, zum heutigen Kurs.
+
 ## Gedachter Verkauf auf der Aktienseite
 
 - Bei „Netto“ steht unter dem Total Return, was bliebe, wenn heute alle Stücke zum letzten Kurs verkauft würden. `probeVerkauf` rechnet mit derselben Steuer wie echte Verkäufe und das Umschichten: zuerst gekaufte Stücke zuerst, restlicher Pauschbetrag, Verlusttöpfe.

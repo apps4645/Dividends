@@ -1000,6 +1000,75 @@ test('Umschichten nach Prozent: Das Geld nach Steuern wird verteilt und bei jede
   assert.equal(x('PLAN.l.length+"/"+PLAN.l[0].p'), '1/30');
   assert.equal(x('planAusgleich(planRechnung())'), null);
 });
+test('Käufe über die Monate: gleich verteilt ab jetzt, Regler ergeben immer 100 %', () => {
+  const x = mitDepot('2026-10-05'),
+    a = (q) => [...x(q)].map((v) => Math.round(v * 10) / 10).join();
+  assert.equal([...x('planMonate()')].join(), '2026-10,2026-11,2026-12');
+  assert.equal(a('planAnteile({})'), '33.3,33.3,33.3');
+  // der erste Regler lässt den Rest gleich verteilt, der nächste rührt ihn nicht an
+  x("var m=planSchieben('2026-10',50,{})");
+  assert.equal(a('planAnteile(m)'), '50,25,25');
+  x("m=planSchieben('2026-11',10,m)");
+  assert.equal(a('planAnteile(m)'), '50,10,40');
+  // zu viel: verschobene Monate weichen im Verhältnis
+  x("m=planSchieben('2026-12',70,m)");
+  assert.equal(a('planAnteile(m)'), '25,5,70');
+  x("m=planSchieben('2026-12',40,m)");
+  assert.equal(a('planAnteile(m)'), '50,10,40');
+  x("m={'2026-10':100,'2026-11':0,'2026-12':0};m=planSchieben('2026-10',40,m)");
+  assert.equal(a('planAnteile(m)'), '40,30,30');
+  // ein vergangener Monat fällt weg, der Rest füllt auf
+  assert.equal(a("planAnteile({'2026-09':60,'2026-10':20})"), '20,40,40');
+  assert.equal(a("planAnteile({'2026-10':20,'2026-11':20,'2026-12':10})"), '40,40,20');
+  // im Dezember geht es um das ganze nächste Jahr
+  const y = mitDepot('2026-12-27');
+  assert.equal(y("planMonate().length+' '+planMonate()[0]+' '+planMonate().at(-1)"), '12 2027-01 2027-12');
+  // Raten: ganze Stücke, zusammen genau so viele wie geplant, auch bei wenigen oder krummen Stücken
+  for (const s of [3, 100, 1000, 7.5]) {
+    const r = [...y(`planRaten([{id:'k',w:'DE1',s:${s},k:1}],planAnteile({}))`)];
+    nah(
+      r.reduce((b, q) => b + q.s, 0),
+      s,
+    );
+    assert.ok(r.every((q) => q.s > 0 && (s % 1 || Number.isInteger(q.s)) && q.d.endsWith('-01')));
+  }
+});
+test('Käufe über die Monate: Dividende zählt nur für Raten vor dem Ex-Tag, im Folgejahr voll', () => {
+  const x = mitDepot('2026-12-27');
+  x(
+    "K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'}];WERTE.DE1.z=[['2027-05-04','2027-05-06',2,'s','€'],['2028-05-04','2028-05-06',2,'s','€']];WERTE.XX2.z=[['2027-03-01','2027-03-15',1,'','€'],['2027-12-15','2028-01-05',1,'s','€'],['2028-03-01','2028-03-15',1,'s','€']];WERTE.GB3.z=[];J1=2028;S.netto=false;S.tab='plan'",
+  );
+  const vorher = x('JSON.stringify(K)');
+  // 1.200 Stück in zwölf Raten. Am 1. März gekaufte Stücke kommen für den Ex-Tag am selben Tag zu spät.
+  x("PLAN={geld:120000,l:[{id:'p',art:'k',w:'XX2',s:1200}]}");
+  const w = x('planWirkung(planRechnung())');
+  assert.equal([...w.aktien[0].ex].map((t) => t.s).join(), '200,1200');
+  nah(w.jahre[0].ohne, 200);
+  nah(w.jahre[0].mit, 200 + 200);
+  // im Januar 2028 der Zahltag vom Dezember, dazu der März, jeweils mit allen Stücken
+  nah(w.jahre[1].mit, 200 + 1200 + 1200);
+  // alles im Januar: der März zählt voll
+  x("PLAN.mon=planSchieben('2027-01',100,{})");
+  nah(x('planWirkung(planRechnung())').jahre[0].mit, 200 + 1200);
+  // ein Verkauf im Plan gilt ab heute
+  x("PLAN.l.push({id:'v',art:'v',w:'DE1',s:50})");
+  nah(x('planWirkung(planRechnung())').jahre[0].mit, 100 + 1200);
+  const h = x('V.plan()');
+  assert.match(
+    h,
+    /Wann du kaufst.*Januar bis Dezember 2027.*Mehr Dividende 2027.*Mehr Dividende 2028.*Deine Dividende damit.*Ex-Tage 2027.*1\. Mär.*1\.200 von 1\.200 Stück.*etwa 15\. Dez.*Das ändert sich/s,
+  );
+  assert.doesNotMatch(h, /NaN|undefined/);
+  assert.equal(x('JSON.stringify(K)'), vorher);
+  // fehlt die Schätzung für das Folgejahr, steht es da. Ohne Käufe gibt es keine Regler.
+  x('WERTE.XX2.z.splice(1)');
+  assert.match(x('V.plan()'), /Für Sample Inc fehlt noch die Schätzung für 2028/);
+  x('PLAN.l.shift()');
+  assert.doesNotMatch(x('V.plan()'), /Wann du kaufst/);
+  // Speichern und Lesen
+  x("planLaden({geld:1,l:[],mon:{'2027-02':30,quatsch:5,'2027-03':-1}})");
+  assert.equal(x('JSON.stringify(PLAN.mon)'), '{"2027-02":30}');
+});
 test('Umschichten: andere Aktie, zu großer Verkauf, Eingabe mit Tausenderpunkt', () => {
   const x = mitDepot('2026-06-15');
   x(

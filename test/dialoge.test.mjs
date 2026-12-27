@@ -186,6 +186,32 @@ async function pruefungen() {
   const fest = stueck()[0].s;
   setz(d.querySelector('[data-p]'), '');
   ab('#pf');
+  // Regler: Beträge ändern sich, ohne dass die Seite neu gezeichnet wird
+  // erst den nachgebauten Abgleich zu Ende laufen lassen, er leert den Bestand
+  await ruhe();
+  K = JSON.parse(echt);
+  zeig();
+  const regler = [...document.querySelectorAll('[data-pm]')],
+    zusammen = planRechnung().kaeufe,
+    betraege = () => regler.reduce((a, r) => a + +r.nextElementSibling.textContent.replace(/\D/g, ''), 0),
+    passt = () => Math.abs(betraege() - zusammen) <= regler.length;
+  pruef('Regler gleich verteilt', regler.length > 0 && passt());
+  regler[0].value = '70';
+  regler[0].dispatchEvent(new Event('input', { bubbles: true }));
+  regler[0].dispatchEvent(new Event('change', { bubbles: true }));
+  const anteil = regler.length > 1 ? 70 : 100;
+  pruef('Regler geschoben', regler[0].isConnected && PLAN.mon[regler[0].dataset.pm] === anteil && passt());
+  pruef(
+    'Regler gespeichert',
+    JSON.parse(localStorage.getItem('dividenden-v1')).PLAN.mon[regler[0].dataset.pm] === anteil,
+  );
+  await ruhe();
+  pruef(
+    'Wirkung bleibt stehen',
+    /Mehr Dividende/.test(q('#pkz').textContent) && /Ex-Tage/.test(q('#pwirk').textContent),
+  );
+  q('[data-a=pmon][data-v=gleich]').click();
+  pruef('Wieder gleich verteilt', !Object.keys(PLAN.mon).length);
   pruef('Leeres Feld: Stückzahl bleibt', !zwei()[0].p && zwei()[0].s === fest && noch.value === '20');
   pruef('Depot unverändert', JSON.stringify(K) === echt);
 

@@ -502,6 +502,27 @@ button.zeile.wahl {
   font-weight: 400;
   color: var(--mu);
 }
+/* Käufe über die Monate */
+.regler {
+  margin-top: 8px;
+}
+.regler label {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 10px;
+}
+.regler input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--ink);
+  touch-action: pan-y;
+}
+.regler b {
+  text-align: right;
+  white-space: nowrap;
+}
 /* Dashboards */
 .dreier .jahre {
   display: grid;

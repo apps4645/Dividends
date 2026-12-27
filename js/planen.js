@@ -155,7 +155,8 @@ function planAusgleichen() {
   PLAN = nach;
 }
 function planZurueck() {
-  if (PVOR?.nach === PLAN) PLAN = PVOR.vor;
+  // die Verteilung über die Monate bleibt
+  if (PVOR?.nach === PLAN) PLAN = { ...PVOR.vor, mon: PLAN.mon };
   PVOR = null;
 }
 const ausgleichTeil = (R) =>
@@ -164,6 +165,89 @@ const ausgleichTeil = (R) =>
     : planAusgleich(R)
       ? '<button class="b v" data-a="paus" style="margin-top:12px;width:100%">Käufe ausgleichen</button><p class="mu" style="margin-top:8px">Passt alle Käufe im gleichen Verhältnis an, damit Verkäufe und neues Geld sie genau bezahlen.</p>'
       : '';
+
+// ---- Käufe über die Monate verteilen ----
+// Monate zum Kaufen: vom laufenden bis zum Ende des Jahres, im Dezember das ganze nächste Jahr
+function planMonate() {
+  const m = +heute.slice(5, 7),
+    [j, ab] = m === 12 ? [DIESES + 1, 1] : [DIESES, m];
+  return Array.from({ length: 13 - ab }, (_, i) => `${j}-${String(ab + i).padStart(2, '0')}`);
+}
+// Anteil jedes Monats in Prozent, zusammen immer 100. PLAN.mon enthält nur die verschobenen Monate, die anderen teilen sich den Rest.
+function planAnteile(mon = PLAN.mon || {}) {
+  const L = planMonate(),
+    fest = L.filter((m) => mon[m] >= 0),
+    summe = fest.reduce((a, m) => a + mon[m], 0),
+    frei = L.length - fest.length,
+    mal = summe > 100 || (!frei && summe > 0) ? 100 / summe : 1,
+    rest = frei ? Math.max(0, 100 - summe) / frei : 0;
+  return L.map((m) => (!frei && !summe ? 100 / L.length : mon[m] >= 0 ? mon[m] * mal : rest));
+}
+// Setzt einen Monat auf v Prozent. Schon verschobene Monate bleiben stehen und weichen nur, wenn es sonst nicht aufgeht.
+function planSchieben(monat, v, mon = PLAN.mon || {}) {
+  const andere = planMonate().filter((m) => m !== monat),
+    fest = andere.filter((m) => mon[m] >= 0),
+    summe = fest.reduce((a, m) => a + mon[m], 0),
+    wert = andere.length ? Math.min(100, Math.max(0, v)) : 100,
+    rest = 100 - wert,
+    alleFest = fest.length === andere.length,
+    neu = { [monat]: wert };
+  for (const m of fest) {
+    if (summe > 0 && (alleFest || summe > rest)) neu[m] = (mon[m] * rest) / summe;
+    else neu[m] = alleFest ? rest / fest.length : mon[m];
+  }
+  return neu;
+}
+// Teilt die Käufe in Monatskäufe auf, nur ganze Stücke und zusammen genau die geplante Zahl. Gekauft wird am 1., im laufenden Monat heute.
+function planRaten(kauf, anteile = planAnteile()) {
+  const L = planMonate();
+  return kauf.flatMap((x) => {
+    let bis = 0,
+      da = 0;
+    return L.map((m, i) => {
+      bis += anteile[i];
+      const s = bis > 100 - 1e-6 ? x.s - da : Math.min(x.s - da, Math.round((x.s * bis) / 100) - da);
+      da += s;
+      return { ...x, id: `${x.id}-${m}`, s, d: m === heute.slice(0, 7) ? heute : `${m}-01` };
+    }).filter((r) => r.s > 1e-9);
+  });
+}
+// Dividenden im Kaufjahr und im Jahr danach, ohne und mit Plan. Jede Rate zählt erst ab dem ersten Ex-Tag nach ihrem Kauf.
+function planWirkung(R) {
+  const j = +planMonate()[0].slice(0, 4),
+    kauf = R.gut.filter((x) => x.art === 'k'),
+    raten = planRaten(kauf),
+    ohne = alle(),
+    feld = bnWort();
+  return mitK([...K, ...R.gut.filter((x) => x.art === 'v'), ...raten], () => {
+    const mit = alle(),
+      summe = (A, y, id) =>
+        sum(
+          imJahr(A, String(y)).filter((z) => !id || z.id === id),
+          feld,
+        ),
+      Y = [j, j + 1].filter((y) => y <= J1);
+    return {
+      j,
+      jahre: Y.map((y) => ({ y, ohne: summe(ohne, y), mit: summe(mit, y) })),
+      aktien: [...new Set(kauf.map((x) => x.w))].map((id) => {
+        const meine = raten.filter((r) => r.w === id),
+          stueck = (tag) => meine.filter((r) => !tag || r.d < tag).reduce((a, r) => a + r.s, 0);
+        return {
+          id,
+          n: holeWert(id).n,
+          s: stueck(),
+          mehr: Y.map((y) => summe(mit, y, id) - summe(ohne, y, id)),
+          ex: termine(id)
+            .filter((t) => t.ex.startsWith(j) && t.ex > heute && t.dps > 0)
+            .map((t) => ({ ex: t.ex, pay: t.pay, s: stueck(t.ex), est: status(t) === 'est' })),
+          // im Folgejahr fehlen noch die Schätzungen, dann wäre die Summe zu klein
+          luecke: Y.length > 1 && dpsJahr(id, String(j)) > 0 && !(dpsJahr(id, String(j + 1)) > 0),
+        };
+      }),
+    };
+  });
+}
 
 // ---- Ansicht ----
 const prozentText = (p) => `${de(p, p % 1 ? 1 : 0)}\u00a0%`;
@@ -188,7 +272,7 @@ function planErgebnis(R) {
     !PLAN.geld && R.steuer >= 1 && nettoMehr >= 1
       ? `<p class="mu" style="margin-top:12px">Die ${eur(R.steuer, 0)} Steuern holt die höhere Netto-Dividende in etwa ${de(R.steuer / nettoMehr, 1)} Jahren wieder herein, Kursänderungen nicht gerechnet.</p>`
       : '';
-  return `<section>${kopfBn('Das ändert sich')}<div class="gross">${Math.abs(mehr) < 0.5 ? '0\u00a0€' : VE(mehr)}</div><p>Dividende im Jahr, ${feld}, gerechnet mit dem ganzen Jahr ${nj}.</p>
+  return `<section>${kopfBn('Das ändert sich')}<div class="gross">${Math.abs(mehr) < 0.5 ? '0\u00a0€' : VE(mehr)}</div><p>Dividende im Jahr, ${feld}, gerechnet mit dem ganzen Jahr ${nj}, als wäre alles schon umgesetzt.</p>
   ${vorNach([
     [`Dividende ${nj}`, eur(vor[feld], 0), eur(nach[feld], 0)],
     ['pro Monat', eur(vor[feld] / 12, 0), eur(nach[feld] / 12, 0)],
@@ -236,6 +320,78 @@ function prozentTeil(R) {
         : `${prozentText(R.proz)} von ${eur(R.geld, 0)} sind verteilt, nur ganze Stücke.${R.proz < ALLES && !fest ? ` ${prozentText(100 - R.proz)} sind noch frei.` : ''}`;
   return `${text && `<p class="mu" style="margin-top:12px">${text}</p>`}${kauf.length ? `<button class="b" data-a="pteil" style="margin-top:12px;width:100%">${R.proz ? 'Prozente ändern' : 'Käufe in Prozent aufteilen'}</button>` : ''}`;
 }
+// Ein Regler je Monat. Beim Schieben zeichnet planSchieber nur Regler, Beträge und Wirkung neu, sonst ginge der Finger verloren.
+const monatsWert = (anteil, summe) => eur((summe * anteil) / 100, 0);
+const planMehr = (v) => (Math.abs(v) < 0.5 ? '0\u00a0€' : VE(v));
+const planKacheln = (w) =>
+  w.jahre.map((q) => `<div>Mehr Dividende ${q.y}<b>${planMehr(q.mit - q.ohne)}</b></div>`).join('');
+function planMonatsTeil(R) {
+  if (!R.kaeufe) return '';
+  const w = planWirkung(R),
+    L = planMonate(),
+    a = planAnteile(),
+    name = (m) => M[m.slice(5) - 1],
+    jetzt = L[0] === heute.slice(0, 7),
+    stand = !Object.keys(PLAN.mon || {}).length ? 'gleich' : a[0] > 99.99 ? 'erster' : '';
+  return `<section>${kopfBn('Wann du kaufst')}<p class="mu" style="margin-bottom:12px">${eur(R.kaeufe, 0)} verteilt auf ${name(L[0])}${L.length > 1 ? ` bis ${name(L.at(-1))}` : ''} ${L[0].slice(0, 4)}. Gekauft wird am 1. des Monats${jetzt ? ', im laufenden Monat heute,' : ''} zum heutigen Kurs.</p>${wahl(
+    'pmon',
+    'Käufe verteilen',
+    stand,
+    [
+      ['gleich', 'Gleich verteilt'],
+      ['erster', jetzt ? 'Alles sofort' : `Alles im ${name(L[0])}`],
+    ],
+  )}<div class="kz" id="pkz" style="margin-top:8px" aria-live="off">${planKacheln(w)}</div><div class="regler">${L.map(
+    (m, i) =>
+      `<label><span>${name(m).slice(0, 3)}</span><input type="range" min="0" max="100" step="1" data-pm="${m}" value="${a[i]}" aria-label="${name(m)}, Anteil in Prozent" aria-valuetext="${monatsWert(a[i], R.kaeufe)}"><b>${monatsWert(a[i], R.kaeufe)}</b></label>`,
+  ).join(
+    '',
+  )}</div><p class="mu" style="margin-top:8px">Schiebst du einen Monat, teilen sich die übrigen den Rest. Schon verschobene Monate bleiben stehen.</p></section><section id="pwirk">${planWirkTeil(w)}</section>`;
+}
+function planWirkTeil(w) {
+  const luecke = w.aktien.filter((x) => x.luecke).map((x) => esc(x.n)),
+    [erst, dann] = w.jahre,
+    ex = (t, x) =>
+      `<div class="zeile"><span>${t.est ? 'etwa ' : ''}${dat(t.ex)}<br><span class="mu">Zahltag ${t.est ? 'etwa ' : ''}${dat(t.pay)}${t.pay.startsWith(w.j) ? '' : ` ${t.pay.slice(0, 4)}`}</span></span><b>${anzahl(t.s)} von ${stk(x)}</b></div>`;
+  return `${kopfBn('Deine Dividende damit')}
+  <div class="vn"><span></span><span class="mu">ohne Plan</span><span class="mu">mit Plan</span>${w.jahre.map((q) => `<span>${q.y}</span><span>${eur(q.ohne, 0)}</span><b>${eur(q.mit, 0)}</b>`).join('')}</div>
+  <p class="mu" style="margin:12px 0">${erst.y} zählt jeder Kauf erst ab dem nächsten Ex-Tag.${dann ? ` ${dann.y} sind alle Käufe dabei.` : ''} Künftige Dividenden sind zum Teil geschätzt.${luecke.length ? ` Für ${luecke.join(', ')} fehlt noch die Schätzung für ${dann.y}.` : ''}</p>
+  <h3 style="margin:0 0 8px">Ex-Tage ${w.j}: so viele Stücke sind dabei</h3>${w.aktien
+    .map(
+      (x) =>
+        `<details${w.aktien.length < 3 ? ' open' : ''}>${klapp(`${esc(x.n)}<br><span class="mu">${x.mehr.map((v, i) => `${w.jahre[i].y}: ${planMehr(v)}`).join(', ')}</span>`)}${
+          x.ex.map((t) => ex(t, x)).join('') ||
+          '<p class="mu" style="padding:4px 0 12px">Kein weiterer Ex-Tag bekannt.</p>'
+        }</details>`,
+    )
+    .join('')}`;
+}
+let wirkBild = 0;
+function planSchieber(e) {
+  const neu = { ...PLAN, mon: planSchieben(e.dataset.pm, +e.value) };
+  if (PVOR?.nach === PLAN) PVOR.nach = neu;
+  PLAN = neu;
+  const a = planAnteile(),
+    summe = gezeigt(() => planRechnung().kaeufe);
+  for (const [i, r] of [...document.querySelectorAll('[data-pm]')].entries()) {
+    const betrag = monatsWert(a[i], summe);
+    if (r !== e) r.value = a[i];
+    r.setAttribute('aria-valuetext', betrag);
+    r.nextElementSibling.textContent = betrag;
+  }
+  for (const b of document.querySelectorAll('[data-a=pmon]')) b.setAttribute('aria-pressed', 'false');
+  // die Dividenden höchstens einmal je Bild rechnen
+  cancelAnimationFrame(wirkBild);
+  wirkBild = requestAnimationFrame(() => {
+    const ziel = $('#pwirk');
+    if (ZU || !ziel) return;
+    const auf = [...ziel.querySelectorAll('details')].map((d) => d.open);
+    const w = gezeigt(() => planWirkung(planRechnung()));
+    $('#pkz').innerHTML = planKacheln(w);
+    gezeigt(() => (ziel.innerHTML = planWirkTeil(w)));
+    ziel.querySelectorAll('details').forEach((d, i) => (d.open = auf[i]));
+  });
+}
 V.plan = () => {
   const R = planRechnung(),
     leerer = !PLAN.l.length && !PLAN.geld;
@@ -264,7 +420,7 @@ V.plan = () => {
     R.kaeufe > 0 && ['Käufe', VE(-R.kaeufe)],
     [R.rest < -0.5 ? 'Es fehlen' : 'Noch übrig', eur(Math.abs(R.rest) < 0.5 ? 0 : Math.abs(R.rest), 0), 'summe'],
   ])}${prozentTeil(R)}${ausgleichTeil(R)}<button class="b" data-a="pleer" style="margin-top:12px">Alles zurücksetzen</button></section>
-  ${R.gut.length ? planErgebnis(R) + planVerteilung(R) : ''}
+  ${R.gut.length ? planMonatsTeil(R) + planErgebnis(R) + planVerteilung(R) : ''}
   <section class="ganz"><p class="mu">${kursText()}. Dividenden für ${R.nj} sind zum Teil geschätzt.</p></section>`
   }`;
 };
@@ -332,7 +488,7 @@ const planAuswahl = (art) =>
     .filter((id) => holeWert(id).kurs > 0)
     .sort((a, b) => holeWert(a).n.localeCompare(holeWert(b).n));
 // Der Plan mit dem Schritt aus dem offenen Fenster
-const planMit = (x) => ({ geld: PLAN.geld, l: [...PLAN.l.filter((y) => y.id !== PF.id), ...(x ? [x] : [])] });
+const planMit = (x) => ({ ...PLAN, l: [...PLAN.l.filter((y) => y.id !== PF.id), ...(x ? [x] : [])] });
 const planBestand = (w) => mitK([...K, ...planSchritte(planMit().l.filter((x) => !(x.p > 0))).gut], () => bestand(w));
 function planSchritt(x, art) {
   PF = x ? { ...x } : { id: 'p' + Date.now().toString(36), neu: 1, art, w: '', s: '' };
@@ -442,6 +598,9 @@ const planLaden = (d) => {
   if (!d || !Array.isArray(d.l)) return;
   PLAN = {
     geld: d.geld > 0 ? +d.geld : 0,
+    mon: Object.fromEntries(
+      Object.entries(d.mon || {}).filter(([m, v]) => /^\d{4}-\d\d$/.test(m) && v >= 0 && v <= 100),
+    ),
     l: d.l.filter(
       (x) => x && x.id && x.w && (x.art === 'k' || x.art === 'v') && (x.s > 0 || (x.art === 'k' && x.p > 0)),
     ),
