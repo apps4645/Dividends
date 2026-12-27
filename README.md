@@ -61,6 +61,7 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 
 - Ein gedachter Kauf hat entweder eine feste Stückzahl (`s`) oder einen Anteil (`p`). Prozente gelten für das ganze Geld: neues Geld und Verkaufserlöse nach Steuern. `planAufteilen` rechnet sie bei jedem Zeichnen neu in ganze Stücke um.
 - Ergeben die Anteile 100 %, füllt der Rest vom Abrunden auf, ohne das Geld zu überschreiten.
+- „Prozente ausgleichen“ zieht alle Anteile im gleichen Verhältnis, bis das Geld verteilt ist (`planProzentAusgleich`).
 
 ## Szenarien
 

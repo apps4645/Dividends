@@ -146,10 +146,30 @@ function planAusgleich(R) {
   if (kauf.every((x) => neu.get(x.id) === x.s)) return null;
   return { ...PLAN, l: PLAN.l.map((x) => (neu.has(x.id) ? { ...x, s: neu.get(x.id) } : x)) };
 }
+// Zieht alle Prozente im gleichen Verhältnis, bis das Geld genau verteilt ist: auf 100 %, neben Käufen mit fester Stückzahl auf das, was diese übrig lassen.
+// Gibt den neuen Plan zurück, null wenn es nichts zu tun gibt.
+function planProzentAusgleich(plan = PLAN) {
+  const R = planRechnung(plan),
+    teil = plan.l.filter((x) => x.art === 'k' && x.p > 0),
+    fest = planBetrag(
+      R.gut.filter((x) => !(x.p > 0)),
+      'k',
+    ),
+    // in Hundertstel Prozent, damit die Summe trotz Runden stimmt
+    ziel = R.geld > 0 ? Math.floor((1 - fest / R.geld) * 10000 + 1e-6) : 0;
+  if (!teil.length || ziel < teil.length || Math.abs(ziel / 100 - R.proz) < 0.15) return null;
+  const neu = teil.map((x) => ({ id: x.id, genau: (x.p * ziel) / R.proz }));
+  for (const x of neu) x.p = Math.floor(x.genau + 1e-6);
+  let rest = ziel - sum(neu, 'p');
+  for (const x of [...neu].sort((a, b) => b.genau - b.p - (a.genau - a.p))) if (rest-- > 0) x.p++;
+  const p = new Map(neu.map((x) => [x.id, x.p / 100]));
+  return { ...plan, l: plan.l.map((x) => (p.has(x.id) ? { ...x, p: p.get(x.id) } : x)) };
+}
 // Stand vor und nach dem letzten Ausgleichen. „Rückgängig“ gibt es, bis sich am Plan etwas ändert.
 let PVOR = null;
 function planAusgleichen() {
-  const nach = planAusgleich(planRechnung());
+  const R = planRechnung(),
+    nach = R.proz ? planProzentAusgleich() : planAusgleich(R);
   if (!nach) return;
   PVOR = { vor: PLAN, nach };
   PLAN = nach;
@@ -161,7 +181,7 @@ function planZurueck() {
 }
 const ausgleichTeil = (R) =>
   PVOR?.nach === PLAN
-    ? '<p class="mu" style="margin-top:12px">Käufe im gleichen Verhältnis angepasst, nur ganze Stücke.</p><button class="b" data-a="pzur" style="margin-top:8px">Ausgleichen rückgängig machen</button>'
+    ? `<p class="mu" style="margin-top:12px">${R.proz ? 'Prozente im gleichen Verhältnis angepasst' : 'Käufe im gleichen Verhältnis angepasst, nur ganze Stücke'}.</p><button class="b" data-a="pzur" style="margin-top:8px">Ausgleichen rückgängig machen</button>`
     : planAusgleich(R)
       ? '<button class="b v" data-a="paus" style="margin-top:12px;width:100%">Käufe ausgleichen</button><p class="mu" style="margin-top:8px">Passt alle Käufe im gleichen Verhältnis an, damit Verkäufe und neues Geld sie genau bezahlen.</p>'
       : '';
@@ -322,7 +342,15 @@ function prozentTeil(R) {
       : fest && R.rest < -0.5
         ? 'Prozente gelten für das ganze Geld. Daneben hast du Käufe mit fester Stückzahl, zusammen ist das zu viel.'
         : `${prozentText(R.proz)} von ${eur(R.geld, 0)} sind verteilt, nur ganze Stücke.${R.proz < ALLES && !fest ? ` ${prozentText(100 - R.proz)} sind noch frei.` : ''}`;
-  return `${text && `<p class="mu" style="margin-top:12px">${text}</p>`}${kauf.length ? `<button class="b" data-a="pteil" style="margin-top:12px;width:100%">${R.proz ? 'Prozente ändern' : 'Käufe in Prozent aufteilen'}</button>` : ''}`;
+  const besser = R.proz ? planProzentAusgleich() : null,
+    werte = (l) => {
+      const p = l.filter((x) => x.art === 'k' && x.p > 0).map((x) => prozentText(x.p));
+      return p.length > 1 ? `${p.slice(0, -1).join(', ')} und ${p.at(-1)}` : p[0];
+    },
+    knopf = besser
+      ? `<button class="b v" data-a="paus" style="margin-top:12px;width:100%">Prozente ausgleichen</button><p class="mu" style="margin-top:8px">Im gleichen Verhältnis, bis alles verteilt ist: aus ${werte(PLAN.l)} ${kauf.filter((x) => x.p > 0).length > 1 ? 'werden' : 'wird'} ${werte(besser.l)}.</p>`
+      : '';
+  return `${text && `<p class="mu" style="margin-top:12px">${text}</p>`}${knopf}${kauf.length ? `<button class="b" data-a="pteil" style="margin-top:12px;width:100%">${R.proz ? 'Prozente ändern' : 'Käufe in Prozent aufteilen'}</button>` : ''}`;
 }
 // Ein Regler je Monat. Beim Schieben zeichnet planSchieber nur Regler, Beträge und Wirkung neu, sonst ginge der Finger verloren.
 const monatsWert = (anteil, summe) => eur((summe * anteil) / 100, 0);
@@ -481,7 +509,7 @@ function planTeilen() {
       )
       .join(
         '',
-      )}<div class="erg" id="pe"></div><p id="pm" role="alert" style="font-weight:600"></p><button class="b v" style="height:52px">Übernehmen</button><button type="button" class="b" data-a="zu">Abbrechen</button></form>`;
+      )}<button type="button" class="b" data-a="pbal" id="pbal">Prozente ausgleichen</button><div class="erg" id="pe"></div><p id="pm" role="alert" style="font-weight:600"></p><button class="b v" style="height:52px">Übernehmen</button><button type="button" class="b" data-a="zu">Abbrechen</button></form>`;
   planTeilFeld();
   if (!$('#d').open) $('#d').showModal();
 }
@@ -501,6 +529,14 @@ function planTeilPlan() {
   };
 }
 const zuViel = (proz) => (proz > 100.0001 ? `Zusammen sind das ${prozentText(proz)}. Mehr als 100 % geht nicht.` : '');
+// Knopf im Fenster: trägt die ausgeglichenen Prozente in die Felder ein, übernommen wird erst mit dem Speichern
+function planTeilAusgleich() {
+  const neu = planProzentAusgleich(planTeilPlan());
+  for (const x of neu?.l || [])
+    for (const e of document.querySelectorAll('#pf [data-p]'))
+      if (e.dataset.p === x.id && x.p > 0) e.value = feldzahl(x.p);
+  planTeilFeld();
+}
 function planTeilFeld() {
   const R = planRechnung(planTeilPlan());
   for (const e of document.querySelectorAll('#pf [data-r]')) {
@@ -508,6 +544,7 @@ function planTeilFeld() {
     e.textContent = x ? `${stk(x)}, ${eur(x.s * x.k, 0)}` : 'reicht nicht für ein Stück';
   }
   $('#pm').textContent = zuViel(R.proz);
+  $('#pbal').hidden = !planProzentAusgleich(planTeilPlan());
   $('#pe').innerHTML = `Zusammen<b>${prozentText(R.proz)}</b>${
     zuViel(R.proz)
       ? `${prozentText(R.proz - 100)} zu viel`

@@ -1069,6 +1069,37 @@ test('Käufe über die Monate: Dividende zählt nur für Raten vor dem Ex-Tag, i
   x("planLaden({geld:1,l:[],mon:{'2027-02':30,quatsch:5,'2027-03':-1}})");
   assert.equal(x('JSON.stringify(PLAN.mon)'), '{"2027-02":30}');
 });
+test('Prozente ausgleichen: im gleichen Verhältnis auf 100 %, neben festen Käufen auf den Rest', () => {
+  const x = app();
+  x(`uebernimm(${JSON.stringify(DATEN)});K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'}];
+    var kauf=(id,kurs,m)=>({id,art:'k',w:'n'+id,name:id,kurs,dps:0,mon:[6],...m});
+    var p=(q)=>q&&q.l.filter((y)=>y.p).map((y)=>y.p).join()`);
+  x("PLAN={geld:90000,l:[kauf('A',10,{p:40}),kauf('B',10,{p:20})]}");
+  assert.equal(x('p(planProzentAusgleich())'), '66.67,33.33');
+  assert.match(x('V.plan()'), /Prozente ausgleichen.*aus 40\u00a0% und 20\u00a0% werden 66,7\u00a0% und 33,3\u00a0%/s);
+  x('planAusgleichen()');
+  const R = x('planRechnung()');
+  nah(R.proz, 100);
+  assert.ok(R.rest >= 0 && R.rest < 10, `Rest ${R.rest}`);
+  assert.equal(x('planProzentAusgleich()'), null);
+  assert.match(x('V.plan()'), /Prozente im gleichen Verhältnis angepasst\..*rückgängig/s);
+  assert.doesNotMatch(x('V.plan()'), /Prozente ausgleichen/);
+  x('planZurueck()');
+  assert.equal(x('p(PLAN)'), '40,20');
+  // drei gleiche: die Summe stimmt auch gerundet, 33,3 dreimal gilt schon als verteilt
+  assert.equal(x("p(planProzentAusgleich({geld:9e4,l:[1,2,3].map((i)=>kauf('C'+i,10,{p:10}))}))"), '33.34,33.33,33.33');
+  assert.equal(x("planProzentAusgleich({geld:9e4,l:[1,2,3].map((i)=>kauf('C'+i,10,{p:33.3}))})"), null);
+  // zu viel geht herunter
+  assert.equal(x("p(planProzentAusgleich({geld:9e4,l:[kauf('A',10,{p:90}),kauf('B',10,{p:60})]}))"), '60,40');
+  // 30.000 von 90.000 gehen in einen Kauf mit fester Stückzahl, für die Prozente bleiben zwei Drittel
+  x("PLAN={geld:90000,l:[kauf('A',10,{p:40}),kauf('B',10,{p:40}),kauf('F',10,{s:3000})]}");
+  assert.equal(x('p(planProzentAusgleich())'), '33.33,33.33');
+  assert.ok(x('planRechnung(planProzentAusgleich()).rest') >= 0);
+  // kein Geld oder alles fest vergeben: nichts auszugleichen
+  assert.equal(x('planProzentAusgleich({...PLAN,geld:0})'), null);
+  assert.equal(x('planProzentAusgleich({...PLAN,geld:30000})'), null);
+  assert.equal(x("planProzentAusgleich({geld:100,l:[kauf('F',10,{s:3})]})"), null);
+});
 test('Szenarien: gespeichert wird die Eingabe, geöffnet entsteht derselbe Plan, das Depot bleibt gleich', () => {
   const x = mitDepot('2026-12-27');
   x("S.tab='plan';S.netto=false;J1=2028");

@@ -171,6 +171,12 @@ async function pruefungen() {
   setz(eins, '90');
   ab('#pf');
   pruef('Über 100 % abgelehnt', d.open && /110.%/.test(q('#pm').textContent) && !zwei()[0].p);
+  setz(eins, '20');
+  setz(noch, '40');
+  pruef('Ausgleichen angeboten', !q('#pbal').hidden);
+  q('#pbal').click();
+  pruef('Prozente ausgeglichen', eins.value === '33,33' && noch.value === '66,67' && q('#pbal').hidden && d.open);
+  setz(noch, '20');
   setz(eins, '80');
   pruef('Verteilung sichtbar', /100.%/.test(q('#pe').textContent) && /Stück/.test(q('#d [data-r]').textContent));
   ab('#pf');
