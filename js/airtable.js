@@ -11,7 +11,7 @@ const lies = () => {
 };
 const merke = () => {
   try {
-    localStorage.setItem(LS, JSON.stringify({ K, E, TOKEN, DATEN, OFFEN, TZEIT }));
+    localStorage.setItem(LS, JSON.stringify({ K, E, TOKEN, DATEN, OFFEN, TZEIT, VERLOREN }));
     speicher = '';
   } catch (e) {
     speicher = 'Das Speichern hat nicht geklappt. Deine Eingabe gilt nur, bis du die App schließt.';
@@ -142,6 +142,17 @@ async function senden(o) {
   ).records[0].id;
 }
 const weg = async (i) => !(await saetze(TR)).some((x) => x.id === i);
+// Liegt der Fehler am Eintrag selbst und nicht an Verbindung, Schlüssel oder Kontingent? Dann darf er die späteren Änderungen nicht aufhalten.
+// 'weg': Die Zeile wurde in Airtable gelöscht, zum Beispiel auf einem anderen Gerät, die Änderung kann nie ankommen.
+// 'nein': Airtable lehnt die Angaben ab. Der Eintrag bleibt in der Schlange, bis er geändert oder gelöscht wird. '': alles andere, dann wartet die ganze Schlange.
+async function hindernis(o, e) {
+  if (o.op === 'set' && o.k.rid && [403, 404, 422].includes(e.status) && (await weg(o.k.rid))) return 'weg';
+  return e.status === 422 ? 'nein' : '';
+}
+const nenne = (k) =>
+  `${k.art === 'v' ? 'Der Verkauf' : 'Der Kauf'} vom ${dat(k.d, 1)} (${k.name || WERTE[k.w]?.n || k.w})`;
+// Abgelehnte Einträge versucht die App nur einmal pro Stunde wieder, damit sie das Kontingent nicht aufzehren
+const ruht = (o) => Date.now() - o.nein < 36e5;
 let lauf = null,
   nochmal = 0;
 function abgleich(voll) {
@@ -162,16 +173,27 @@ function abgleich(voll) {
 // Hochzählen, wenn eine neue App-Version andere Felder aus Airtable braucht. Dann lädt sie gleich nach dem Update neu.
 const FORM = 6;
 const veraltet = () => DATEN?.form !== FORM || new Date(DATEN.zeit).toDateString() !== new Date().toDateString();
+// Dividenden ändern sich selten und kosten vier der neun Abfragen eines Tages. Sie kommen deshalb nur einmal pro Woche neu, mit „Daten aktualisieren“ sofort.
+const WOCHE = 7 * 864e5;
+const divAlt = () => !DATEN?.div?.length || DATEN.form !== FORM || !(Date.now() - DATEN.divZeit < WOCHE);
 // Aktien, Dividenden, Wechselkurse und Indizes gleichzeitig. Airtable erlaubt fünf Abfragen je Sekunde, das bleibt darunter.
-async function ladeStamm() {
-  const [aktien, div, fx, vgl] = await Promise.all([
-    ...['Aktien', 'Dividenden', 'Wechselkurse'].map(tabelle),
-    // ohne diese Tabelle fehlt nur der Vergleich mit den Indizes
-    tabelle('Vergleich').catch(() => DATEN?.vgl || []),
-  ]);
+async function ladeStamm(alles) {
+  let neu = alles || divAlt(),
+    [aktien, div, fx, vgl] = await Promise.all([
+      tabelle('Aktien'),
+      neu ? tabelle('Dividenden') : DATEN.div,
+      tabelle('Wechselkurse'),
+      // ohne diese Tabelle fehlt nur der Vergleich mit den Indizes
+      tabelle('Vergleich').catch(() => DATEN?.vgl || []),
+    ]);
+  // eine neue Aktie bringt ihre Dividenden mit, auf die soll niemand eine Woche warten
+  if (!neu && aktien.some((a) => a.ISIN && !DATEN.aktien.some((b) => b.ISIN === a.ISIN))) {
+    div = await tabelle('Dividenden');
+    neu = true;
+  }
   // erst danach, sonst wären es zu viele Abfragen auf einmal. Ohne diese Tabelle fehlen nur die News.
   const news = await tabelle('News').catch(() => DATEN?.news || []);
-  uebernimm({ aktien, div, fx, vgl, news, zeit: Date.now(), form: FORM });
+  uebernimm({ aktien, div, fx, vgl, news, zeit: Date.now(), divZeit: neu ? Date.now() : DATEN.divZeit, form: FORM });
 }
 async function einmal(voll) {
   if (!TOKEN) return;
@@ -182,10 +204,32 @@ async function einmal(voll) {
   }
   try {
     // Kurse kommen einmal am Tag, spät abends
-    if (voll || veraltet()) await ladeStamm();
-    while (OFFEN.length) {
-      const o = OFFEN[0],
+    if (voll || veraltet()) await ladeStamm(voll);
+    const abgelehnt = [];
+    for (const o of [...OFFEN]) {
+      // inzwischen auf dem Gerät ersetzt: die neuere Fassung kommt in der nächsten Runde
+      if (!OFFEN.some((x) => x.nr === o.nr)) continue;
+      if (!voll && ruht(o)) {
+        abgelehnt.push(nenne(o.k));
+        continue;
+      }
+      let rid = null;
+      try {
         rid = await senden(o);
+      } catch (e) {
+        const art = await hindernis(o, e);
+        if (!art) throw e;
+        if (art === 'nein') {
+          abgelehnt.push(nenne(o.k));
+          OFFEN = OFFEN.map((x) => (x.nr === o.nr ? { ...x, nein: Date.now() } : x));
+          merke();
+          continue;
+        }
+        VERLOREN = [
+          ...VERLOREN,
+          `${nenne(o.k)} wurde in Airtable inzwischen gelöscht. Deine Änderung daran ist deshalb nicht gespeichert.`,
+        ].slice(-5);
+      }
       OFFEN = OFFEN.filter((x) => x.nr !== o.nr);
       if (rid) {
         K = K.map((k) => (k.id === o.k.id ? { ...k, rid } : k));
@@ -197,7 +241,7 @@ async function einmal(voll) {
       l = z.map(ausZeile).filter(Boolean);
     // neue Aktie in Airtable, die dieses Gerät noch nicht kennt
     if (!voll && l.some((k) => !WERTE[k.w] && !k.name) && Date.now() - DATEN.zeit > 6e5) {
-      await ladeStamm();
+      await ladeStamm(true);
       l = z.map(ausZeile).filter(Boolean);
     }
     UNLESBAR =
@@ -209,7 +253,9 @@ async function einmal(voll) {
     }
     K = l;
     TZEIT = Date.now();
-    meldung = '';
+    meldung = abgelehnt.length
+      ? `${abgelehnt.join(', ')}: Airtable lehnt die Angaben ab. Öffne den Eintrag und prüfe ihn, oder lösche ihn. Alles andere ist gespeichert.`
+      : '';
     merke();
   } catch (e) {
     meldung =
@@ -228,6 +274,7 @@ function verbinden() {
   const d = lies();
   if (Array.isArray(d.K)) K = d.K;
   if (Array.isArray(d.OFFEN)) OFFEN = d.OFFEN;
+  if (Array.isArray(d.VERLOREN)) VERLOREN = d.VERLOREN.map(String);
   TZEIT = d.TZEIT || 0;
   E = { ...E, ...d.E };
   TOKEN = d.TOKEN || '';
@@ -238,10 +285,10 @@ function verbinden() {
   bereit = true;
   zeig();
   navigator.storage?.persist?.().catch(() => {});
-  // Käufe höchstens alle 30 Minuten, Kurse und Dividenden einmal am Tag: so reicht das kostenlose Airtable-Kontingent
+  // Käufe höchstens alle 30 Minuten, Kurse einmal am Tag, Dividenden einmal pro Woche: so reicht das kostenlose Airtable-Kontingent
   const pruef = () => {
     if (datumHeute() !== heute && !$('#d').open) return location.reload();
-    if (TOKEN && (OFFEN.length || veraltet() || Date.now() - TZEIT > 18e5)) abgleich();
+    if (TOKEN && (OFFEN.some((o) => !ruht(o)) || veraltet() || Date.now() - TZEIT > 18e5)) abgleich();
   };
   pruef();
   document.addEventListener('visibilitychange', () => {

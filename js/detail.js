@@ -212,26 +212,31 @@ const FENSTER = {
   ren(x, { J, g, P, E0 }) {
     // nur Aktien, die am Ende noch da waren, sonst passen Dividenden und Depotwert nicht zusammen
     const da = sum(
-      P.filter((q) => q.ende > 0),
-      'div',
-    );
+        P.filter((q) => q.ende > 0),
+        'div',
+      ),
+      // Wert im Jahresschnitt: was im Jahr gekauft oder verkauft wurde, zählt nur für seine Tage im Depot
+      schnitt = sum(P, 'endeZ') || 1,
+      teil = Math.abs(schnitt - E0) >= 0.5;
     return {
       titel: `Dividendenrendite auf ${depotwertWort()}`,
-      wert: kursLuecke(ids().map((id) => posEnde(id, wertJahr()))) ? 'offen' : PZ(da / E0),
+      wert: kursLuecke(ids().map((id) => posEnde(id, wertJahr()))) ? 'offen' : PZ(da / schnitt),
       unter: `Dividenden ${J}, ${bnWort()}`,
       inhalt:
         zeilen([
           [`Dividenden ${J}`, eur(g)],
           g - da >= 0.005 && ['davon aus verkauften Aktien', VE(da - g, 2)],
-          [`geteilt durch ${depotwertWort()}`, eur(E0)],
+          [teil ? depotwertWort() : `geteilt durch ${depotwertWort()}`, eur(E0)],
+          teil && [`Käufe und Verkäufe ${J} zählen nur für ihre Tage im Depot`, VE(schnitt - E0)],
+          teil && ['geteilt durch', eur(schnitt), 1],
         ]) +
         zwischen('Dividendenrendite je Aktie') +
         balken(
           P.filter((q) => q.ende > 0)
             .map((q) => ({
               n: q.w.n,
-              z: `${eur(q.div, 0)} von ${eur(q.ende, 0)}`,
-              v: q.div / q.ende,
+              z: `${eur(q.div, 0)} von ${eur(q.endeZ, 0)}`,
+              v: q.div / q.endeZ,
               id: q.id,
               ziel: zuFenster('dw', q.id),
             }))
@@ -312,15 +317,19 @@ function detail(v, zurueck) {
     A = alle(),
     L = imZeitraum(A),
     nj = naechstesJahr();
-  const P = ids().map((id) => ({
-    id,
-    ...pos(id),
-    // Wert am Ende des gewählten Jahres
-    ende: posEnde(id, wertJahr()).v,
-    div: sum(L.filter((z) => z.id === id)),
-    // Dividende je Aktie im nächsten Jahr
-    dn: dpsJahr(id, nj),
-  }));
+  const P = ids().map((id) => {
+    const e = posEnde(id, wertJahr());
+    return {
+      id,
+      ...pos(id),
+      // Wert am Ende des gewählten Jahres und im Schnitt dieses Jahres
+      ende: e.v,
+      endeZ: e.vz,
+      div: sum(L.filter((z) => z.id === id)),
+      // Dividende je Aktie im nächsten Jahr
+      dn: dpsJahr(id, nj),
+    };
+  });
   const p = P.find((q) => q.id === x),
     f = FENSTER[v.slice(0, i)](x, {
       J,

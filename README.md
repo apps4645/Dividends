@@ -26,7 +26,15 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 
 - Renditen zählen nur Dividenden, die wirklich angefallen sind. Unterjährige Käufe zählen ab dem Kauftag.
 - Frühere Jahre werden am Bestand und Kurs vom Jahresende gemessen, ab dem laufenden Jahr am heutigen Wert.
+- Die Dividendenrendite eines Jahres rechnet mit dem Bestand im Jahresschnitt: Was im Jahr gekauft oder verkauft wurde, zählt nur für seine Tage im Depot. So passen Dividenden und Depotwert zusammen.
+- „Ein Jahr“ enthält auch Aktien, die in den letzten zwölf Monaten verkauft wurden, bis zum Verkauf. Fehlt ihnen der Vorjahreskurs, schätzt die App ihn aus Jahresendkursen und eigenen Kauf- und Verkaufskursen und sagt das dazu.
 - Gebühren zählen nur für die Steuer auf Verkäufe. Abgespaltene Aktien haben den Kaufpreis 0 und zählen bei der ursprünglichen Aktie.
+
+## Abgleich mit Airtable
+
+- Kurse, Wechselkurse, Indizes und News lädt die App beim ersten Öffnen am Tag, Käufe höchstens alle 30 Minuten.
+- Dividenden kommen nur einmal pro Woche neu, weil sie vier der neun Abfragen eines Tages kosten. „Daten aktualisieren“ in den Einstellungen lädt sofort alles.
+- Änderungen warten in einer Schlange, bis Airtable sie bestätigt. Liegt ein Fehler an einem einzelnen Eintrag, hält er die übrigen nicht auf: Wurde seine Zeile in Airtable gelöscht, verwirft die App die Änderung und nennt sie. Lehnt Airtable die Angaben ab, bleibt der Eintrag in der Schlange, wird genannt und höchstens einmal pro Stunde neu versucht.
 
 ## Ändern und veröffentlichen
 

@@ -648,12 +648,54 @@ test('Unterjährig gekauft: nur erhaltene Dividenden und Kursgewinne ab dem Kauf
   nah(e.div, 2000);
   nah(e.kurs, 10000 - 8500);
   nah(e.pz, 3500 / 8500);
-  // 2.000 Euro auf 10.000 Euro Wert und auf 7.500 Euro Kaufwert
-  assert.match(x('V.wert(alle())'), /auf Kaufkurs, brutto<b>26,7.*auf Kurs, brutto<b>20,0/s);
+  // Der Kauf vom 1. Juni zählt nur für 214 von 365 Tagen: 2.000 Euro auf 158,6 statt 200 Stück, also auf 7.932 Euro Wert und 5.638 Euro Kaufwert
+  nah(x("posEnde('DE1',2026).sz"), 100 + (100 * 214) / 365);
+  nah(x("posEnde('DE1',2026).vz"), 50 * (100 + (100 * 214) / 365));
+  nah(x("posEnde('DE1',2026).cz"), 3000 + (4500 * 214) / 365);
+  assert.match(
+    x('V.wert(alle())'),
+    /auf Kaufkurs, brutto<b>35,5.*im Jahresschnitt 159 Stück.*auf Kurs, brutto<b>25,2/s,
+  );
   x("S.tab='depot'");
-  assert.match(x('V.depot(alle())'), /Im Schnitt <b>20,0/);
+  assert.match(x('V.depot(alle())'), /Im Schnitt <b>25,2.*nur für seine Tage im Depot.*im Jahresschnitt 159 Stück/s);
   x("S.bezug='kauf'");
-  assert.match(x('V.depot(alle())'), /Im Schnitt <b>26,7/);
+  assert.match(x('V.depot(alle())'), /Im Schnitt <b>35,5/);
+  x("S.tab='analyse';S.ana='d'");
+  assert.match(x('V.analyse(alle())'), /auf Depotwert heute<b>25,2/);
+  // im Jahr danach liegt alles das ganze Jahr im Depot
+  nah(x("posEnde('DE1',2027).vz"), 10000);
+});
+
+test('Dividendenrendite: Verkäufe im Jahr zählen bis zum Verkaufstag, ganz Verkauftes bleibt draußen', () => {
+  const x = mitDepot('2026-06-15');
+  // 2025 hat 365 Tage. 400 Stück seit 2024, am 1. Juli 2025 davon 300 verkauft: 184 Tage vor dem Jahresende
+  x(
+    "K=[{id:'a',w:'DE1',s:400,k:30,g:0,d:'2024-03-01',art:'k'},{id:'b',w:'DE1',s:300,k:40,g:0,d:'2025-07-01',art:'v'}];WERTE.DE1.je={2025:20};WERTE.DE1.z=[['2025-05-01','2025-05-03',1,'','€']];S.jahr=2025;S.netto=false",
+  );
+  const p = x("posEnde('DE1',2025)");
+  nah(p.s, 100);
+  nah(p.sz, 400 - (300 * 184) / 365);
+  nah(p.vz, 20 * (400 - (300 * 184) / 365));
+  // 400 Euro Dividende auf 248,8 Stück zu 20 Euro
+  x("S.tab='analyse';S.ana='d'");
+  assert.match(x('V.analyse(alle())'), /auf Depotwert Ende 2025<b>8,0/);
+  // Schaltjahr: ein Kauf am 1. Juli 2024 hat 184 von 366 Tagen vor sich
+  nah(x("restJahr('2024-07-01',2024)"), 184 / 366);
+  nah(x("restJahr('2023-07-01',2024)"), 1);
+  nah(x("restJahr('2025-01-01',2024)"), 0);
+  // ganz verkauft: zählt weder oben noch unten
+  x(
+    "K.push({id:'c',w:'DE1',s:100,k:40,g:0,d:'2025-12-01',art:'v'},{id:'d',w:'GB3',s:100,k:3,g:0,d:'2024-01-01',art:'k'})",
+  );
+  x("WERTE.GB3.je={2025:4};WERTE.GB3.z=[['2025-07-01','2025-08-01',80,'','Pence']]");
+  nah(x("posEnde('DE1',2025).vz"), 0);
+  assert.match(x('V.analyse(alle())'), /auf Depotwert Ende 2025<b>25,0/);
+});
+
+test('Bestand lässt sich auch über .map(pos) holen', () => {
+  const x = mitDepot('2026-08-01');
+  nah(x('aktiv().map(pos).reduce((a,p)=>a+p.v,0)'), x('aktiv().reduce((a,id)=>a+pos(id).v,0)'));
+  nah(x('aktiv().map(pos)[0].sz'), x('pos(aktiv()[0]).s'));
 });
 
 test('Reiter Depot: Depotwert und Einsatz stehen oben, egal welches Jahr gewählt ist', () => {
@@ -663,4 +705,156 @@ test('Reiter Depot: Depotwert und Einsatz stehen oben, egal welches Jahr gewähl
     x(`S.jahr=${jahr}`);
     assert.match(x('V.depot(alle())'), /class="gross">5\.000.€<.*3\.000.€ eingesetzt, plus 2\.000.€/s);
   }
+});
+
+test('Ein Jahr: seitdem verkaufte Aktien zählen bis zum Verkauf mit', () => {
+  const x = mitDepot('2026-08-01');
+  // Muster AG: 100 Stück seit 2025, vor einem Jahr 40 Euro wert, am 1. Juni 2026 alles zu 60 Euro verkauft, davor 2.000 Euro Dividende
+  x("K.push({id:'v',w:'DE1',s:100,k:60,g:0,d:'2026-06-01',art:'v'})");
+  const e = x("ertrag('DE1','j')");
+  nah(e.start, 4000);
+  nah(e.erloes, 6000);
+  nah(e.div, 2000);
+  nah(e.ges, 4000);
+  nah(e.pz, 1);
+  assert.equal(e.gesch, false);
+  assert.ok(x("ertraege('j').l.some((e)=>e.id==='DE1')"));
+  assert.match(x("S.tab='analyse';S.ana='w';S.tr='j';V.analyse(alle())"), /Muster AG<small>inzwischen verkauft/);
+  // netto geht die Steuer auf den Verkauf ab
+  assert.ok(x("S.netto=true;ertrag('DE1','j').st") > 0);
+  x('S.netto=false');
+  // ohne Vorjahreskurs wird er zwischen Kauf (30 Euro am 1.1.2025) und Verkauf (60 Euro am 1.6.2026) geschätzt
+  x('WERTE.DE1.alt=0');
+  const g = x("ertrag('DE1','j')");
+  assert.equal(g.gesch, true);
+  nah(g.start, 100 * 30 * Math.pow(2, 212 / 516));
+  assert.equal(x("ertraege('j').gesch.join()"), 'Muster AG');
+  assert.match(x('V.analyse(alle())'), /Bei Muster AG ist der Kurs vor einem Jahr geschätzt/);
+  // liegt der Tag mehr als einen Monat vor dem ersten bekannten Kurs, gibt es keine Schätzung
+  assert.equal(x("kursUm('DE1','2024-10-01')"), 0);
+  nah(x("kursUm('DE1','2024-12-15')"), 30);
+  // noch im Depot und ohne Vorjahreskurs: bleibt wie bisher draußen und wird genannt
+  assert.equal(x("ertrag('GB3','j')"), null);
+  assert.ok(x("ertraege('j').ohne.includes('Probe plc')"));
+  // länger als ein Jahr verkauft: gehört nicht mehr dazu und steht auch nicht unter „Nicht dabei“
+  const y = mitDepot('2027-08-01');
+  y("K.push({id:'v',w:'DE1',s:100,k:60,g:0,d:'2026-06-01',art:'v'})");
+  assert.equal(y("ertrag('DE1','j')"), null);
+  assert.ok(!y("ertraege('j').ohne.includes('Muster AG')"));
+});
+
+// Airtable als Attrappe: merkt sich jede Abfrage und beantwortet Lesen, Ändern und Löschen der Transaktionen
+function mitAirtable(heute, zeilen = []) {
+  const x = app(heute);
+  x(`uebernimm(${JSON.stringify(DATEN)});DATEN=null;zeig=()=>{};TOKEN='t';bereit=true`);
+  x(`var AT_LOG=[],AT_FEHLER=null,AT_T=${JSON.stringify(zeilen)},AT_D=${JSON.stringify({ Aktien: DATEN.aktien, Dividenden: DATEN.div, Wechselkurse: DATEN.fx })};
+  fetch=async(url,o={})=>{
+    const [,tab,rec]=decodeURIComponent(url.split('?')[0]).split('/').slice(4),m=o.method||'GET',
+      antwort=(status,d={})=>({ok:status<300,status,json:async()=>d}),
+      fehler=AT_FEHLER&&AT_FEHLER(m,tab,rec,o.body||'');
+    AT_LOG.push(m+' '+tab);
+    if(fehler)return antwort(fehler);
+    if(m==='GET')return antwort(200,{records:tab==='Transaktionen'?AT_T:(AT_D[tab]||[]).map((fields,i)=>({id:'rec'+i,fields}))});
+    if(m==='DELETE'){const da=AT_T.some((z)=>z.id===rec);AT_T=AT_T.filter((z)=>z.id!==rec);return antwort(da?200:404)}
+    const b=JSON.parse(o.body);
+    if(rec){const z=AT_T.find((z)=>z.id===rec);if(!z)return antwort(404);Object.assign(z.fields,b.fields);return antwort(200,z)}
+    const z={id:'recNeu'+AT_T.length,fields:b.records[0].fields};AT_T.push(z);return antwort(200,{records:[z]})
+  }`);
+  return x;
+}
+
+test('Dividenden lädt die App nur einmal pro Woche, alles andere täglich', async () => {
+  const x = mitAirtable('2026-06-15'),
+    gelesen = () => x('AT_LOG.map((z)=>z.slice(4)).sort().join()');
+  await x('abgleich()');
+  assert.equal(gelesen(), 'Aktien,Dividenden,News,Transaktionen,Vergleich,Wechselkurse');
+  // am nächsten Tag: ohne Dividenden, die alten bleiben stehen
+  x('DATEN.zeit-=864e5;DATEN.divZeit-=864e5;AT_LOG.length=0');
+  await x('abgleich()');
+  assert.equal(gelesen(), 'Aktien,News,Transaktionen,Vergleich,Wechselkurse');
+  assert.equal(x('DATEN.div.length'), DATEN.div.length);
+  assert.ok(x('WERTE.DE1.z.length') > 0);
+  // steht eine neue Aktie in Airtable, kommen die Dividenden gleich mit
+  x(
+    "DATEN.zeit-=864e5;AT_D.Aktien.push({Aktie:'Neu SE',ISIN:'DE9',Kurswährung:'EUR',Kurs:10,Kurstag:'2026-06-12'});AT_LOG.length=0",
+  );
+  await x('abgleich()');
+  assert.equal(gelesen(), 'Aktien,Dividenden,News,Transaktionen,Vergleich,Wechselkurse');
+  assert.ok(x('!!WERTE.DE9'));
+  // nach einer Woche wieder mit
+  x('DATEN.zeit-=864e5;DATEN.divZeit-=7*864e5;AT_LOG.length=0');
+  await x('abgleich()');
+  assert.equal(gelesen(), 'Aktien,Dividenden,News,Transaktionen,Vergleich,Wechselkurse');
+  // „Daten aktualisieren“ lädt sofort alles
+  x('AT_LOG.length=0');
+  await x('abgleich(true)');
+  assert.ok(gelesen().includes('Dividenden'));
+  // ein alter Gerätespeicher ohne Zeitangabe lädt einmal neu
+  x('DATEN.zeit-=864e5;delete DATEN.divZeit;AT_LOG.length=0');
+  await x('abgleich()');
+  assert.ok(gelesen().includes('Dividenden'));
+});
+
+test('Eine Änderung, die Airtable nie annimmt, hält die späteren nicht auf', async () => {
+  const kauf = {
+      Aktie: 'Muster AG',
+      ISIN: 'DE1',
+      Art: 'Kauf',
+      Datum: '2025-01-01',
+      Stückzahl: 100,
+      'Kurs in Euro': 30,
+    },
+    x = mitAirtable('2026-06-15', [{ id: 'recDa', fields: kauf }]);
+  await x('abgleich()');
+  // Der Kauf recWeg ist in Airtable gelöscht, das Gerät kennt ihn noch und ändert ihn. Danach kommt ein neuer Kauf.
+  x(
+    "K.push({id:'recWeg',rid:'recWeg',w:'DE1',s:5,k:10,g:0,d:'2026-03-02',art:'k'});OFFEN=[{op:'set',k:K.at(-1),nr:1},{op:'set',k:{id:'neu1',w:'DE1',s:7,k:20,g:0,d:'2026-06-01',art:'k'},nr:2}]",
+  );
+  await x('abgleich()');
+  assert.equal(x('OFFEN.length'), 0);
+  assert.equal(x('VERLOREN.length'), 1);
+  assert.match(x('VERLOREN[0]'), /Der Kauf vom 2\. März 2026 \(Muster AG\) wurde in Airtable inzwischen gelöscht/);
+  assert.ok(x("AT_T.some((z)=>z.fields['App-ID']==='neu1')"));
+  assert.ok(!x("K.some((k)=>k.id==='recWeg')"));
+  assert.equal(x('meldung'), '');
+  // falscher Schlüssel: nichts wird verworfen, alles wartet
+  x("AT_FEHLER=(m)=>m!=='GET'&&401;OFFEN=[{op:'set',k:{id:'neu2',w:'DE1',s:1,k:1,g:0,d:'2026-06-02',art:'k'},nr:3}]");
+  await x('abgleich()');
+  assert.equal(x('OFFEN.length'), 1);
+  assert.equal(x('VERLOREN.length'), 1);
+  assert.match(x('meldung'), /Schlüssel/);
+  // fehlt nur das Schreibrecht (403) und die Zeile ist noch da, wartet die Änderung ebenfalls
+  x(
+    "AT_FEHLER=(m)=>m!=='GET'&&403;OFFEN=[{op:'set',k:{id:'recDa',rid:'recDa',w:'DE1',s:100,k:31,g:0,d:'2025-01-01',art:'k'},nr:5}]",
+  );
+  await x('abgleich()');
+  assert.equal(x('OFFEN.length'), 1);
+  assert.equal(x('VERLOREN.length'), 1);
+  // Airtable lehnt die Angaben eines Eintrags ab (422): Er bleibt in der Schlange und wird genannt, der nächste geht durch
+  x(
+    "AT_FEHLER=(m,t,r,b)=>m!=='GET'&&b.includes('neu2')&&422;OFFEN=[{op:'set',k:{id:'neu2',w:'DE1',s:1,k:1,g:0,d:'2026-06-02',art:'v'},nr:3},{op:'set',k:{id:'neu3',w:'DE1',s:2,k:2,g:0,d:'2026-06-03',art:'k'},nr:4}]",
+  );
+  await x('abgleich()');
+  assert.equal(x('OFFEN.map((o)=>o.k.id).join()'), 'neu2');
+  assert.equal(x('VERLOREN.length'), 1);
+  assert.match(x('meldung'), /Der Verkauf vom 2\. Juni 2026 \(Muster AG\): Airtable lehnt die Angaben ab/);
+  assert.ok(x("AT_T.some((z)=>z.fields['App-ID']==='neu3')"));
+  assert.ok(x("K.some((k)=>k.id==='neu2')"));
+  // in der nächsten Stunde fragt die App dafür nicht noch einmal an, mit „Daten aktualisieren“ schon
+  x('AT_LOG.length=0');
+  await x('abgleich()');
+  assert.equal(x("AT_LOG.filter((z)=>z.startsWith('PATCH')).length"), 0);
+  assert.match(x('meldung'), /lehnt die Angaben ab/);
+  await x('abgleich(true)');
+  assert.equal(x("AT_LOG.filter((z)=>z.startsWith('PATCH')).length"), 1);
+  // nach der Korrektur geht der Eintrag durch
+  x("AT_FEHLER=null;vormerken('set',{id:'neu2',w:'DE1',s:1,k:1,g:0,d:'2026-06-02',art:'k'})");
+  await x('abgleich()');
+  assert.equal(x('OFFEN.length'), 0);
+  assert.equal(x('meldung'), '');
+  // Löschen einer Zeile, die schon weg ist, gilt als erledigt
+  x("OFFEN=[{op:'del',k:{id:'recFort',rid:'recFort',w:'DE1',s:1,k:1,g:0,d:'2026-06-02',art:'k'},nr:6}]");
+  await x('abgleich()');
+  assert.equal(x('OFFEN.length'), 0);
+  assert.equal(x('VERLOREN.length'), 1);
 });

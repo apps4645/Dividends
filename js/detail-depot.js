@@ -148,7 +148,7 @@ function renditeFenster(x, p, art, name) {
             })),
             (v) => VE(v),
           )) +
-      trHinweis(j ? 'j' : 'k', e.ohne || [], x),
+      trHinweis(j ? 'j' : 'k', e.ohne || [], x, x ? (e.gesch ? [e.w.n] : []) : e.gesch),
     aktie: x,
   };
 }

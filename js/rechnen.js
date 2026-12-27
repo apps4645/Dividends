@@ -113,33 +113,55 @@ function alle() {
   return r;
 }
 const sum = (l, q = 'v') => l.reduce((a, x) => a + x[q], 0);
-// Bestand einer Aktie, mit „vor“ nur aus Käufen und Verkäufen vor diesem Tag
-function pos(id, vor = '9') {
+// Anteil eines Jahres, der an einem Tag noch bevorsteht: vor dem Jahr 1, nach dem Jahr 0
+const restJahr = (d, j) => {
+  const a = TAG(`${j}-01-01`),
+    e = TAG(`${+j + 1}-01-01`);
+  return Math.min(1, Math.max(0, (e - TAG(d)) / (e - a)));
+};
+// Bestand einer Aktie, mit „vor“ nur aus Käufen und Verkäufen vor diesem Tag.
+// Mit „jahr“ kommen sz und cz dazu, Stück und Kaufwert im Schnitt dieses Jahres: Was im Jahr gekauft oder verkauft wurde, zählt nur für seine Tage im Depot.
+function pos(id, vor, jahr) {
+  // alles andere als ein Tag (etwa der Zähler aus .map) gilt als „ohne Grenze“
+  if (typeof vor !== 'string') vor = '9';
+  const jz = +jahr > 1900 ? +jahr : 0;
   // s Stück, c Kaufwert der noch vorhandenen Stücke zum Durchschnittskurs
   const l = K.filter((x) => x.w === id && x.d < vor);
   let s = 0,
-    c = 0;
+    c = 0,
+    sz = 0,
+    cz = 0;
   for (const k of inReihe(l)) {
+    const t = jz ? restJahr(k.d, jz) : 1;
     if (k.art === 'v') {
-      const rest = s > 0 ? Math.max(0, 1 - k.s / s) : 0;
+      const je = s > 0 ? c / s : 0,
+        rest = s > 0 ? Math.max(0, 1 - k.s / s) : 0;
       c *= rest;
       s -= k.s;
+      sz -= k.s * t;
+      cz -= je * k.s * t;
     } else {
       s += k.s;
       c += k.s * k.k;
+      sz += k.s * t;
+      cz += k.s * k.k * t;
     }
   }
   const w = holeWert(id);
-  return { s, c, v: s * w.kurs, w, ohne: !herkunft(id) && l.some((k) => !(k.k > 0)) };
+  return { s, c, sz, cz, v: s * w.kurs, w, ohne: !herkunft(id) && l.some((k) => !(k.k > 0)) };
 }
 // Fehlt der Kurs zu einer dieser Positionen, wäre der Depotwert zu klein und die Rendite zu hoch
 const kursLuecke = (l) => l.some((p) => p.s > 0 && !(p.v > 0));
-// Bestand und Wert am Ende eines Jahres, ab dem laufenden Jahr der von heute
+// Bestand und Wert am Ende eines Jahres, ab dem laufenden Jahr der von heute.
+// vz ist der Wert der Stücke im Jahresschnitt (sz). An ihm und an cz wird die Dividende des Jahres gemessen, damit Zähler und Nenner zusammenpassen.
 function posEnde(id, j) {
-  if (j >= DIESES) return pos(id);
-  const p = pos(id, `${+j + 1}-01-01`);
-  return { ...p, v: p.s * kursJahr(p.w, j) };
+  const p = j >= DIESES ? pos(id, '9', j) : pos(id, `${+j + 1}-01-01`, j),
+    v = j >= DIESES ? p.v : p.s * kursJahr(p.w, j);
+  return { ...p, v, vz: p.s > 0 ? (v * p.sz) / p.s : 0 };
 }
+// Liegt der Jahresschnitt spürbar neben dem Bestand am Jahresende? Dann erklärt die Ansicht, womit sie rechnet.
+const anteilig = (p) => p.s > 0 && Math.abs(p.sz / p.s - 1) > 0.005;
+const schnittWort = (p) => `im Jahresschnitt ${de(p.sz, 0)} Stück`;
 
 const bnWort = () => (S.netto ? 'netto' : 'brutto');
 // Steuern auf Verkäufe, wie die Bank rechnet: zuerst gekaufte Stücke gelten zuerst als verkauft, Gebühren mindern den Gewinn.
@@ -222,15 +244,18 @@ function ertrag(id, art, G = grundlage()) {
     return b.ein > 0 ? { id, w, ...b, pz: b.ges / b.ein } : null;
   }
   // Ein Jahr: was damals schon da war zum Vorjahreskurs, dazu die Käufe seitdem zum Kaufpreis. So zählen nur Kursgewinne und Dividenden, die wirklich angefallen sind.
+  // Seitdem verkaufte Aktien zählen bis zum Verkauf mit. Sie haben meist keinen Vorjahreskurs mehr, dann wird er aus den bekannten Kursen geschätzt.
   const ab = vorEinemJahr(heute),
     neu = K.filter((k) => k.w === id && k.d > ab),
     summe = (l) => l.reduce((a, k) => a + Math.abs(konto(k)), 0),
-    s0 = p.s - neu.reduce((a, k) => a + (k.art === 'v' ? -k.s : k.s), 0),
-    start = s0 * w.alt,
+    davor = p.s - neu.reduce((a, k) => a + (k.art === 'v' ? -k.s : k.s), 0),
+    s0 = davor > 1e-9 ? davor : 0,
+    alt = s0 ? w.alt || (p.s > 0 ? 0 : kursUm(id, ab)) : 0,
+    start = s0 * alt,
     zukauf = summe(neu.filter((k) => k.art !== 'v')),
     erloes = summe(neu.filter((k) => k.art === 'v')),
     ein = start + zukauf;
-  if (!(p.s > 0) || !(ein > 0) || (s0 > 0 && !w.alt) || neu.some((k) => !(k.k > 0))) return null;
+  if (!(ein > 0) || (s0 && !alt) || neu.some((k) => !(k.k > 0))) return null;
   const kurs = p.v + erloes - ein,
     div = sum(
       G.A.filter((z) => z.id === id && z.pay > ab && z.st === 'paid'),
@@ -241,13 +266,36 @@ function ertrag(id, art, G = grundlage()) {
       'steuer',
     ),
     ges = kurs + div - st;
-  return { id, w, v: p.v, start, zukauf, ein, erloes, kurs, div, st, ges, pz: ges / ein };
+  return { id, w, v: p.v, start, zukauf, ein, erloes, kurs, div, st, ges, pz: ges / ein, gesch: !!s0 && !w.alt };
 }
-// Summe über das Depot ('k', 'j'), die ganz verkauften Werte ('v') oder alles zusammen ('g')
+// Kurs in Euro an einem früheren Tag, geschätzt zwischen den bekannten Punkten: Jahresendkurse, eigene Käufe und Verkäufe, letzter Kurs.
+// 0, wenn der Tag mehr als einen Monat vor dem ersten oder nach dem letzten Punkt liegt.
+function kursUm(id, tag) {
+  const w = holeWert(id),
+    t = TAG(tag),
+    P = [
+      ...Object.entries(w.je || {}).map(([j, k]) => [TAG(`${j}-12-31`), k]),
+      ...K.filter((k) => k.w === id).map((k) => [TAG(k.d), k.k]),
+      ...(w.tag ? [[TAG(w.tag), w.kurs]] : []),
+    ]
+      .filter((p) => p[1] > 0)
+      .sort((a, b) => a[0] - b[0]);
+  if (!P.length) return 0;
+  const [erster, letzter] = [P[0], P.at(-1)];
+  if (t <= erster[0]) return erster[0] - t > 31 ? 0 : erster[1];
+  if (t >= letzter[0]) return t - letzter[0] > 31 ? 0 : letzter[1];
+  return standAm(P, t);
+}
+// Aktien, die in den letzten zwölf Monaten im Depot waren: die heutigen und die seitdem verkauften
+const imLetztenJahr = () => {
+  const ab = vorEinemJahr(heute);
+  return ids().filter((id) => bestand(id) > 0 || K.some((k) => k.w === id && k.d > ab));
+};
+// Summe über das Depot ('k'), die letzten zwölf Monate ('j'), die ganz verkauften Werte ('v') oder alles zusammen ('g')
 function ertraege(art, G = grundlage()) {
   const l = [],
     ohne = [];
-  for (const id of art === 'v' ? verkauft() : art === 'g' ? ids() : aktiv()) {
+  for (const id of art === 'v' ? verkauft() : art === 'g' ? ids() : art === 'j' ? imLetztenJahr() : aktiv()) {
     const e = ertrag(id, art, G);
     if (e) l.push(e);
     else if (art === 'j' || !herkunft(id)) ohne.push(holeWert(id).n);
@@ -256,6 +304,8 @@ function ertraege(art, G = grundlage()) {
   const g = {
     l,
     ohne,
+    // Aktien, deren Kurs vor einem Jahr nur geschätzt ist
+    gesch: l.filter((e) => e.gesch).map((e) => e.w.n),
     pa:
       art === 'j'
         ? null

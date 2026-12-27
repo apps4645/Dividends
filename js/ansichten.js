@@ -89,11 +89,13 @@ Object.assign(V, {
         .map((id) => ({ id, ...posEnde(id, J), div: sum(L.filter((z) => z.id === id)) }))
         .sort((a, b) => b.div - a.div),
       wert = sum(P, 'v') || 1,
+      // die Dividende wird am Wert im Jahresschnitt gemessen: unterjährig Gekauftes zählt nur für seine Tage im Depot
+      schnitt = sum(P, 'vz') || 1,
       drei = sum(P.slice(0, 3), 'div');
     const kopf = `<section class="ganz">${anaTab()}<div style="margin-bottom:14px">${jahre()}</div><div class="fl" style="margin-bottom:14px"><h1>Dividenden ${J}</h1>${bn()}</div>`;
     if (!(g > 0)) return `${kopf}<p>In diesem Jahr gibt es keine Dividenden.</p></section>`;
     return `${kopf}
-  <div class="kz"><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / 12, 0)}</b></button><button data-a="det" data-v="ren|">Dividendenrendite auf ${depotwertWort()}<b>${kursLuecke(P) ? 'offen' : PZ(P.reduce((a, p) => a + (p.v > 0 ? p.div : 0), 0) / wert)}</b></button><button data-a="det" data-v="vj|">Gegenüber ${J - 1}<b>${hat ? VZ(g / vg - 1) : '–'}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(drei / (g || 1), 0)}</b></button></div><p class="mu" style="margin-top:8px">Tippe auf Zahlen und Balken, um zu sehen, wie sie sich zusammensetzen.</p></section>
+  <div class="kz"><button data-a="det" data-v="mon|">Im Schnitt pro Monat<b>${eur(g / 12, 0)}</b></button><button data-a="det" data-v="ren|">Dividendenrendite auf ${depotwertWort()}<b>${kursLuecke(P) ? 'offen' : PZ(P.reduce((a, p) => a + (p.v > 0 ? p.div : 0), 0) / schnitt)}</b></button><button data-a="det" data-v="vj|">Gegenüber ${J - 1}<b>${hat ? VZ(g / vg - 1) : '–'}</b></button><button data-a="det" data-v="top|">Anteil der größten drei<b>${PZ(drei / (g || 1), 0)}</b></button></div><p class="mu" style="margin-top:8px">Tippe auf Zahlen und Balken, um zu sehen, wie sie sich zusammensetzen.</p></section>
   ${abhaengigTeil(P, g, wert)}
   ${gleichmaessigTeil(L, g)}
   ${verlaufTeil(L, VJ, hat)}
@@ -271,6 +273,10 @@ function zeig() {
       ? `<section class="ganz fl"><span>Version ${esc(NEU)} der App ist da.</span><button class="b v" data-a="app">Aktualisieren</button></section>`
       : '') +
     (meldung ? `<p class="mu ganz" role="status">${esc(meldung)}</p>` : '') +
+    // verworfene Änderungen stehen oben, bis sie bestätigt sind
+    (VERLOREN.length
+      ? `<section class="ganz" role="alert"><p>${VERLOREN.map(esc).join('<br>')}</p><button class="b" data-a="gelesen" style="margin-top:10px">Verstanden</button></section>`
+      : '') +
     (KURSE.tag && TAG(heute) - TAG(KURSE.tag) > 7
       ? `<p class="mu ganz">Die Kurse sind vom ${tagLang(KURSE.tag)}. Der tägliche Abruf bei GitHub läuft anscheinend nicht.</p>`
       : '') +

@@ -117,6 +117,10 @@ const AK = {
     $('#d').close();
     if (S.tab === 'wert' && !ids().includes(S.wert)) S.tab = 'depot';
   },
+  gelesen: () => {
+    VERLOREN = [];
+    if (bereit) merke();
+  },
   modus: (v) => {
     E.modus = v;
     document.querySelectorAll('[data-a=modus]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));

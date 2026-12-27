@@ -48,13 +48,16 @@ function vergleichTeil(tg, G) {
   }</p></section>`;
 }
 // Was beim Total Return fehlt oder nur angenommen ist
-const trHinweis = (art, ohne, id) => {
+const trHinweis = (art, ohne, id, gesch = []) => {
   const t = [
     ohne.length
       ? `Nicht dabei: ${ohne.map(esc).join(', ')}. Dort fehlt der ${art === 'j' ? 'Vorjahreskurs' : 'Kaufkurs'}.`
       : '',
+    gesch.length
+      ? `Bei ${gesch.map(esc).join(', ')} ist der Kurs vor einem Jahr geschätzt, weil kein Vorjahreskurs vorliegt.`
+      : '',
     art === 'j'
-      ? 'Käufe aus den letzten zwölf Monaten zählen ab dem Kauftag.'
+      ? 'Käufe aus den letzten zwölf Monaten zählen ab dem Kauftag, seitdem verkaufte Aktien bis zum Verkauf.'
       : angenommen(id)
         ? 'Einige Kauftage sind angenommen, deshalb sind die Dividenden und die Rendite pro Jahr nur ungefähr.'
         : '',
@@ -143,7 +146,7 @@ function renditeListe(tr, ta, mx) {
     const kt = ta === 'k' ? kursTeile(e) : { selbst: e.kurs, ab: [] },
       abspaltung = kt.ab.map((a) => `<br>Abspaltung ${esc(a.n)} ${VE(a.kurs)}`).join(''),
       steuer = Math.abs(e.st) < 0.5 ? '' : `<br>Steuern auf Verkäufe ${VE(-e.st)}`;
-    return `<button class="bz" data-a="det" data-v="tr${ta}|${esc(e.id)}"><span>${esc(e.w.n)}<small>Kurs ${VE(kt.selbst)}${abspaltung}<br>Dividenden ${VE(e.div)}${steuer}</small></span><b>${VZ(e.pz)}</b><i style="width:${(Math.abs(e.pz) / mx) * 100}%${fb(e.id)}${e.pz < 0 ? ';background:var(--ann)' : ''}"></i></button>`;
+    return `<button class="bz" data-a="det" data-v="tr${ta}|${esc(e.id)}"><span>${esc(e.w.n)}<small>${ta === 'j' && !(e.v > 0) ? 'inzwischen verkauft<br>' : ''}Kurs ${VE(kt.selbst)}${abspaltung}<br>Dividenden ${VE(e.div)}${steuer}</small></span><b>${VZ(e.pz)}</b><i style="width:${(Math.abs(e.pz) / mx) * 100}%${fb(e.id)}${e.pz < 0 ? ';background:var(--ann)' : ''}"></i></button>`;
   };
   return `<div class="gross">${VZ(tr.pz)}</div>
   <div class="drei"><div><b>${VE(tr.kurs)}</b><br>Kurs</div><div><b>${VE(tr.div)}</b><br>Dividenden ${bnWort()}</div><div><b>${VE(tr.ges)}</b><br>zusammen</div></div>
@@ -158,7 +161,7 @@ function renditenTeil(tk, tv, G) {
     tr = ta === 'j' ? ertraege('j', G) : tk,
     verk = ta === 'k' && tv.l.length ? tv : { l: [], ohne: [] },
     mx = Math.max(0.001, ...[...tr.l, ...verk.l].map((e) => Math.abs(e.pz)));
-  return `<section><h2>Total Return je Aktie im Depot</h2><p class="les">Kursgewinn und gezahlte Dividenden ${bnWort()} zusammen${S.netto && ta === 'k' ? ', abzüglich Steuern auf Verkäufe' : ''}.</p>${wahl(
+  return `<section><h2>Total Return je Aktie ${ta === 'j' ? 'in einem Jahr' : 'im Depot'}</h2><p class="les">Kursgewinn und gezahlte Dividenden ${bnWort()} zusammen${S.netto && ta === 'k' ? ', abzüglich Steuern auf Verkäufe' : ''}.</p>${wahl(
     'tr',
     'Zeitraum',
     ta,
@@ -167,7 +170,7 @@ function renditenTeil(tk, tv, G) {
       ['j', 'Ein Jahr'],
     ],
     'margin:8px 0 12px',
-  )}${tr.l.length ? renditeListe(tr, ta, mx) : ''}${trHinweis(ta, tr.ohne)}</section>
+  )}${tr.l.length ? renditeListe(tr, ta, mx) : ''}${trHinweis(ta, tr.ohne, undefined, tr.gesch)}</section>
   ${verk.l.length ? `<section class="abgesetzt"><h2>Total Return je verkaufte Aktie</h2><p class="les">Vom Kauf bis zum Verkauf, Kursgewinn und gezahlte Dividenden ${bnWort()} zusammen.</p>${renditeListe(verk, 'k', mx)}${verk.ohne.length ? `<p class="mu" style="margin-top:12px">Nicht dabei: ${verk.ohne.map(esc).join(', ')}. Dort fehlt der Kaufkurs.</p>` : ''}</section>` : ''}`;
 }
 function aufteilungTeil({ P, wert }) {

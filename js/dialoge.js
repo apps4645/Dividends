@@ -96,7 +96,7 @@ function speichern(e) {
 }
 const stand = () =>
   DATEN
-    ? `Zuletzt geladen: ${new Date(Math.max(DATEN.zeit, TZEIT)).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}. ${kursText()}.`
+    ? `Zuletzt geladen: ${new Date(Math.max(DATEN.zeit, TZEIT)).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}. ${kursText()}. Kurse lädt die App täglich, neu eingetragene Dividenden einmal pro Woche oder sofort mit „Daten aktualisieren“.`
     : 'Noch nichts geladen.';
 const zeileP = (ok, t) =>
   `<p><b aria-hidden="true">${ok === null ? '–' : ok ? '✓' : '✗'}</b><span>${ok === null ? '' : `<span style="position:absolute;opacity:0;pointer-events:none">${ok ? 'In Ordnung: ' : 'Fehler: '}</span>`}${esc(t)}</span></p>`;

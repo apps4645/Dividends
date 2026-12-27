@@ -130,8 +130,13 @@ function bestandTeil(id, p, div) {
       w.kurs ? eur(p.v) : 'offen',
       w.kurs && p.c > 0 && !p.ohne && `${VZ(p.v / p.c - 1)} gegenüber Kaufwert`,
     ],
-    [name('Kaufkurs'), e.ohne || !(e.c > 0) ? 'offen' : PZ(div / e.c)],
-    [name(S.jahr < DIESES ? 'Jahresendkurs' : 'Kurs'), e.v > 0 ? PZ(div / e.v) : 'offen'],
+    // gemessen am Jahresschnitt: was im Jahr gekauft oder verkauft wurde, zählt nur für seine Tage im Depot
+    [name('Kaufkurs'), e.ohne || !(e.cz > 0) ? 'offen' : PZ(div / e.cz), anteilig(e) && schnittWort(e)],
+    [
+      name(S.jahr < DIESES ? 'Jahresendkurs' : 'Kurs'),
+      e.vz > 0 ? PZ(div / e.vz) : 'offen',
+      anteilig(e) && schnittWort(e),
+    ],
   ]);
 }
 function verkauftKopf(id) {

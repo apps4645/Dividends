@@ -241,7 +241,8 @@ function renditeJahr(A) {
       .map((id) => {
         const p = posEnde(id, j),
           Z = L.filter((z) => z.id === id),
-          basis = kauf ? (p.ohne ? 0 : p.c) : p.v;
+          // gemessen wird am Jahresschnitt: unterjährig Gekauftes zählt nur für seine Tage im Depot
+          basis = kauf ? (p.ohne ? 0 : p.cz) : p.vz;
         return { id, ...p, div: sum(Z), basis };
       })
       .filter((p) => p.s > 0)
@@ -267,8 +268,8 @@ function renditeJahr(A) {
             .join(', '),
         )}, weil dort Angaben für ${j} fehlen.`
       : ''
-  }${j < jetzt ? ` Gerechnet mit den Aktien, die du Ende ${j} hattest.` : ''}</p>
-  <div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.basis ? PZ(p.div / p.basis) : '–'}</strong>${eur(p.div, 0)} im Jahr<br>${p.basis ? `${kauf ? 'Kaufkurs' : j < jetzt ? 'Kurs Ende ' + j : 'Kurs'} ${eur(p.basis / p.s)}` : kauf && herkunft(p.id) ? 'ohne Kaufpreis erhalten' : kauf && p.ohne ? 'Kaufkurs fehlt' : `Kurs für ${j} fehlt`}<br>${stk(p)}<br>Wert ${j < jetzt ? 'damals ' : ''}${eur(p.v, 0)}</span></button>`).join('')}</div></section>`;
+  }${j < jetzt ? ` Gerechnet mit den Aktien, die du Ende ${j} hattest.` : ''}${P.some(anteilig) ? ` Was du ${j} gekauft oder verkauft hast, zählt nur für seine Tage im Depot.` : ''}</p>
+  <div class="dk">${P.map((p) => `<button data-a="wert" data-v="${esc(p.id)}" style="background:${farbe(p.id)}"><b>${esc(p.w.n)}</b><span><strong>${p.basis ? PZ(p.div / p.basis) : '–'}</strong>${eur(p.div, 0)} im Jahr<br>${p.basis ? `${kauf ? 'Kaufkurs' : j < jetzt ? 'Kurs Ende ' + j : 'Kurs'} ${eur((kauf ? p.c : p.v) / p.s)}` : kauf && herkunft(p.id) ? 'ohne Kaufpreis erhalten' : kauf && p.ohne ? 'Kaufkurs fehlt' : `Kurs für ${j} fehlt`}<br>${stk(p)}${anteilig(p) ? `<br>${schnittWort(p)}` : ''}<br>Wert ${j < jetzt ? 'damals ' : ''}${eur(p.v, 0)}</span></button>`).join('')}</div></section>`;
 }
 // Alle gezahlten Dividenden seit dem ersten Kauf, gemessen am Geld für alle Käufe
 function renditeGesamt() {
