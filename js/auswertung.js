@@ -45,7 +45,7 @@ function vergleichTeil(tg, G) {
     j
       ? 'Als hättest du dein Depot vor einem Jahr und alle Käufe seitdem in den Index gesteckt. Alles in Euro, mit Dividenden.'
       : 'Als hättest du an denselben Tagen dasselbe Geld in den Index gesteckt und genauso viel entnommen.'
-  }</p>${j ? '' : verkaufVergleich(tg, G)}</section>`;
+  }${S.netto ? ' Der Index zahlt dabei seine laufenden Steuern, die Steuer auf den Kursgewinn fehlt bei beiden.' : ''}</p>${j ? '' : verkaufVergleich(tg, G)}</section>`;
 }
 // Nur netto, unter dem Vergleich: Depot und Index heute verkauft, beide mit der Steuer auf ihren Gewinn
 function verkaufVergleich(tg, G) {

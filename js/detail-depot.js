@@ -83,7 +83,7 @@ Object.assign(FENSTER, {
               ['Ein Jahr', pz(q.jahr)],
             ])}</div>`,
         ).join('') +
-        `<p class="mu">Die Indizes stehen für die ETFs ${X.map((q) => esc(q.etf || q.n)).join(' und ')} in Euro, mit Fondskosten und wieder angelegten Dividenden, Stand ${X[0] ? dat(X[0].tag, 1) : ''}. Steuern auf ihren Kursgewinn sind nicht abgezogen, bei den Aktien in deinem Depot auch nicht.</p>` +
+        `<p class="mu">Die Indizes stehen für die ETFs ${X.map((q) => esc(q.etf || q.n)).join(' und ')} in Euro, mit Fondskosten und wieder angelegten Dividenden, Stand ${X[0] ? dat(X[0].tag, 1) : ''}. ${S.netto ? 'Abgezogen sind bei ihnen die Steuern auf Entnahmen und jeden Januar auf die Vorabpauschale. Die Steuer auf den Kursgewinn fehlt noch, bei den Aktien in deinem Depot auch.' : 'Steuern auf ihren Kursgewinn sind nicht abgezogen, bei den Aktien in deinem Depot auch nicht.'}</p>` +
         trHinweis('k', e.ohne),
     };
   },
@@ -99,7 +99,8 @@ Object.assign(FENSTER, {
           [
             ['Wert heute', eur(q.v, 0)],
             [verkaufSteuerWort(q), (q.steuer > 0 ? '− ' : q.steuer < 0 ? '+' : '') + eur(Math.abs(q.steuer), 0)],
-            ['Auszahlung nach Steuern', eur(q.v - q.steuer, 0), 'summe'],
+            q.offen > 0 && ['Schon sichere Dividenden netto', '+' + eur(q.offen, 0)],
+            ['Auszahlung nach Steuern', eur(q.v - q.steuer + (q.offen || 0), 0), 'summe'],
           ],
           [
             ['Gewinn', VE(q.ges), 'farbig'],
@@ -120,7 +121,7 @@ Object.assign(FENSTER, {
       inhalt:
         teil(ich) +
         X.map((q) => `<div>${zwischen(esc(q.n))}${teil(q)}</div>`).join('') +
-        `<p class="mu">Der Total Return misst den Gewinn an allem, was du je für Aktien ausgegeben hast, bei allen gleich.</p><p class="mu">So ist der Index versteuert: 30 % der Gewinne sind steuerfrei, wie bei jedem Aktien-ETF. Für jede Dividende und jeden Verkauf in deinem Depot werden auch dort Anteile verkauft und versteuert, bis nach Steuern derselbe Betrag herauskommt. Jeden Januar kommt die Steuer auf die Vorabpauschale dazu. Zusammen waren das vor dem Verkauf ${X.map((q) => `${eur(q.bisher, 0)} beim ${esc(q.n)}`).join(' und ')}. Der Pauschbetrag gilt auch dort jedes Jahr, in deinem Depot verbrauchen ihn zuerst die Dividenden.</p>` +
+        `<p class="mu">Der Total Return misst den Gewinn an allem, was du je für Aktien ausgegeben hast, bei allen gleich.${ich.offen > 0 ? ' ' + SICHER : ''}</p><p class="mu">So ist der Index versteuert: 30 % der Gewinne sind steuerfrei, wie bei jedem Aktien-ETF. Für jede Dividende und jeden Verkauf in deinem Depot werden auch dort Anteile verkauft und versteuert, bis nach Steuern derselbe Betrag herauskommt. Jeden Januar kommt die Steuer auf die Vorabpauschale dazu. Zusammen waren das vor dem Verkauf ${X.map((q) => `${eur(q.bisher, 0)} beim ${esc(q.n)}`).join(' und ')}. Der Pauschbetrag gilt auch dort jedes Jahr, in deinem Depot verbrauchen ihn zuerst die Dividenden.</p>` +
         (e.ohne.length ? `<p class="mu">Nicht dabei: ${e.ohne.map(esc).join(', ')}. Dort fehlt der Kaufkurs.</p>` : ''),
     };
   },

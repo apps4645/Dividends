@@ -99,6 +99,7 @@ function renditeTeil(id, imDepot) {
       ) + trHinweis('k', [], id);
   return `<section>${kopfBn('Total Return')}<div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button>${imDepot ? `<button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button>` : ''}</div>${teile}${probeTeil(id, G)}</section>`;
 }
+const SICHER = 'Schon sicher sind Dividenden, deren Ex-Tag vorbei ist und die erst noch gezahlt werden.';
 // Nur netto, unter dem Total Return: was bliebe, wenn heute alles verkauft würde, mit der Steuer auf den Kursgewinn
 function probeTeil(id, G) {
   const p = S.netto ? probeVerkauf(id, G) : null;
@@ -124,13 +125,14 @@ function probeTeil(id, G) {
       treiber(gewinnWort(kt.selbst, true), kt.selbst),
       ...kt.ab.map((a) => treiber(`Abspaltung ${esc(a.n)}`, a.kurs)),
       treiber(`Gezahlte Dividenden ${bnWort()}`, e.div),
+      p.offen > 0 && treiber(`Schon sichere Dividenden ${bnWort()}`, p.offen),
       Math.abs(e.st) >= 0.005 &&
         treiber(e.st < 0 ? 'Steuererstattung aus früheren Verkäufen' : 'Steuern auf frühere Verkäufe', -e.st),
       treiber(p.steuer <= -0.005 ? 'Steuererstattung durch diesen Verkauf' : 'Steuern auf diesen Verkauf', -p.steuer),
       ['Zusammen', VE(p.ges, 2), 'summe'],
     ],
     [['Gesamtrendite', VZ(p.pz)], paReihe(p.pa, [id])],
-  )}<p class="mu" style="margin-top:12px">${mit.length ? `Mitverkauft: ${mit.join(', ')}. ` : ''}${
+  )}<p class="mu" style="margin-top:12px">${mit.length ? `Mitverkauft: ${mit.join(', ')}. ` : ''}${p.offen > 0 ? SICHER + ' ' : ''}${
     p.gewinn < 0 && p.steuer > -0.005
       ? 'Bei einem Verlust fällt keine Steuer an. Er zählt gegen spätere Gewinne, das ist hier nicht eingerechnet.'
       : 'Berücksichtigt sind der restliche Pauschbetrag und die Verluste aus anderen Verkäufen.'

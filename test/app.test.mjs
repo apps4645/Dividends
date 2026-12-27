@@ -1780,3 +1780,43 @@ test('Vergleich nach Verkauf: der Index zahlt Vorabpauschale, Steuern auf Entnah
   // Verlust am Index: keine Steuer, und mehr entnehmen, als da ist, geht nicht
   assert.equal(x("indexVerkauf(INDEX[0],[[TAG('2025-03-03'),-100],[TAG('2026-05-06'),500]])"), null);
 });
+
+test('Vergleich mit dem Index: netto zahlt auch der Index laufende Steuern, brutto nicht', () => {
+  const x = mitDepot('2026-08-01'),
+    d = structuredClone(DATEN);
+  d.vgl = [{ Index: 'Testindex', ETF: 'Test-ETF', Kurse: '2024-12-30: 100\n2025-12-31: 120\n2026-07-31: 150' }];
+  x(
+    `uebernimm(${JSON.stringify(d)});E.frei=0;K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-02',art:'k'}];WERTE.DE1.z=[]`,
+  );
+  const v = () => x("(()=>{const q=vergleich(['DE1'])[0];return {v:q.v,ges:q.ges,jahr:q.jahr}})()");
+  const brutto = v();
+  nah(
+    brutto.v,
+    4500 * (100 / x("standAm(INDEX[0].l,TAG('2025-01-02'))")) -
+      (800 * 150) / x("standAm(INDEX[0].l,TAG('2026-03-02'))"),
+  );
+  x('S.netto=true');
+  const netto = v(),
+    q = x("indexVerkauf(INDEX[0],fluss(['DE1'],grundlage()))");
+  nah(netto.v, q.v);
+  assert.ok(q.bisher > 0 && netto.v < brutto.v - 1 && netto.jahr < brutto.jahr);
+  // ohne steuerpflichtigen Ertrag kein Unterschied
+  x('E.frei=1e6');
+  nah(v().v, brutto.v);
+});
+
+test('Gedachter Verkauf: Dividenden mit vergangenem Ex-Tag zählen mit, auch wenn sie erst noch kommen', () => {
+  const x = mitDepot('2026-08-01');
+  x("S.netto=true;E.frei=0;WERTE.DE1.z=[['2026-07-30','2026-08-20',1,'','€'],['2026-08-10','2026-08-25',9,'','€']]");
+  const p = x("probeVerkauf('DE1')"),
+    netto = 100 * 0.73625;
+  nah(p.offen, netto);
+  nah(p.ges, 2000 - p.steuer + netto);
+  x("S.wert='DE1'");
+  assert.match(x('V.wert(alle())'), /Schon sichere Dividenden netto.*\+73,6.*Schon sicher sind Dividenden/s);
+  // steht der letzte Kurs noch vor dem Ex-Tag, steckt die Dividende im Kurs
+  x("WERTE.DE1.tag='2026-07-29'");
+  nah(x("probeVerkauf('DE1')").offen, 0);
+  // beim Total Return seit Kauf zählen weiter nur gezahlte
+  nah(x("ertrag('DE1','k').div"), 0);
+});

@@ -2,6 +2,7 @@
 // Vergleich des Depots mit Indizes: dasselbe Geld an denselben Tagen, auf Wunsch heute verkauft und versteuert.
 
 // Dasselbe Geld an denselben Tagen in einen Index gesteckt und genauso entnommen: was wäre er heute wert?
+// Netto zahlt der Index wie das Depot seine laufenden Steuern: auf Entnahmen und auf die Vorabpauschale. Die Steuer auf den restlichen Kursgewinn fehlt bei beiden.
 function vergleich(l, G = grundlage()) {
   const F = fluss(l, G);
   if (!F.length) return [];
@@ -18,13 +19,13 @@ function vergleich(l, G = grundlage()) {
       tag = TAGNAME(bis),
       // heutiger Wert, wenn alle Beträge stattdessen in den Index geflossen wären, null ohne Kurse
       endwert = (l) => {
+        if (S.netto) return indexVerkauf(x, l)?.v ?? null;
         const st = l.map(([t]) => standAm(x.l, t));
         return st.includes(null) ? null : l.reduce((a, [, b], i) => a - (b * jetzt) / st[i], 0);
       },
       v = endwert(F),
       // ein Jahr zurück ab dem letzten Kurs, damit auch bei veralteten Kursen ein ganzes Jahr verglichen wird
-      jahr = [[TAG(vorEinemJahr(tag)), -J.start], ...FJ],
-      vJahr = J.ein > 0 ? endwert(jahr) : null;
+      jahr = [[TAG(vorEinemJahr(tag)), -J.start], ...FJ];
     if (v === null) return null;
     return {
       n: x.n,
@@ -33,7 +34,11 @@ function vergleich(l, G = grundlage()) {
       v,
       ges: v + raus(F),
       pa: zuKurz(l) ? null : zinsfuss([...F, [TAG(heute), v]]),
-      jahr: vJahr === null ? null : (vJahr + raus(jahr)) / J.ein,
+      // erst rechnen, wenn es gebraucht wird
+      get jahr() {
+        const e = J.ein > 0 ? endwert(jahr) : null;
+        return e === null ? null : (e + raus(jahr)) / J.ein;
+      },
     };
   }).filter(Boolean);
 }
@@ -154,7 +159,7 @@ function indexVerkauf(x, F) {
   return { v: s * jetzt, steuer, bisher };
 }
 // Depot und Indizes, heute verkauft und versteuert. tg ist ertraege('g'), G die Grundlage mit Netto.
-// Je Eintrag: v Wert vor dem Verkauf, steuer beim Verkauf, bisher Steuern davor (nur Index), ges Gewinn, pz Gesamtrendite, pa Rendite pro Jahr
+// Je Eintrag: v Wert vor dem Verkauf, offen schon sichere Dividenden (nur Depot), steuer beim Verkauf, bisher Steuern davor (nur Index), ges Gewinn, pz Gesamtrendite, pa Rendite pro Jahr
 function nachVerkauf(tg, G) {
   const l = tg.l.map((e) => e.id),
     da = mitAbspaltungen(l).filter((i) => bestand(i) > 0);
@@ -162,14 +167,14 @@ function nachVerkauf(tg, G) {
   const F = fluss(l, G),
     raus = F.reduce((a, f) => a + f[1], 0),
     eintrag = (n, q) => {
-      const rest = q.v - q.steuer,
+      const rest = q.v - q.steuer + (q.offen || 0),
         ges = rest + raus;
       return { n, ...q, ges, pz: ges / tg.ein, pa: zuKurz(l) ? null : zinsfuss([...F, [TAG(heute), rest]]) };
     },
     X = INDEX.map((x) => [x, indexVerkauf(x, F)]).filter((q) => q[1]);
   if (!X.length) return [];
   return [
-    { ...eintrag('Dein Depot', { v: tg.v, steuer: probeSteuer(da, G).steuer }), ich: 1 },
+    { ...eintrag('Dein Depot', { v: tg.v, steuer: probeSteuer(da, G).steuer, offen: zugesagt(l, G) }), ich: 1 },
     ...X.map(([x, q]) => eintrag(x.n, q)),
   ];
 }

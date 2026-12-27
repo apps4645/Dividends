@@ -281,6 +281,10 @@ function probeSteuer(da, G) {
     mehr = (q) => sum(danach, q) - sum(vorher, q);
   return { steuer: mehr('steuer'), gewinn: mehr('gewinn') };
 }
+// Dividenden, die dir schon sicher sind: Das Geld kommt erst noch, der Kurs ist aber schon um sie gefallen.
+// Ist der letzte Kurs älter als der Ex-Tag, steckt die Dividende noch in ihm und zählt nicht extra.
+const zugesagt = (l, G) =>
+  sum(G.A.filter((z) => l.includes(z.id) && z.ex <= (holeWert(z.id).tag || heute) && z.st !== 'paid'));
 // Gedachter Verkauf: alle Stücke dieser Aktie und ihrer Abspaltungen gehen heute zum letzten Kurs weg.
 // Die Steuer ist das, was über alle Verkäufe dazukommt. So zählen der restliche Pauschbetrag und die Verluste wie bei einem echten Verkauf.
 // Gibt null zurück, wenn nichts mehr da ist oder Kaufkurs oder Kurs fehlen.
@@ -289,16 +293,18 @@ function probeVerkauf(id, G = grundlage()) {
     e = ertrag(id, 'k', G);
   if (!e || !da.length || da.some((i) => !(holeWert(i).kurs > 0))) return null;
   const { steuer, gewinn } = probeSteuer(da, G),
-    ges = e.ges - steuer;
+    offen = zugesagt(mitAbspaltungen([id]), G),
+    ges = e.ges - steuer + offen;
   return {
     e,
     da,
     erloes: e.v,
     steuer,
+    offen,
     gewinn,
     ges,
     pz: ges / e.ein,
-    pa: zuKurz([id]) ? null : zinsfuss([...fluss([id], G), [TAG(heute), e.v - steuer]]),
+    pa: zuKurz([id]) ? null : zinsfuss([...fluss([id], G), [TAG(heute), e.v - steuer + offen]]),
   };
 }
 // Kurs in Euro an einem früheren Tag, geschätzt zwischen den bekannten Punkten: Jahresendkurse, eigene Käufe und Verkäufe, letzter Kurs.
