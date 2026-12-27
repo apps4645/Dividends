@@ -401,7 +401,7 @@ const quoteWort = (q) => (q === Infinity ? 'Verlust' : PZ(q, 0));
 function quotenSaeulen(l) {
   const mx = Math.min(2, Math.max(1.1, ...l.map((p) => p.aus))),
     hoch = (q) => (Math.min(q, mx) / mx) * 120;
-  return `<div class="quoten">${l
+  return `<div class="quoten" style="min-height:140px">${l
     .map(
       (p) =>
         `<div><b>${quoteWort(p.aus)}</b><i${p.j > DIESES ? ' class="ges"' : ''} style="height:${hoch(p.aus).toFixed(1)}px;background-color:var(${p.aus > 1 ? '--ann' : '--akz'})"></i></div>`,
