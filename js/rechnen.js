@@ -273,6 +273,29 @@ function ertrag(id, art, G = grundlage()) {
     ges = kurs + div - st;
   return { id, w, v: p.v, start, zukauf, ein, erloes, kurs, div, st, ges, pz: ges / ein, gesch: !!s0 && !w.alt };
 }
+// Gedachter Verkauf: alle Stücke dieser Aktie und ihrer Abspaltungen gehen heute zum letzten Kurs weg. K bleibt, wie es ist.
+// Die Steuer ist das, was über alle Verkäufe dazukommt. So zählen der restliche Pauschbetrag und die Verluste wie bei einem echten Verkauf.
+// Gibt null zurück, wenn nichts mehr da ist oder Kaufkurs oder Kurs fehlen.
+function probeVerkauf(id, G = grundlage()) {
+  const da = mitAbspaltungen([id]).filter((i) => bestand(i) > 0),
+    e = ertrag(id, 'k', G);
+  if (!e || !da.length || da.some((i) => !(holeWert(i).kurs > 0))) return null;
+  const weg = da.map((i) => ({ id: `probe-${i}`, w: i, s: bestand(i), k: holeWert(i).kurs, g: 0, d: heute, art: 'v' })),
+    vorher = sum(verkaufSteuern(G.A), 'steuer'),
+    danach = mitK([...K, ...weg], () => verkaufSteuern(alle())),
+    steuer = sum(danach, 'steuer') - vorher,
+    ges = e.ges - steuer;
+  return {
+    da,
+    erloes: e.v,
+    steuer,
+    // Gewinn, wie ihn die Bank rechnet
+    gewinn: sum(danach.slice(-weg.length), 'gewinn'),
+    ges,
+    pz: ges / e.ein,
+    pa: zuKurz([id]) ? null : zinsfuss([...fluss([id], G), [TAG(heute), e.v - steuer]]),
+  };
+}
 // Kurs in Euro an einem früheren Tag, geschätzt zwischen den bekannten Punkten: Jahresendkurse, eigene Käufe und Verkäufe, letzter Kurs.
 // 0, wenn der Tag mehr als einen Monat vor dem ersten oder nach dem letzten Punkt liegt.
 function kursUm(id, tag) {

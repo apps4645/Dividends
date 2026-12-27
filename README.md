@@ -56,6 +56,11 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 - `einmessen` misst vor jedem Zeichnen das Fenster, `LAGE` enthält das Ergebnis. Das Menü steht auf dem Handy unten, auf dem Tablet oben und auf dem Desktop ab 1.120 Pixeln an der Seite.
 - Abschnitte ohne die Klasse `ganz` verteilt `verteilen` auf die Spalten. Bilder fragen ihre Breite mit `bildBreite` ab, damit die Schrift gleich groß bleibt.
 
+## Gedachter Verkauf auf der Aktienseite
+
+- Bei „Netto“ steht unter dem Total Return, was bliebe, wenn heute alle Stücke zum letzten Kurs verkauft würden. `probeVerkauf` rechnet mit derselben Steuer wie echte Verkäufe und das Umschichten: zuerst gekaufte Stücke zuerst, restlicher Pauschbetrag, Verlusttöpfe.
+- An den Transaktionen, dem Total Return darüber und an Airtable ändert das nichts.
+
 ## Gerätesperre
 
 - Schalter in den Einstellungen unter „App“, Standard ist aus. Er gilt nur auf dem Gerät: Der Eintrag `dividenden-sperre` enthält die Kennung des Schlüssels und geht nie an Airtable.

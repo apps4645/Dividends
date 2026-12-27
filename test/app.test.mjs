@@ -253,6 +253,73 @@ test('Verkaufssteuer: zuerst gekauft gilt zuerst verkauft, Verluste zählen gege
   nah(x('verkaufSteuern(alle())[2].steuer'), -500 * 0.26375);
 });
 
+test('Gedachter Verkauf: Steuer auf den Kursgewinn geht von der Rendite ab, das Depot bleibt gleich', () => {
+  const x = mitDepot('2026-08-01');
+  x('S.netto=true');
+  const k = x("ertrag('DE1','k')"),
+    vorher = x('JSON.stringify(K)');
+  let p = x("probeVerkauf('DE1')");
+  // 100 Stück zu 50 Euro, gekauft für 3.000 plus 10 Gebühr. Den Pauschbetrag hat die Dividende im Mai schon verbraucht.
+  nah(p.erloes, 5000);
+  nah(p.gewinn, 1990);
+  nah(p.steuer, 1990 * 0.26375);
+  nah(p.ges, 2000 + 1736.25 - 1990 * 0.26375);
+  nah(p.pz * 3000, p.ges);
+  // Zins pro Jahr: mit ihm verzinst heben sich Kauf, Dividende und Auszahlung auf
+  const t = (tag) => x(`TAG('${tag}')`),
+    ab = (tag) => (1 + p.pa) ** (-(t(tag) - t('2025-01-01')) / 365);
+  nah(-3000 + 1736.25 * ab('2026-05-06') + (5000 - p.steuer) * ab('2026-08-01'), 0);
+  assert.ok(p.pa < x("proJahr(['DE1'])"));
+  // die bisherige Rechnung und die Käufe bleiben unberührt
+  assert.deepEqual(x("ertrag('DE1','k')"), k);
+  assert.equal(x('JSON.stringify(K)'), vorher);
+  // dieselbe Steuer wie beim Umschichten
+  nah(p.steuer, x("planRechnung({geld:0,l:[{id:'p',w:'DE1',s:100,art:'v'}]}).steuer"));
+  // vom Pauschbetrag zählt, was die 2.600 Euro Dividenden des Jahres übrig lassen
+  x('E.frei=3000');
+  nah(x("probeVerkauf('DE1').steuer"), 1590 * 0.26375);
+  x('E.frei=1000');
+  // ein früherer Verlust im selben Jahr mindert die Steuer
+  x(
+    "K.push({id:'l1',w:'GB3',s:100,k:15,g:0,d:'2025-02-01',art:'k'},{id:'l2',w:'GB3',s:200,k:4,g:0,d:'2026-07-01',art:'v'})",
+  );
+  nah(x("probeVerkauf('DE1').steuer"), 990 * 0.26375);
+});
+
+test('Gedachter Verkauf steht nur netto und nur bei Aktien im Depot auf der Seite', () => {
+  const x = mitDepot('2026-08-01'),
+    seite = (id) => x(`S.wert='${id}';V.wert(alle())`),
+    da = /Wenn du heute alles verkaufst/;
+  x('S.netto=false');
+  assert.doesNotMatch(seite('DE1'), da);
+  x('S.netto=true');
+  assert.match(
+    seite('DE1'),
+    /Total Return.*Zusammen.*Gesamtrendite.*Wenn du heute alles verkaufst.*Verkaufswert.*5\.000,00.*Steuern auf den Verkauf.*− 524,86.*Auszahlung.*4\.475,14.*Zusammen.*Gesamtrendite.*Rendite pro Jahr/s,
+  );
+  // Kaufkurs fehlt
+  assert.doesNotMatch(seite('XX2'), da);
+  // Verlust: keine Steuer
+  x('K[0].k=80');
+  assert.match(seite('DE1'), /Steuern auf den Verkauf<\/span><span>0,00.*Bei einem Verlust fällt keine Steuer an/s);
+  // Kurs fehlt oder alles verkauft
+  x('K[0].k=30;WERTE.DE1.kurs=0');
+  assert.equal(x("probeVerkauf('DE1')"), null);
+  x("WERTE.DE1.kurs=50;K.push({id:'v',w:'DE1',s:100,k:40,g:0,d:'2026-06-01',art:'v'})");
+  assert.doesNotMatch(seite('DE1'), da);
+});
+
+test('Gedachter Verkauf nimmt noch vorhandene Abspaltungen mit', () => {
+  const x = mitDepot('2026-08-01');
+  x(
+    "WERTE.GB3.von='DE1';WERTE.GB3.z=[];K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'},{id:'c',w:'GB3',s:50,k:0,g:0,d:'2025-06-01',art:'k'}];S.netto=true;S.wert='DE1'",
+  );
+  // 2.000 Gewinn der Aktie und 250 aus der Abspaltung
+  nah(x("probeVerkauf('DE1').erloes"), 5250);
+  nah(x("probeVerkauf('DE1').steuer"), 2250 * 0.26375);
+  assert.match(x('V.wert(alle())'), /Mitverkauft: Probe plc\./);
+});
+
 test('Vergleich mit dem Index: gleiche Einzahlungen und Entnahmen', () => {
   const x = app('2026-08-01'),
     d = structuredClone(DATEN);
