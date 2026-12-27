@@ -1,0 +1,268 @@
+'use strict';
+// Umschichten ausprobieren: gedachte Verkäufe, Käufe und neues Geld. Liegt nur auf dem Gerät und berührt weder K noch Airtable.
+
+// l enthält Schritte in der Form einer Transaktion, aber ohne Kurs. Der kommt beim Rechnen frisch dazu.
+let PLAN = { geld: 0, l: [] };
+const NEUER = '+';
+// Rechnet f mit anderen Transaktionen und stellt die echten danach in jedem Fall wieder her
+const mitK = (neu, f) => {
+  const echt = K;
+  K = neu;
+  try {
+    return f();
+  } finally {
+    K = echt;
+  }
+};
+const planName = (x) => x.name || holeWert(x.w)?.n || 'Unbekannt';
+const planKurs = (x) => (x.name ? x.kurs : holeWert(x.w)?.kurs) || 0;
+const alsTrade = (x) => ({ ...x, k: planKurs(x), g: 0, d: heute });
+// Schritte, die mit dem echten Bestand aufgehen. Hat sich das Depot geändert, kann ein alter Verkauf zu groß sein.
+function planSchritte(l) {
+  const gut = [],
+    schlecht = [];
+  for (const x of [...l].sort((a, b) => (a.art === 'v' ? 1 : 0) - (b.art === 'v' ? 1 : 0))) {
+    const passt = planKurs(x) > 0 && !(x.art === 'v' && zuVielVerkauft([...K, ...gut, alsTrade(x)], x.w));
+    (passt ? gut : schlecht).push(passt ? alsTrade(x) : x);
+  }
+  return { gut, schlecht };
+}
+// Bestand und Dividende eines vollen Jahres: Jede Position gilt als schon immer gehalten, damit vorher und nachher vergleichbar sind
+function planBild(nj) {
+  const P = aktiv().map((id) => ({ ...pos(id), id, n: holeWert(id).n })),
+    voll = P.map((p) => {
+      const k = K.find((x) => x.w === p.id && x.name);
+      return { ...k, id: p.id, w: p.id, s: p.s, k: p.w.kurs, g: 0, d: '1900-01-01', art: 'k' };
+    }),
+    L = mitK(voll, () => imJahr(alle(), nj));
+  for (const p of P) {
+    const Z = L.filter((z) => z.id === p.id);
+    p.brutto = sum(Z, 'brutto');
+    p.netto = sum(Z, 'netto');
+  }
+  return { P, wert: sum(P, 'v'), brutto: sum(P, 'brutto'), netto: sum(P, 'netto') };
+}
+function planRechnung(plan = PLAN) {
+  const nj = naechstesJahr(),
+    { gut, schlecht } = planSchritte(plan.l),
+    danach = [...K, ...gut],
+    steuern = (l) => mitK(l, () => sum(verkaufSteuern(alle()), 'steuer')),
+    betrag = (art) => gut.filter((x) => x.art === art).reduce((a, x) => a + x.s * x.k, 0),
+    erloes = betrag('v'),
+    kaeufe = betrag('k'),
+    steuer = erloes ? steuern(danach) - steuern(K) : 0;
+  return {
+    nj,
+    gut,
+    schlecht,
+    erloes,
+    kaeufe,
+    steuer,
+    rest: plan.geld + erloes - steuer - kaeufe,
+    vor: planBild(nj),
+    nach: mitK(danach, () => planBild(nj)),
+  };
+}
+
+// ---- Ansicht ----
+const planZeile = (x, falsch) =>
+  `<button class="zeile wahl" data-a="pedit" data-v="${esc(x.id)}"><span>${x.art === 'v' ? 'Verkauf' : 'Kauf'} ${esc(planName(x))}<br><span class="mu">${falsch ? 'passt nicht mehr zu deinem Bestand und zählt nicht mit' : `${stk(x)} zu ${eur(x.k)}`}</span></span><b>${falsch ? '–' : VE(x.art === 'v' ? x.s * x.k : -x.s * x.k)}</b></button>`;
+// Tabelle „heute, danach“
+const vorNach = (l) =>
+  `<div class="vn"><span></span><span class="mu">heute</span><span class="mu">danach</span>${l.map(([n, a, b]) => `<span>${n}</span><span>${a}</span><b>${b}</b>`).join('')}</div>`;
+function planErgebnis(R) {
+  const feld = bnWort(),
+    { vor, nach, nj } = R,
+    mehr = nach[feld] - vor[feld],
+    anteil = (B, f) => {
+      const top = [...B.P].sort((a, b) => b[f] - a[f])[0];
+      return top && sum(B.P, f) > 0 ? `${PZ(top[f] / sum(B.P, f), 0)}<br><small>${esc(top.n)}</small>` : '–';
+    },
+    ren = (B) => (B.wert ? PZ(B[feld] / B.wert) : '–'),
+    nettoMehr = nach.netto - vor.netto;
+  // nur ohne neues Geld eine faire Rechnung, sonst käme das Mehr auch aus dem frischen Geld
+  const zurueck =
+    !PLAN.geld && R.steuer >= 1 && nettoMehr >= 1
+      ? `<p class="mu" style="margin-top:12px">Die ${eur(R.steuer, 0)} Steuern holt die höhere Netto-Dividende in etwa ${de(R.steuer / nettoMehr, 1)} Jahren wieder herein, Kursänderungen nicht gerechnet.</p>`
+      : '';
+  return `<section>${kopfBn('Das ändert sich')}<div class="gross">${Math.abs(mehr) < 0.5 ? '0\u00a0€' : VE(mehr)}</div><p>Dividende im Jahr, ${feld}, gerechnet mit dem ganzen Jahr ${nj}.</p>
+  ${vorNach([
+    [`Dividende ${nj}`, eur(vor[feld], 0), eur(nach[feld], 0)],
+    ['pro Monat', eur(vor[feld] / 12, 0), eur(nach[feld] / 12, 0)],
+    ['Dividenden&shy;rendite', ren(vor), ren(nach)],
+    ['Depotwert', eur(vor.wert, 0), eur(nach.wert, 0)],
+    ['Werte im Depot', vor.P.length, nach.P.length],
+    ['Größte Position', anteil(vor, 'v'), anteil(nach, 'v')],
+    ['Größter Zahler', anteil(vor, feld), anteil(nach, feld)],
+  ])}${zurueck}</section>`;
+}
+function planVerteilung(R) {
+  const f = S.pv === 'd' ? bnWort() : 'v',
+    gv = sum(R.vor.P, f) || 1,
+    gn = sum(R.nach.P, f) || 1,
+    alt = new Map(R.vor.P.map((p) => [p.id, p])),
+    weg = R.vor.P.filter((p) => !R.nach.P.some((q) => q.id === p.id)).map((p) => ({ ...p, [f]: 0 })),
+    l = [...R.nach.P, ...weg].filter((p) => p[f] > 0 || alt.get(p.id)?.[f] > 0).sort((a, b) => b[f] - a[f]),
+    mx = Math.max(0.0001, ...l.map((p) => p[f] / gn));
+  return `<section><h2>Verteilung danach</h2>${wahl(
+    'pv',
+    'Verteilung nach',
+    S.pv === 'd' ? 'd' : 'w',
+    [
+      ['w', 'Depotwert'],
+      ['d', `Dividende ${bnWort()}`],
+    ],
+    'margin:8px 0 12px',
+  )}${l
+    .map((p) => {
+      const a = alt.get(p.id)?.[f] || 0,
+        gleich = Math.abs(a - p[f]) < 0.5,
+        vorher = a ? `${eur(a, 0)}, ${PZ(a / gv)}` : 'nicht im Depot';
+      return `<div class="bz"><span>${esc(p.n)}<small>${gleich ? `unverändert ${eur(a, 0)}, heute ${PZ(a / gv)}` : `heute ${vorher}<br>danach ${eur(p[f], 0)}`}</small></span><b>${PZ(p[f] / gn)}</b><i style="width:${(p[f] / gn / mx) * 100}%${WERTE[p.id] ? fb(p.id) : ''}"></i></div>`;
+    })
+    .join('')}</section>`;
+}
+V.plan = () => {
+  const R = planRechnung(),
+    leerer = !PLAN.l.length && !PLAN.geld;
+  return `<section class="ganz"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><h1 style="margin-top:14px">Umschichten ausprobieren</h1><p style="margin-top:8px">Nur zum Durchspielen: Dein Depot und Airtable bleiben unverändert.</p>
+  <div class="drei-knopf"><button class="b" data-a="pgeld">Neues Geld</button><button class="b" data-a="pneu" data-v="v">Verkauf</button><button class="b" data-a="pneu" data-v="k">Kauf</button></div></section>
+  ${
+    leerer
+      ? '<section class="ganz"><p class="mu">Trag ein, wie viel Geld du neu anlegen oder welche Aktie du verkaufen willst. Danach wählst du, was du dafür kaufst.</p></section>'
+      : `<section><h2>Deine Schritte</h2>${PLAN.geld ? `<button class="zeile wahl" data-a="pgeld"><span>Neues Geld</span><b>${VE(PLAN.geld)}</b></button>` : ''}${[
+          'v',
+          'k',
+        ]
+          .map((art) =>
+            R.gut
+              .filter((x) => x.art === art)
+              .map((x) => planZeile(x))
+              .join(''),
+          )
+          .join('')}${R.schlecht.map((x) => planZeile(x, 1)).join('')}
+  ${bloecke([
+    PLAN.geld > 0 && ['Neues Geld', eur(PLAN.geld, 0)],
+    R.erloes > 0 && ['Erlös aus Verkäufen', eur(R.erloes, 0)],
+    Math.abs(R.steuer) >= 0.5 && ['Steuern auf Verkäufe', VE(-R.steuer), 'farbig'],
+    R.kaeufe > 0 && ['Käufe', VE(-R.kaeufe)],
+    [R.rest < -0.5 ? 'Es fehlen' : 'Noch übrig', eur(Math.abs(R.rest) < 0.5 ? 0 : Math.abs(R.rest), 0), 'summe'],
+  ])}<button class="b" data-a="pleer" style="margin-top:12px">Alles zurücksetzen</button></section>
+  ${R.gut.length ? planErgebnis(R) + planVerteilung(R) : ''}
+  <section class="ganz"><p class="mu">${kursText()}. Dividenden für ${R.nj} sind zum Teil geschätzt.</p></section>`
+  }`;
+};
+
+// ---- Eingabe ----
+let PF = null;
+// „10.000“ meint bei Geld und Stück zehntausend
+const planGeld = () => {
+  $('#d').innerHTML =
+    `<form id="pf"><h1 style="font-size:26px">Neues Geld</h1><label class="f">Betrag in €<input id="pb" inputmode="decimal" value="${PLAN.geld ? feldzahl(PLAN.geld) : ''}"></label><p id="pm" role="alert" style="font-weight:600"></p><button class="b v" style="height:52px">Übernehmen</button><button type="button" class="b" data-a="zu">Abbrechen</button></form>`;
+  PF = { art: 'g' };
+  if (!$('#d').open) $('#d').showModal();
+};
+const feldzahl = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
+// Aktien zur Auswahl: verkaufen lässt sich nur, was da ist, kaufen alles mit Kurs
+const planAuswahl = (art) =>
+  (art === 'v' ? aktiv() : Object.keys(WERTE))
+    .filter((id) => holeWert(id).kurs > 0)
+    .sort((a, b) => holeWert(a).n.localeCompare(holeWert(b).n));
+// Der Plan mit dem Schritt aus dem offenen Fenster
+const planMit = (x) => ({ geld: PLAN.geld, l: [...PLAN.l.filter((y) => y.id !== PF.id), ...(x ? [x] : [])] });
+const planBestand = (w) => mitK([...K, ...planSchritte(planMit().l).gut], () => bestand(w));
+function planSchritt(x, art) {
+  PF = x ? { ...x } : { id: 'p' + Date.now().toString(36), neu: 1, art, w: '', s: '' };
+  const verkauf = PF.art === 'v',
+    l = planAuswahl(PF.art);
+  $('#d').innerHTML = `<form id="pf"><h1 style="font-size:26px">${verkauf ? 'Verkauf' : 'Kauf'} ausprobieren</h1>
+  <label class="f">Aktie<select id="pw">${l.map((id) => `<option value="${esc(id)}">${esc(holeWert(id).n)}</option>`).join('')}${verkauf ? '' : `<option value="${NEUER}">Andere Aktie</option>`}</select></label>
+  <div id="po" style="display:contents"></div>
+  <label class="f h">Stück<input id="ps" inputmode="decimal" value="${PF.s ? feldzahl(PF.s) : ''}"></label><label class="f h">Betrag in €<input id="pb" inputmode="decimal"></label>
+  <button type="button" class="b" data-a="pviel" id="pv"></button>
+  <div class="erg" id="pe"></div><p id="pm" role="alert" style="font-weight:600"></p>
+  <button class="b v" style="height:52px">Übernehmen</button><button type="button" class="b" data-a="zu">Abbrechen</button>${PF.neu ? '' : '<button type="button" class="b" data-a="pdel">Schritt löschen</button>'}</form>`;
+  $('#pw').value = PF.name ? NEUER : PF.w;
+  if (!$('#pw').value) $('#pw').selectedIndex = 0;
+  planFeld('ps');
+  if (!$('#d').open) $('#d').showModal();
+}
+// Liest das Fenster aus
+function planLies() {
+  const anders = $('#pw').value === NEUER,
+    x = { id: PF.id, art: PF.art, w: $('#pw').value, s: zahl($('#ps').value) };
+  return anders
+    ? {
+        ...x,
+        w: 'neu' + PF.id,
+        name: $('#pn').value.trim() || 'Andere Aktie',
+        kurs: num($('#pk').value),
+        dps: num($('#pd').value),
+        mon: [6],
+      }
+    : x;
+}
+// was: das Feld, in dem gerade getippt wurde. Stück und Betrag rechnen sich gegenseitig aus.
+function planFeld(was) {
+  if (PF.art === 'g') return;
+  const anders = $('#pw').value === NEUER,
+    po = $('#po');
+  if (anders && !po.innerHTML)
+    po.innerHTML = `<label class="f" style="grid-column:1/-1">Name<input id="pn" maxlength="60" value="${esc(PF.name || '')}"></label><label class="f h">Kurs, €<input id="pk" inputmode="decimal" value="${PF.kurs ? feldzahl(PF.kurs) : ''}"></label><label class="f h">Dividende im Jahr, €<input id="pd" inputmode="decimal" value="${PF.dps ? String(PF.dps).replace('.', ',') : ''}"></label>`;
+  if (!anders) po.innerHTML = '';
+  let x = planLies();
+  const kurs = planKurs(x);
+  // bei einem Betrag nur ganze Stücke, so wie an der Börse
+  if (was === 'pb') $('#ps').value = kurs ? Math.floor(zahl($('#pb').value) / kurs + 1e-9) || '' : '';
+  else $('#pb').value = x.s && kurs ? feldzahl(x.s * kurs) : '';
+  x = planLies();
+  const verkauf = x.art === 'v',
+    da = verkauf ? planBestand(x.w) : 0,
+    ohne = planRechnung(planMit()),
+    knopf = $('#pv');
+  const viel = verkauf ? da : kurs ? Math.max(0, Math.floor(ohne.rest / kurs)) : 0;
+  knopf.hidden = !(viel > 0);
+  knopf.dataset.v = viel;
+  knopf.textContent = verkauf ? `Alle ${stk({ s: viel })}` : `Rest anlegen, ${stk({ s: viel })}`;
+  const zuviel = verkauf && x.s > da + 1e-9;
+  $('#pm').textContent = '';
+  if (!(x.s > 0) || !kurs || zuviel) {
+    $('#pe').innerHTML = zuviel
+      ? `Du hast nur<b>${stk({ s: da })}</b>`
+      : `Kurs<b>${kurs ? eur(kurs) : 'fehlt'}</b>${verkauf ? `${stk({ s: da })} im Depot` : `${eur(Math.max(0, ohne.rest), 0)} noch frei`}`;
+    return;
+  }
+  const mit = planRechnung(planMit(x)),
+    feld = bnWort(),
+    d = mit.nach[feld] - ohne.nach[feld],
+    st = mit.steuer - ohne.steuer;
+  $('#pe').innerHTML =
+    `Dividende ${mit.nj}, ${feld}<b>${VE(d)} im Jahr</b>${verkauf ? `${eur(x.s * kurs, 0)} Erlös${Math.abs(st) >= 0.5 ? `, ${st > 0 ? 'davon' : 'dazu'} ${eur(Math.abs(st), 0)} Steuern${st > 0 ? '' : ' zurück'}` : ', keine Steuern'}` : `${eur(x.s * kurs, 0)} Einsatz, ${PZ(d / (x.s * kurs))} Dividendenrendite`}`;
+}
+function planSpeichern(e) {
+  e.preventDefault();
+  if (PF.art === 'g') PLAN = { ...PLAN, geld: Math.max(0, zahl($('#pb').value)) };
+  else {
+    const x = planLies(),
+      f = $('#pm');
+    if (!(planKurs(x) > 0)) return (f.textContent = 'Bitte einen Kurs über 0 eintragen.');
+    if (!(x.s > 0)) return (f.textContent = 'Bitte Stückzahl oder Betrag eintragen, mindestens für eine Aktie.');
+    if (x.art === 'v' && x.s > planBestand(x.w) + 1e-9)
+      return (f.textContent = `Du hast nur ${stk({ s: planBestand(x.w) })}.`);
+    PLAN = planMit(x);
+  }
+  $('#d').close();
+  planMerke();
+}
+const planMerke = () => {
+  if (bereit) merke();
+  zeig();
+};
+// Beim Start zurücklesen, was auf dem Gerät liegt
+const planLaden = (d) => {
+  if (!d || !Array.isArray(d.l)) return;
+  PLAN = {
+    geld: d.geld > 0 ? +d.geld : 0,
+    l: d.l.filter((x) => x && x.id && x.w && x.s > 0 && (x.art === 'k' || x.art === 'v')),
+  };
+};

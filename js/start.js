@@ -117,6 +117,34 @@ const AK = {
     $('#d').close();
     if (S.tab === 'wert' && !ids().includes(S.wert)) S.tab = 'depot';
   },
+  pgeld: () => {
+    planGeld();
+    return 1;
+  },
+  pneu: (v) => {
+    planSchritt(null, v);
+    return 1;
+  },
+  pedit: (v) => {
+    planSchritt(PLAN.l.find((x) => x.id === v));
+    return 1;
+  },
+  pviel: (v) => {
+    $('#ps').value = feldzahl(+v);
+    planFeld('ps');
+    return 1;
+  },
+  pdel: () => {
+    PLAN = planMit();
+    $('#d').close();
+    planMerke();
+    return 1;
+  },
+  pleer: () => {
+    PLAN = { geld: 0, l: [] };
+    planMerke();
+    return 1;
+  },
   gelesen: () => {
     VERLOREN = [];
     if (bereit) merke();
@@ -128,7 +156,7 @@ const AK = {
   },
 };
 // Schalter, die nur eine Auswahl merken
-for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug'])
+for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug', 'pv'])
   AK[k] = (v) => {
     S[k] = v;
   };
@@ -148,11 +176,13 @@ document.addEventListener('change', (e) => {
     if (bereit) merke();
   }
 });
-$('#d').addEventListener('input', () => {
+$('#d').addEventListener('input', (e) => {
   if ($('#kf')) feld();
+  if ($('#pf')) planFeld(e.target.id);
 });
 $('#d').addEventListener('submit', (e) => {
   if (e.target.id === 'kf') return speichern(e);
+  if (e.target.id === 'pf') return planSpeichern(e);
   e.preventDefault();
   E.frei = Math.max(0, num($('#efr').value));
   E.ki = $('#eka').checked ? +$('#eki').value : 0;

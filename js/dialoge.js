@@ -46,7 +46,7 @@ function feld() {
   if (o && !b.innerHTML)
     b.innerHTML = `<label class="f" style="grid-column:1/-1">Name<input id="on" maxlength="60"></label><label class="f h">Dividende je Zahlung in €<input id="od" inputmode="decimal"></label><label class="f h">Kurs heute in €<input id="ok" inputmode="decimal"></label><div style="grid-column:1/-1"><b style="font-size:15px">Zahlt im</b><div class="mon">${M.map((m, i) => `<button type="button" class="b" data-a="mo" data-v="${i + 1}" aria-pressed="${F.mon.includes(i + 1)}">${m.slice(0, 3)}</button>`).join('')}</div></div>`;
   if (!o) b.innerHTML = '';
-  const s = num($('#fs').value),
+  const s = zahl($('#fs').value),
     k = num($('#fk').value),
     id = $('#fw').value;
   let d = 0;
@@ -60,7 +60,7 @@ function feld() {
 function speichern(e) {
   e.preventDefault();
   const f = $('#ff'),
-    s = num($('#fs').value),
+    s = zahl($('#fs').value),
     k = num($('#fk').value),
     o = $('#fw').value === '+';
   if (!bereit) return (f.textContent = 'Einen Moment, deine Daten laden noch.');

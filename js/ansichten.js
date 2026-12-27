@@ -306,7 +306,7 @@ function zeig() {
   ]
     .map(
       ([k, n]) =>
-        `<button data-a="tab" data-v="${k}" ${k === S.tab || (k === 'depot' && S.tab === 'wert') || (k === 'start' && S.tab === 'news') ? 'aria-current="page"' : ''}>${n}</button>`,
+        `<button data-a="tab" data-v="${k}" ${k === S.tab || (k === 'depot' && ['wert', 'plan'].includes(S.tab)) || (k === 'start' && S.tab === 'news') ? 'aria-current="page"' : ''}>${n}</button>`,
     )
     .join('');
   // gewähltes Jahr in die Mitte, Säulen auf die neuesten Jahre

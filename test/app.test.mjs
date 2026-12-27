@@ -858,3 +858,41 @@ test('Eine Änderung, die Airtable nie annimmt, hält die späteren nicht auf', 
   assert.equal(x('OFFEN.length'), 0);
   assert.equal(x('VERLOREN.length'), 1);
 });
+
+test('Umschichten: Steuern, Rest und Dividende stimmen, das echte Depot bleibt unberührt', () => {
+  const x = mitDepot('2026-06-15');
+  // 100 Stück zu 30 Euro gekauft, heute 50 Euro
+  x(
+    "K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'}];WERTE.DE1.z=[['2026-05-04','2026-05-06',20,'','€'],['2027-05-04','2027-05-06',2,'s','€']];WERTE.XX2.z=[['2027-08-01','2027-09-01',5,'s','€']];S.netto=false",
+  );
+  const vorher = x('JSON.stringify(K)');
+  x("PLAN={geld:1000,l:[{id:'p1',art:'v',w:'DE1',s:50},{id:'p2',art:'k',w:'XX2',s:20}]}");
+  const R = x('planRechnung()');
+  nah(R.erloes, 2500);
+  // 1.000 Euro Gewinn, der Pauschbetrag ist durch die Dividende im Mai verbraucht
+  nah(R.steuer, 263.75);
+  nah(R.kaeufe, 2000);
+  nah(R.rest, 1000 + 2500 - 263.75 - 2000);
+  nah(R.vor.brutto, 200);
+  nah(R.nach.brutto, 100 + 100);
+  nah(R.nach.wert, 2500 + 2000);
+  assert.equal(x('JSON.stringify(K)'), vorher);
+  assert.match(x('V.plan()'), /Noch übrig/);
+});
+test('Umschichten: andere Aktie, zu großer Verkauf, Eingabe mit Tausenderpunkt', () => {
+  const x = mitDepot('2026-06-15');
+  x(
+    "K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-01',art:'k'}];PLAN={geld:0,l:[{id:'p1',art:'v',w:'DE1',s:101},{id:'p2',art:'k',w:'neup2',name:'<b>Neu</b>',kurs:10,dps:0.5,mon:[6],s:200}]}",
+  );
+  const R = x('planRechnung()');
+  assert.equal(R.schlecht.length, 1);
+  nah(R.nach.brutto - R.vor.brutto, 100);
+  nah(R.rest, -2000);
+  const h = x('V.plan()');
+  assert.match(h, /Es fehlen/);
+  assert.match(h, /passt nicht mehr/);
+  assert.doesNotMatch(h, /<b>Neu/);
+  assert.deepEqual([...x("['10.000','1.000,5','1.5','1,5','250'].map(zahl)")], [10000, 1000.5, 1.5, 1.5, 250]);
+  x("planLaden({geld:-5,l:[null,{id:'a'},{id:'b',w:'DE1',s:1,art:'k'}]})");
+  assert.equal(x('PLAN.geld+"/"+PLAN.l.length'), '0/1');
+});

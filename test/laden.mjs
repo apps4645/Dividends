@@ -27,6 +27,7 @@ export function app(heute = '2026-06-15') {
     'ansichten',
     'aktie',
     'auswertung',
+    'planen',
     'news',
     'airtable',
     'detail',
