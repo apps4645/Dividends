@@ -17,6 +17,7 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 | `js/einzeln.js`                       | Ansicht mit je einer Aktie, rechnet nur beim Zeichnen um          |
 | `js/dashboards.js`                    | Reiter Dashboards, sechs Ansichten                                |
 | `js/news.js`                          | Schlagzeilen in Übersicht, Aktie und eigener Ansicht              |
+| `js/suche.js`                         | Neue Aktien: Suchbegriffe und gefundene Aktien ohne Kauf          |
 | `js/airtable.js`                      | Speichern auf dem Gerät, Abgleich mit Airtable samt Warteschlange |
 | `js/dialoge.js`, `js/version.js`      | Kauf eintragen, Einstellungen, App-Aktualisierung                 |
 | `js/start.js`                         | Klicks und Programmstart, wird zuletzt geladen                    |
@@ -38,7 +39,7 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 ## Abgleich mit Airtable
 
 - Kurse, Wechselkurse, Indizes und News lädt die App beim ersten Öffnen am Tag, Käufe höchstens alle 30 Minuten.
-- Dividenden kommen nur einmal pro Woche neu, weil sie vier der neun Abfragen eines Tages kosten. „Daten aktualisieren“ in den Einstellungen lädt sofort alles.
+- Dividenden kommen nur einmal pro Woche neu, weil sie vier der zehn Abfragen eines Tages kosten. „Daten aktualisieren“ in den Einstellungen lädt sofort alles.
 - Änderungen warten in einer Schlange, bis Airtable sie bestätigt. Liegt ein Fehler an einem einzelnen Eintrag, hält er die übrigen nicht auf: Wurde seine Zeile in Airtable gelöscht, verwirft die App die Änderung und nennt sie. Lehnt Airtable die Angaben ab, bleibt der Eintrag in der Schlange, wird genannt und höchstens einmal pro Stunde neu versucht.
 
 ## Ändern und veröffentlichen

@@ -161,6 +161,14 @@ const FENSTER = {
   wy(x, { A }) {
     const l = imJahr(A, x).filter((z) => z.id === S.wert),
       je = dpsJahr(S.wert, x);
+    // noch nie gekauft: nur die Dividende je Aktie
+    if (!imBuch(S.wert))
+      return {
+        titel: `${esc(holeWert(S.wert).n)} ${x}`,
+        wert: eur(je, 3),
+        unter: 'Dividende je Aktie, brutto',
+        inhalt: zeilen(imJahr(termine(S.wert), x).map((t) => [`${dat(t.pay)}, ${WORT[status(t)]}`, eur(t.dps, 3)])),
+      };
     return {
       titel: `${esc(holeWert(S.wert).n)} ${x}`,
       wert: eur(sum(l)),

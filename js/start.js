@@ -182,10 +182,18 @@ const AK = {
     if (v && S.tab === 'plan') S.tab = 'depot';
     stelle('eins', v, !!v);
   },
+  sweg: (v) => {
+    begriffWeg(v);
+    return 1;
+  },
+  mweg: (v) => {
+    merkWeg(v);
+    return 1;
+  },
   modus: (v) => stelle('modus', v, v),
 };
 // Schalter, die nur eine Auswahl merken
-for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug', 'pv', 'rang', 'dash', 'wj', 'eq', 'lk', 'mx', 'kj'])
+for (const k of ['dauf', 'vgl', 'tr', 'kz', 'auf', 'bezug', 'pv', 'rang', 'dash', 'wj', 'eq', 'lk', 'mx', 'kj', 'sort'])
   AK[k] = (v) => {
     S[k] = v;
   };
@@ -204,6 +212,14 @@ document.addEventListener('change', (e) => {
     zeig();
     if (bereit) merke();
   }
+});
+// Suchfeld für neue Aktien. Der Text bleibt stehen, wenn die Ansicht neu gezeichnet wird.
+$('#m').addEventListener('input', (e) => {
+  if (e.target.id === 'sb') S.such = e.target.value;
+});
+$('#m').addEventListener('submit', (e) => {
+  e.preventDefault();
+  begriffSenden($('#sb').value);
 });
 $('#d').addEventListener('input', (e) => {
   if ($('#kf')) feld();

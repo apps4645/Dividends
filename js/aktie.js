@@ -8,20 +8,39 @@ V.wert = (A) => {
     S.tab = 'depot';
     return V.depot(A);
   }
+  if (!imBuch(id)) return merkSeite(id);
   const p = pos(id),
     T = termine(id),
     Z = A.filter((z) => z.id === id),
-    Y = jahreVon(id),
-    js = Y.map((y) => imJahr(T, y)),
-    oft = imJahr(T, heute.slice(0, 4)).length,
-    h = (l) => l.reduce((a, t) => a + t.dps, 0),
-    mx = Math.max(0.01, ...js.map(h));
-  return `<section class="ganz kopf" style="${fb(id).slice(1)}"><div class="fl"><button class="b" data-a="tab" data-v="depot">‹ Depot</button><span class="knoepfe">${w.bericht ? `<button class="b info" data-a="bericht" aria-label="Analyse zu ${esc(w.n)}">A</button>` : ''}${w.profil ? `<button class="b info" data-a="det" data-v="firma|${esc(id)}" aria-label="Über ${esc(w.n)}">i</button>` : ''}</span></div><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${!(p.s > 0) ? 'verkauft' : oft ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[oft] || oft + '-mal'} im Jahr` : 'zahlt keine Dividende'}</p>` : ''}</section>
+    Y = jahreVon(id);
+  return `${aktienKopf(id, 'depot', 'Depot', p.s > 0 ? zahltText(T) : 'verkauft')}
 ${p.s > 0 ? bestandTeil(id, p, sum(imJahr(Z, S.jahr))) : verkauftKopf(id)}
 ${tilgungTeil(id, p.s > 0)}
 ${renditeTeil(id, p.s > 0)}
 ${newsWert(id)}
-<section><h2>Dividende je Aktie in €, brutto</h2>${jahrSaeulen(
+${dividendeTeil(id, T, Y)}
+${WERTE[id]?.gtext ? `<section>${ueb(WERTE[id])}</section>` : ''}
+${kaeufeTeil(id)}
+${zahlungenTeil(T, Z, Y)}`;
+};
+// Farbiger Kopf mit Zurück-Knopf (Ziel und Name) und den Knöpfen für Analyse und Firmenprofil
+function aktienKopf(id, tab, name, text) {
+  const w = holeWert(id);
+  return `<section class="ganz kopf" style="${fb(id).slice(1)}"><div class="fl"><button class="b" data-a="tab" data-v="${tab}">‹ ${name}</button><span class="knoepfe">${w.bericht ? `<button class="b info" data-a="bericht" aria-label="Analyse zu ${esc(w.n)}">A</button>` : ''}${w.profil ? `<button class="b info" data-a="det" data-v="firma|${esc(id)}" aria-label="Über ${esc(w.n)}">i</button>` : ''}</span></div><h1 style="margin-top:14px">${esc(w.n)}</h1>${w.isin ? `<p class="mu">${esc(w.isin)}${w.wkn ? `, WKN ${esc(w.wkn)}` : ''}, ${text}</p>` : ''}</section>`;
+}
+const zahltText = (T) => {
+  const oft = imJahr(T, heute.slice(0, 4)).length;
+  return oft
+    ? `zahlt ${{ 1: 'einmal', 2: 'zweimal', 4: 'viermal' }[oft] || oft + '-mal'} im Jahr`
+    : 'zahlt keine Dividende';
+};
+// Säulen mit der Dividende je Aktie, T alle Termine der Aktie
+function dividendeTeil(id, T, Y) {
+  const w = holeWert(id),
+    js = Y.map((y) => imJahr(T, y)),
+    h = (l) => sum(l, 'dps'),
+    mx = Math.max(0.01, ...js.map(h));
+  return `<section><h2>Dividende je Aktie in €, brutto</h2>${jahrSaeulen(
     js.map(
       (l, i) =>
         `<button data-a="det" data-v="wy|${Y[i]}">${de(h(l))}${['est', 'ann', 'paid']
@@ -32,11 +51,8 @@ ${newsWert(id)}
           .join('')}</button>`,
     ),
     Y,
-  )}${w.info ? `<p class="mu" style="margin-top:12px">${esc(w.info)}</p>` : ''}</section>
-${WERTE[id]?.gtext ? `<section>${ueb(WERTE[id])}</section>` : ''}
-${kaeufeTeil(id)}
-${zahlungenTeil(T, Z, Y)}`;
-};
+  )}${w.info ? `<p class="mu" style="margin-top:12px">${esc(w.info)}</p>` : ''}</section>`;
+}
 // Wie viel vom Geld für alle Käufe schon als Dividende zurückgekommen ist
 function tilgungTeil(id, imDepot) {
   if (herkunft(id)) return '';
@@ -93,37 +109,40 @@ function kaeufeTeil(id) {
 }
 const klapp = (t) =>
   `<summary style="min-height:44px;padding:10px 0;font-weight:700;border-top:1px solid var(--ln)">${t}</summary>`;
-// T alle Termine der Aktie, Z die eigenen Zahlungen daraus
+// T alle Termine der Aktie, Z die eigenen Zahlungen daraus. Ohne Z (Aktie nie gekauft) stehen die Beträge je Aktie da.
 function zahlungenTeil(T, Z, Y) {
   const zeile = (t) => {
-    const z = Z.find((q) => q.pay === t.pay && q.ex === t.ex && q.dps === t.dps),
+    const z = Z?.find((q) => q.pay === t.pay && q.ex === t.ex && q.dps === t.dps),
       krumm = t.u !== 'Pence' && +(t.p * 100).toFixed(4) % 1,
       betrag = t.p ? `${de(t.p, krumm ? 4 : 2)} ${t.u}, ` : '';
-    return `<div class="zeile"><span>${dat(t.pay)}, ${WORT[status(t)]}<br><span class="mu">${betrag}Ex-Tag ${dat(t.ex)}</span></span><b>${z ? eur(z.v) : 'nicht im Depot'}</b></div>`;
+    return `<div class="zeile"><span>${dat(t.pay)}, ${WORT[status(t)]}<br><span class="mu">${betrag}Ex-Tag ${dat(t.ex)}</span></span><b>${z ? eur(z.v) : Z ? 'nicht im Depot' : eur(t.dps, 3)}</b></div>`;
   };
   const jahr = (y) =>
-    `<details ${y === S.jahr ? 'open' : ''}>${klapp(`${y}: ${eur(sum(imJahr(Z, y)))}`)}${imJahr(T, y)
+    `<details ${y === S.jahr ? 'open' : ''}>${klapp(`${y}: ${Z ? eur(sum(imJahr(Z, y))) : eur(sum(imJahr(T, y), 'dps'), 3)}`)}${imJahr(
+      T,
+      y,
+    )
       .map(zeile)
       .join('')}</details>`;
-  return `<section><h2>Alle Zahlungen, ${bnWort()}</h2>${[...Y].reverse().map(jahr).join('')}</section>`;
+  return `<section><h2>Alle Zahlungen${Z ? `, ${bnWort()}` : ' je Aktie, brutto'}</h2>${[...Y].reverse().map(jahr).join('')}</section>`;
 }
 // Kacheln oben auf der Seite einer Aktie: [Name, Wert, Zusatz]
 const kennKacheln = (l) =>
   `<section><div class="kachel">${l.map(([n, v, z]) => `<div>${n}<b>${v}</b>${z ? `<span class="mu">${z}</span>` : ''}</div>`).join('')}</div></section>`;
+// Kurs in der Börsenwährung und sein Tag
+const kursZusatz = (w) =>
+  [w.u && w.u !== '€' && w.kurs ? `${de(w.kurs / FX[w.u])} ${w.u}` : '', w.tag && `vom ${dat(w.tag)}`]
+    .filter(Boolean)
+    .join(', ');
 // div = eigene Dividenden im gewählten Jahr, brutto oder netto
 function bestandTeil(id, p, div) {
   const w = p.w,
     e = posEnde(id, S.jahr),
-    boerse = w.u && w.u !== '€' ? `${de(w.kurs / FX[w.u])} ${w.u}` : '',
     name = (auf) => `Dividendenrendite ${S.jahr} auf ${auf}, ${bnWort()}`;
   return kennKacheln([
     ['Bestand', stk(p)],
     ['Ø Kaufkurs', p.ohne ? 'fehlt' : eur(p.c / p.s)],
-    [
-      'Aktueller Kurs',
-      w.kurs ? eur(w.kurs) : 'fehlt',
-      [boerse, w.tag && `vom ${dat(w.tag)}`].filter(Boolean).join(', '),
-    ],
+    ['Aktueller Kurs', w.kurs ? eur(w.kurs) : 'fehlt', kursZusatz(w)],
     ['Kaufwert', p.ohne ? 'fehlt' : eur(p.c)],
     [
       'Wert heute',

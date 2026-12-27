@@ -756,3 +756,6 @@ button.zeile.wahl {
   padding-top: 6px;
   border-top: 1.5px solid var(--rand);
 }
+#sf {
+  margin: 14px 0 10px;
+}

@@ -291,7 +291,7 @@ function zeichne() {
     (KURSE.tag && TAG(heute) - TAG(KURSE.tag) > 7
       ? `<p class="mu ganz">Die Kurse sind vom ${tagLang(KURSE.tag)}. Der tägliche Abruf bei GitHub läuft anscheinend nicht.</p>`
       : '') +
-    (!DATEN && !TOKEN ? erst : ids().length ? V[S.tab](A) : leer) +
+    (!DATEN && !TOKEN ? erst : ids().length || gemerkt().length || S.tab === 'suche' ? V[S.tab](A) : leer) +
     (DATEN && fehlt()
       ? `<p class="mu ganz">${fehlt()} deiner Werte stehen nicht in der Tabelle „Aktien“ und fehlen hier.</p>`
       : '') +
@@ -318,7 +318,7 @@ function zeichne() {
   ]
     .map(
       ([k, n]) =>
-        `<button data-a="tab" data-v="${k}" ${k === S.tab || (k === 'depot' && ['wert', 'bericht', 'plan'].includes(S.tab)) || (k === 'start' && S.tab === 'news') ? 'aria-current="page"' : ''}>${n}</button>`,
+        `<button data-a="tab" data-v="${k}" ${k === S.tab || (k === 'depot' && ['wert', 'bericht', 'plan', 'suche'].includes(S.tab)) || (k === 'start' && S.tab === 'news') ? 'aria-current="page"' : ''}>${n}</button>`,
     )
     .join('');
   // gewähltes Jahr in die Mitte, Säulen auf die neuesten Jahre

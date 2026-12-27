@@ -31,6 +31,7 @@ export function app(heute = '2026-06-15') {
     'planen',
     'einzeln',
     'news',
+    'suche',
     'airtable',
     'detail',
     'detail-depot',

@@ -769,11 +769,11 @@ test('Dividenden lädt die App nur einmal pro Woche, alles andere täglich', asy
   const x = mitAirtable('2026-06-15'),
     gelesen = () => x('AT_LOG.map((z)=>z.slice(4)).sort().join()');
   await x('abgleich()');
-  assert.equal(gelesen(), 'Aktien,Dividenden,News,Transaktionen,Vergleich,Wechselkurse');
+  assert.equal(gelesen(), 'Aktien,Dividenden,Merkliste,News,Transaktionen,Vergleich,Wechselkurse');
   // am nächsten Tag: ohne Dividenden, die alten bleiben stehen
   x('DATEN.zeit-=864e5;DATEN.divZeit-=864e5;AT_LOG.length=0');
   await x('abgleich()');
-  assert.equal(gelesen(), 'Aktien,News,Transaktionen,Vergleich,Wechselkurse');
+  assert.equal(gelesen(), 'Aktien,Merkliste,News,Transaktionen,Vergleich,Wechselkurse');
   assert.equal(x('DATEN.div.length'), DATEN.div.length);
   assert.ok(x('WERTE.DE1.z.length') > 0);
   // steht eine neue Aktie in Airtable, kommen die Dividenden gleich mit
@@ -781,12 +781,12 @@ test('Dividenden lädt die App nur einmal pro Woche, alles andere täglich', asy
     "DATEN.zeit-=864e5;AT_D.Aktien.push({Aktie:'Neu SE',ISIN:'DE9',Kurswährung:'EUR',Kurs:10,Kurstag:'2026-06-12'});AT_LOG.length=0",
   );
   await x('abgleich()');
-  assert.equal(gelesen(), 'Aktien,Dividenden,News,Transaktionen,Vergleich,Wechselkurse');
+  assert.equal(gelesen(), 'Aktien,Dividenden,Merkliste,News,Transaktionen,Vergleich,Wechselkurse');
   assert.ok(x('!!WERTE.DE9'));
   // nach einer Woche wieder mit
   x('DATEN.zeit-=864e5;DATEN.divZeit-=7*864e5;AT_LOG.length=0');
   await x('abgleich()');
-  assert.equal(gelesen(), 'Aktien,Dividenden,News,Transaktionen,Vergleich,Wechselkurse');
+  assert.equal(gelesen(), 'Aktien,Dividenden,Merkliste,News,Transaktionen,Vergleich,Wechselkurse');
   // „Daten aktualisieren“ lädt sofort alles
   x('AT_LOG.length=0');
   await x('abgleich(true)');
@@ -1113,4 +1113,52 @@ test('Je eine Aktie: Bestand 1 oder 0, gleiche Rendite je Aktie, echte Käufe un
   assert.equal(a('E.ziel + "/" + meinZiel()'), '5000/5');
   // gibt setzeZiel etwas zurück, zeichnet die App nicht neu
   assert.equal(a('setzeZiel(6)'), undefined);
+});
+
+test('Neue Aktien: gefundene ohne Kauf stehen auf der Liste, zählen aber nicht im Depot', () => {
+  const x = app(),
+    d = structuredClone(DATEN);
+  d.such = [
+    { rid: 'r1', Suchbegriff: 'eins <b>', Status: 'offen' },
+    { rid: 'r2', Suchbegriff: 'zwei', Status: 'gefunden', ISIN: 'US0378331005\nDE0007164600' },
+  ];
+  d.aktien = [
+    ...d.aktien,
+    {
+      Aktie: 'Probe <i>',
+      ISIN: 'US0378331005',
+      Kurswährung: 'USD',
+      Kurs: 100,
+      Kurstag: '2026-06-12',
+      'Gewinn erwartet': 5,
+    },
+    { Aktie: 'Zweite', ISIN: 'DE0007164600', Kurswährung: 'EUR', Kurs: 50, Kurstag: '2026-06-12' },
+  ];
+  const j = x('DIESES');
+  d.div = [
+    ...d.div,
+    {
+      ISIN: 'US0378331005',
+      'Ex-Tag': j + '-03-01',
+      Zahltag: j + '-03-10',
+      Betrag: 4,
+      Währung: 'USD',
+      Status: 'gezahlt',
+    },
+  ];
+  x(`uebernimm(${JSON.stringify(d)});K=[{id:'a',w:'DE1',s:10,k:30,g:0,d:'2025-01-01',art:'k'}]`);
+  assert.equal(x('gemerkt().join()'), 'US0378331005,DE0007164600');
+  assert.equal(x('aktiv().join()'), 'DE1');
+  assert.ok(Math.abs(x("merkWerte('US0378331005').ren") - 0.04) < 1e-9);
+  assert.equal(x("merkWerte('US0378331005').kgv"), 20);
+  const seite = x('V.suche()');
+  assert.ok(seite.includes('wartet auf die Suche') && !seite.includes('<b>eins') && !seite.includes('Probe <i>'));
+  for (const id of ['US0378331005', 'DE0007164600']) {
+    const w = x(`S.wert='${id}';V.wert(alle())`);
+    assert.ok(w.includes('Neue Aktien') && !/NaN|undefined|Infinity/.test(w));
+  }
+  // nach dem ersten Kauf gehört die Aktie zum Depot
+  x("K.push({id:'b',w:'US0378331005',s:1,k:80,g:0,d:'2026-01-02',art:'k'})");
+  assert.equal(x('gemerkt().join()'), 'DE0007164600');
+  assert.ok(x("S.wert='US0378331005';V.wert(alle())").includes('Bestand'));
 });

@@ -171,9 +171,9 @@ function abgleich(voll) {
   return lauf;
 }
 // Hochzählen, wenn eine neue App-Version andere Felder aus Airtable braucht. Dann lädt sie gleich nach dem Update neu.
-const FORM = 8;
+const FORM = 9;
 const veraltet = () => DATEN?.form !== FORM || new Date(DATEN.zeit).toDateString() !== new Date().toDateString();
-// Dividenden ändern sich selten und kosten vier der neun Abfragen eines Tages. Sie kommen deshalb nur einmal pro Woche neu, mit „Daten aktualisieren“ sofort.
+// Dividenden ändern sich selten und kosten vier der zehn Abfragen eines Tages. Sie kommen deshalb nur einmal pro Woche neu, mit „Daten aktualisieren“ sofort.
 const WOCHE = 7 * 864e5;
 const divAlt = () => !DATEN?.div?.length || DATEN.form !== FORM || !(Date.now() - DATEN.divZeit < WOCHE);
 // Aktien, Dividenden, Wechselkurse und Indizes gleichzeitig. Airtable erlaubt fünf Abfragen je Sekunde, das bleibt darunter.
@@ -193,7 +193,22 @@ async function ladeStamm(alles) {
   }
   // erst danach, sonst wären es zu viele Abfragen auf einmal. Ohne diese Tabelle fehlen nur die News.
   const news = await tabelle('News').catch(() => DATEN?.news || []);
-  uebernimm({ aktien, div, fx, vgl, news, zeit: Date.now(), divZeit: neu ? Date.now() : DATEN.divZeit, form: FORM });
+  // Suchbegriffe für neue Aktien, die Kennung der Zeile braucht es zum Löschen
+  const such = await saetze('Merkliste').then(
+    (l) => l.filter((x) => x.fields.Suchbegriff).map((x) => ({ ...x.fields, rid: x.id })),
+    () => DATEN?.such || [],
+  );
+  uebernimm({
+    aktien,
+    div,
+    fx,
+    vgl,
+    news,
+    such,
+    zeit: Date.now(),
+    divZeit: neu ? Date.now() : DATEN.divZeit,
+    form: FORM,
+  });
 }
 async function einmal(voll) {
   if (!TOKEN) return;
@@ -266,7 +281,7 @@ async function einmal(voll) {
         : e.message;
   }
   laden = 0;
-  if (['wert', 'bericht'].includes(S.tab) && !ids().includes(S.wert)) S.tab = 'depot';
+  if (['wert', 'bericht'].includes(S.tab) && ![...ids(), ...gemerkt()].includes(S.wert)) S.tab = 'depot';
   zeig();
 }
 const holen = () => abgleich(true);
