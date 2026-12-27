@@ -410,6 +410,9 @@ button.zeile[data-a='det'] > b::after {
   font-size: 24px;
   line-height: 1.2;
 }
+.det .kz b {
+  white-space: nowrap;
+}
 .det .zeile {
   padding: 9px 0;
 }

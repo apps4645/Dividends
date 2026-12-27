@@ -1662,3 +1662,32 @@ test('Je eine Aktie: kleine Veränderungen gelten nicht als gleich geblieben', (
   const h = x('gezeigt(()=>V.dash(alle()))');
   assert.match(h, /wären deine Dividenden 2026 um <b>0,20/);
 });
+
+test('Wachstum: Käufe und Verkäufe sind nach ihrem Jahr getrennt und ergeben zusammen genau die Ursache', () => {
+  const x = mitZahlungen(
+    [
+      [2025, 2, 1],
+      [2026, 3, 1],
+    ],
+    [kauf(100, '2024-01-02'), kauf(50, '2025-08-01'), kauf(20, '2026-02-01'), kauf(30, '2026-03-01', 'v')],
+  );
+  const u = x("ursachen(2026).find((q)=>q.id==='XX2')");
+  nah(u.kauf, 40 * 3);
+  assert.equal(u.handel.map((h) => `${h.k.d} ${h.v}`).join(), '2025-08-01 150,2026-02-01 60,2026-03-01 -90');
+  const f = x("S.wj=2026;FENSTER.wu('kauf',{A:alle()})").inhalt;
+  assert.match(f, /Käufe 2025<b>\+150.*Käufe 2026<b>\+60.*Verkäufe 2026<b>− 90/s);
+  assert.match(f, /50 Stück, Aug/);
+  // auch ohne Gegenstück im anderen Jahr: ganz verkauft, und zum ersten Mal gezahlt
+  for (const [l, k, soll] of [
+    [[[2025, 4, 1]], [kauf(10, '2024-01-02'), kauf(10, '2025-09-01', 'v')], -40],
+    [[[2026, 4, 1]], [kauf(10, '2024-01-02'), kauf(5, '2025-09-01')], 20],
+    [[[2025, 4, 1]], [kauf(10, '2024-01-02'), kauf(5, '2025-09-01')], 0],
+  ]) {
+    const v = mitZahlungen(l, k)("ursachen(2026).find((q)=>q.id==='XX2')");
+    nah(v.kauf, soll);
+    nah(
+      v.handel.reduce((a, h) => a + h.v, 0),
+      soll,
+    );
+  }
+});

@@ -25,11 +25,14 @@ const URSACHEN = [
   ['kurs', 'Wechselkurse', 'var(--grau)'],
 ];
 const einJahrSpaeter = (tag) => +tag.slice(0, 4) + 1 + tag.slice(4);
+// Was jeder Kauf und Verkauf ab „von“ und vor „bis“ an dieser Zahlung verändert hat, dps ist der Betrag je Aktie
+const handelZwischen = (id, von, bis, dps) =>
+  K.filter((k) => k.w === id && k.d >= von && k.d < bis).map((k) => ({ k, v: (k.art === 'v' ? -k.s : k.s) * dps }));
 // Warum sich die Bruttodividende eines Jahres vom Vorjahr unterscheidet, je Aktie. Die vier Teile ergeben zusammen genau den Unterschied.
-// Jede Zahlung wird mit der von vor einem Jahr verglichen. Erhöhungen, Kürzungen und Wechselkurse zählen nur für Stücke, die beide Male da waren.
+// Jede Zahlung wird mit der von vor einem Jahr verglichen. „handel“ teilt „kauf“ auf die einzelnen Käufe und Verkäufe auf. Erhöhungen, Kürzungen und Wechselkurse zählen nur für Stücke, die beide Male da waren.
 function ursachen(j) {
   return ids().map((id) => {
-    const u = { id, kauf: 0, hoch: 0, runter: 0, kurs: 0 },
+    const u = { id, kauf: 0, hoch: 0, runter: 0, kurs: 0, handel: [] },
       [alt, neu] = [j - 1, j].map((y) =>
         imJahr(termine(id), y).map((t) => ({ ...t, p: t.p ?? t.dps, s_: Math.max(0, bestand(id, t.ex)) })),
       ),
@@ -48,13 +51,16 @@ function ursachen(j) {
         const da = Math.min(t.s_, Math.max(0, bestand(id, vorEinemJahr(t.ex))));
         vonFirma(da * t.dps);
         u.kauf += (t.s_ - da) * t.dps;
+        if (t.s_ > da) u.handel.push(...handelZwischen(id, vorEinemJahr(t.ex), t.ex, t.dps));
         continue;
       }
       frei.delete(q);
       const da = Math.min(t.s_, q.s_),
         gleicheWaehrung = t.u === q.u && q.p > 0 && t.p > 0,
         zuAltemKurs = gleicheWaehrung ? (t.p * q.dps) / q.p : t.dps;
-      u.kauf += (t.s_ - q.s_) * (t.s_ > q.s_ ? t.dps : q.dps);
+      const je = t.s_ > q.s_ ? t.dps : q.dps;
+      u.kauf += (t.s_ - q.s_) * je;
+      u.handel.push(...handelZwischen(id, q.ex, t.ex, je));
       vonFirma(da * (zuAltemKurs - q.dps));
       u.kurs += da * (t.dps - zuAltemKurs);
     }
@@ -63,6 +69,7 @@ function ursachen(j) {
       const da = Math.min(q.s_, Math.max(0, bestand(id, einJahrSpaeter(q.ex))));
       vonFirma(-da * q.dps);
       u.kauf -= (q.s_ - da) * q.dps;
+      if (q.s_ > da) u.handel.push(...handelZwischen(id, q.ex, einJahrSpaeter(q.ex), q.dps));
     }
     // je Aktie zählt das ganze Jahr: Verteilt eine Firma ihre Dividende nur anders, ist das weder Erhöhung noch Kürzung
     u[firma < 0 ? 'runter' : 'hoch'] = firma;
@@ -537,26 +544,65 @@ const DASHBOARD = {
   treppe: dashTreppe,
   karte: dashKarte,
 };
+// Die Ursache „Käufe und Verkäufe“, getrennt nach dem Jahr, in dem gekauft oder verkauft wurde
+function handelTeil(U, j) {
+  const g = {};
+  for (const { k, v } of U.flatMap((u) => u.handel)) {
+    const q = (g[(k.art === 'v' ? 'v' : 'k') + k.d.slice(0, 4)] ??= {});
+    (q[k.w] ??= []).push({ k, v });
+  }
+  const text = (art, y) =>
+      art === 'k'
+        ? y < j
+          ? `${j - 1} kam dafür erst ein Teil der Dividenden, ${j} zahlen sie das ganze Jahr.`
+          : `Zählen ab dem ersten Ex-Tag nach dem Kauf. Was ${j} noch fehlt, kommt ${j + 1} dazu.`
+        : y < j
+          ? `${j - 1} kam davon noch ein Teil der Dividenden, ${j} nichts mehr.`
+          : `Seit dem Verkauf kommen davon keine Dividenden mehr.`,
+    // Stückzahl und Monate der Käufe oder Verkäufe, jeder zählt einmal, auch wenn er mehrere Zahlungen verändert hat
+    wann = (l) => {
+      const k = inReihe([...new Set(l.map((q) => q.k))]);
+      return `${stk({ s: sum(k, 's') })}, ${[...new Set(k.map((q) => M[q.d.slice(5, 7) - 1].slice(0, 3)))].join(', ')}`;
+    },
+    T = Object.entries(g)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([wo, q]) => {
+        const [art, y] = [wo[0], +wo.slice(1)],
+          l = Object.entries(q)
+            .map(([id, h]) => ({ id, n: holeWert(id).n, v: sum(h), z: wann(h), ziel: zuWert(id) }))
+            .filter((q) => Math.abs(q.v) >= kleinst())
+            .sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+        return { n: `${art === 'k' ? 'Käufe' : 'Verkäufe'} ${y}`, text: text(art, y), v: sum(l), l };
+      })
+      .filter((q) => q.l.length),
+    mx = Math.max(0, ...T.flatMap((q) => q.l.map((p) => Math.abs(p.v))));
+  if (!T.length) return `<p class="mu">Käufe und Verkäufe haben ${j} nichts verändert.</p>`;
+  return `<div class="kz">${T.map((q) => `<div>${q.n}<b>${VE(q.v)}</b></div>`).join('')}</div>${T.map(
+    (q) => `<div>${zwischen(q.n)}<p class="mu">${q.text}</p>${balken(q.l, (v) => VE(v), mx)}</div>`,
+  ).join('')}`;
+}
 // Welche Aktien hinter einer Ursache des Wachstums stehen
 FENSTER.wu = (x, { A }) => {
   const j = wuchsJahr(wuchsJahre(A)),
-    l = ursachen(j)
-      .map((u) => ({ id: u.id, n: holeWert(u.id).n, v: u[x], ziel: zuWert(u.id) }))
+    U = ursachen(j),
+    l = U.map((u) => ({ id: u.id, n: holeWert(u.id).n, v: u[x], ziel: zuWert(u.id) }))
       .filter((q) => Math.abs(q.v) >= kleinst())
       .sort((a, b) => Math.abs(b.v) - Math.abs(a.v)),
-    s = ursachen(j).reduce((a, u) => a + u[x], 0);
+    s = sum(U, x);
   return {
     titel: URSACHEN.find(([k]) => k === x)[1],
     wert: VE(s) || eur(0, 0),
     unter: `Veränderung der Dividenden ${j} gegenüber ${j - 1}, brutto`,
-    inhalt: `${
-      {
-        kauf: '<p class="mu">Was Käufe und Verkäufe verändert haben. Käufe mitten im Jahr davor zählen auch, weil die Aktie jetzt ein ganzes Jahr zahlt.</p>',
-        hoch: '<p class="mu">Höhere und zusätzliche Zahlungen je Aktie, über das ganze Jahr und nur für Stücke, die du schon ein Jahr vorher hattest.</p>',
-        runter:
-          '<p class="mu">Niedrigere und ausgefallene Zahlungen je Aktie, nur für Stücke, die du schon ein Jahr vorher hattest.</p>',
-        kurs: '<p class="mu">Dieselbe Dividende war durch Dollar und Pfund in Euro mehr oder weniger wert.</p>',
-      }[x]
-    }${balken(l, (v) => VE(v))}`,
+    inhalt:
+      x === 'kauf'
+        ? handelTeil(U, j)
+        : `${
+            {
+              hoch: '<p class="mu">Höhere und zusätzliche Zahlungen je Aktie, über das ganze Jahr und nur für Stücke, die du schon ein Jahr vorher hattest.</p>',
+              runter:
+                '<p class="mu">Niedrigere und ausgefallene Zahlungen je Aktie, nur für Stücke, die du schon ein Jahr vorher hattest.</p>',
+              kurs: '<p class="mu">Dieselbe Dividende war durch Dollar und Pfund in Euro mehr oder weniger wert.</p>',
+            }[x]
+          }${balken(l, (v) => VE(v))}`,
   };
 };

@@ -14,10 +14,10 @@ const zeilen = (l) =>
     .filter(Boolean)
     .map(([n, b, f]) => `<div class="zeile"><span>${n}</span><${f ? 'b' : 'span'}>${b}</${f ? 'b' : 'span'}></div>`)
     .join('')}</div>`;
-// Balkenliste { n Name, z Zusatz, v Zahl, id Aktie für die Farbe oder c Farbe, ziel Klickziel }
-function balken(l, f = (v) => eur(v)) {
+// Balkenliste { n Name, z Zusatz, v Zahl, id Aktie für die Farbe oder c Farbe, ziel Klickziel }. mx ist der Betrag, der die ganze Breite füllt.
+function balken(l, f = (v) => eur(v), mx = 0) {
   if (!l.length) return '<p class="mu">Hier gibt es keine Zahlungen.</p>';
-  const m = Math.max(0.0001, ...l.map((q) => Math.abs(q.v)));
+  const m = Math.max(0.0001, mx, ...l.map((q) => Math.abs(q.v)));
   return `<div>${l
     .map(
       (q) =>
