@@ -906,3 +906,34 @@ test('Ausblick zeigt Pfeile mit der Veränderung bis zum letzten Jahr', () => {
   assert.match(h, />\+20.%<\/text>.*>\+25.%<\/text>.*>− 20.%<\/text>/s);
   assert.match(h, /2027 und 2028 sind Prognosen/);
 });
+
+test('Haltedauer: Zeit im Depot und Zeit, die das Geld im Schnitt angelegt war', () => {
+  const x = mitDepot('2026-06-15');
+  // 1.000 Euro für vier Jahre, 1.000 Euro für zwei Jahre
+  x(
+    "K=[{id:'a',w:'DE1',s:10,k:100,g:0,d:'2022-06-15',art:'k'},{id:'b',w:'DE1',s:10,k:100,g:0,d:'2024-06-15',art:'k'}]",
+  );
+  const d = x("haltedauer(['DE1'])");
+  assert.ok(Math.abs(d.jahre - 4) < 0.01 && Math.abs(d.schnitt - 3) < 0.01);
+  assert.equal(x("dauerWort(['DE1'])"), '4,0 Jahre gehalten, Geld im Schnitt 3,0');
+  // verkauft: nur bis zum Verkauf, unter einem Jahr keine Rendite pro Jahr
+  x(
+    "K=[{id:'a',w:'DE1',s:10,k:100,g:0,d:'2022-06-15',art:'k'},{id:'b',w:'DE1',s:10,k:120,g:0,d:'2022-12-15',art:'v'}]",
+  );
+  assert.equal(x("dauerWort(['DE1'])"), '6 Monate gehalten');
+  assert.equal(x("proJahr(['DE1'])"), null);
+});
+test('Total Return je Aktie nach Rendite pro Jahr sortiert', () => {
+  const x = mitDepot('2026-06-15');
+  // Muster: +67 % in sechs Jahren, Probe: +25 % in gut einem Jahr
+  x(
+    "K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2020-06-15',art:'k'},{id:'b',w:'GB3',s:100,k:4,g:0,d:'2025-05-15',art:'k'}];WERTE.DE1.z=[];WERTE.GB3.z=[];S.netto=false;S.tab='analyse';S.ana='w'",
+  );
+  const lage = () => {
+    const h = x('V.analyse(alle())').split('Total Return je Aktie')[1];
+    return h.indexOf('Muster') < h.indexOf('Probe');
+  };
+  assert.equal(lage(), true);
+  x("S.rang='pa'");
+  assert.equal(lage(), false);
+});

@@ -26,6 +26,11 @@ const bloecke = (...l) => {
     .map((b) => `<div>${b}</div>`)
     .join('')}</div>`;
 };
+// Rendite pro Jahr mit der Haltedauer, auf die sie sich verteilt
+const paReihe = (pa, l) => [
+  `Rendite pro Jahr<br><span class="mu">${dauerWort(l)}</span>`,
+  pa == null ? 'ab einem Jahr' : VZ(pa),
+];
 const JAHRE = () => Array.from({ length: J1 - J0 + 1 }, (_, i) => J0 + i);
 // Säulen je Jahr mit den Jahreszahlen darunter, frühere Jahre erreicht man durch Wischen
 const jahrSaeulen = (saeulen, Y = JAHRE()) =>

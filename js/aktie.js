@@ -78,7 +78,7 @@ function renditeTeil(id, imDepot) {
           stReihe(k.st, 2),
           ['Zusammen', VE(k.ges, 2), 'summe'],
         ],
-        [['Gesamtrendite', VZ(k.pz)], pa != null && ['Rendite pro Jahr', VZ(pa)]],
+        [['Gesamtrendite', VZ(k.pz)], paReihe(pa, [id])],
       ) + trHinweis('k', [], id);
   return `<section>${kopfBn('Total Return')}<div class="kz"><button data-a="det" data-v="trk|${esc(id)}">Seit Kauf<b>${k ? VZ(k.pz) : 'offen'}</b></button>${imDepot ? `<button data-a="det" data-v="trj|${esc(id)}">Ein Jahr<b>${j ? VZ(j.pz) : 'offen'}</b></button>` : ''}</div>${teile}</section>`;
 }

@@ -351,8 +351,47 @@ const fluss = (aktien, G, l = mitAbspaltungen(aktien)) => [
   ...G.steuern.filter((v) => l.includes(v.id)).map((v) => [TAG(v.d), -v.steuer]),
   ...G.A.filter((z) => l.includes(z.id) && z.st === 'paid').map((z) => [TAG(z.pay), z.v]),
 ];
+// Wie lange die Aktien im Depot waren, in Jahren. „schnitt“ ist die Zeit, die ein Euro Kaufwert im Schnitt angelegt war: Spätere Käufe und Teilverkäufe verkürzen sie.
+function haltedauer(l) {
+  let gehalten = 0,
+    ein = 0,
+    geldzeit = 0;
+  for (const id of l) {
+    let s = 0,
+      c = 0,
+      seit = 0;
+    const bis = (t) => {
+      if (s > 1e-9) {
+        gehalten += t - seit;
+        geldzeit += c * (t - seit);
+      }
+      seit = t;
+    };
+    for (const k of inReihe(K.filter((x) => x.w === id))) {
+      bis(TAG(k.d));
+      if (k.art === 'v') c *= s > 0 ? Math.max(0, 1 - k.s / s) : 0;
+      else {
+        c += k.s * k.k;
+        ein += k.s * k.k;
+      }
+      s += k.art === 'v' ? -k.s : k.s;
+    }
+    bis(TAG(heute));
+  }
+  // bei mehreren Aktien zählt die Zeit seit dem ersten Kauf
+  if (l.length > 1) gehalten = TAG(heute) - TAG(ersterKauf(l));
+  return { jahre: gehalten / 365.25, schnitt: ein ? geldzeit / ein / 365.25 : 0 };
+}
+const jahreWort = (j) => {
+  const m = Math.max(1, Math.round(j * 12));
+  return j < 1 ? `${m} ${m === 1 ? 'Monat' : 'Monate'}` : `${de(j, 1)} Jahre`;
+};
+const dauerWort = (l) => {
+  const d = haltedauer(l);
+  return `${jahreWort(d.jahre)} ${l.length > 1 ? 'seit dem ersten Kauf' : 'gehalten'}${d.schnitt > 0 && d.jahre - d.schnitt >= 0.2 ? `, Geld im Schnitt ${d.schnitt < 1 ? jahreWort(d.schnitt) : de(d.schnitt, 1)}` : ''}`;
+};
 // unter einem Jahr wäre die Hochrechnung irreführend
-const zuKurz = (l) => !l.length || TAG(heute) - TAG(ersterKauf(l)) < 365;
+const zuKurz = (l) => !l.length || haltedauer(l).jahre * 365.25 < 365;
 const proJahr = (l, G = grundlage()) =>
   zuKurz(l) ? null : zinsfuss([...fluss(l, G), [TAG(heute), mitAbspaltungen(l).reduce((a, id) => a + pos(id).v, 0)]]);
 // Dasselbe Geld an denselben Tagen in einen Index gesteckt und genauso entnommen: was wäre er heute wert?

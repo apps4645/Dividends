@@ -37,12 +37,13 @@ Object.assign(FENSTER, {
       unter: `Im Schnitt seit ${dat(ersterKauf(e.l.map((q) => q.id)), 1)}, Dividenden ${bnWort()}`,
       inhalt:
         '<p>So viel Zinsen pro Jahr hätte ein Konto zahlen müssen, damit du mit denselben Ein- und Auszahlungen heute genauso viel hättest. Geld, das erst kurz investiert ist, zählt dabei weniger.</p>' +
+        `<p>${dauerWort(e.l.map((q) => q.id))}.</p>` +
         zwischen('Je Aktie') +
         balken(
           e.l
             .map((q) => ({
               n: q.w.n,
-              z: q.v > 0 ? '' : 'verkauft',
+              z: (q.v > 0 ? '' : 'verkauft, ') + dauerWort([q.id]),
               v: proJahr([q.id], G),
               id: q.id,
               ziel: zuFenster('trk', q.id),
@@ -133,7 +134,7 @@ function renditeFenster(x, p, art, name) {
           stReihe(e.st, 2),
           ['Zusammen', VE(e.ges, 2), 'summe'],
         ],
-        j ? [] : [['Gesamtrendite', VZ(e.pz)], pa != null && ['Rendite pro Jahr', VZ(pa)]],
+        j ? [] : [['Gesamtrendite', VZ(e.pz)], paReihe(pa, x ? [x] : e.l.map((q) => q.id))],
       ) +
       (x
         ? ''

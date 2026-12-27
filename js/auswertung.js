@@ -130,7 +130,7 @@ const depotKopf = (
 function gesamtTeil(tk, tv, tg) {
   if (!tg.l.length) return '';
   const start = ersterKauf(tg.l.map((e) => e.id));
-  return `<section>${kopfBn('Gesamtrendite')}<p class="les">Alles seit dem ersten Kauf im ${M[start.slice(5, 7) - 1]} ${start.slice(0, 4)}, auch die verkauften Aktien.</p><div class="kz"><button data-a="det" data-v="trg|">Insgesamt<b>${VZ(tg.pz)}</b></button><button data-a="det" data-v="trp|">Pro Jahr<b>${tg.pa == null ? '–' : VZ(tg.pa)}</b></button></div>${bloecke(
+  return `<section>${kopfBn('Gesamtrendite')}<p class="les">Alles seit dem ersten Kauf im ${M[start.slice(5, 7) - 1]} ${start.slice(0, 4)}, auch die verkauften Aktien.</p><div class="kz"><button data-a="det" data-v="trg|">Insgesamt<b>${VZ(tg.pz)}</b></button><button data-a="det" data-v="trp|">Pro Jahr<b>${tg.pa == null ? '–' : VZ(tg.pa)}</b></button></div><p class="mu" style="margin-top:8px">${dauerWort(tg.l.map((e) => e.id))}</p>${bloecke(
     [
       ['Kursgewinne im Depot', VE(tk.kurs), 'farbig'],
       tv.l.length > 0 && ['Kursgewinne aus Verkäufen', VE(tv.kurs), 'farbig'],
@@ -140,28 +140,40 @@ function gesamtTeil(tk, tv, tg) {
     ],
   )}${trHinweis('k', tg.ohne)}</section>`;
 }
-// Total Return einer Gruppe: Summe und ein Balken je Aktie. ta ist 'k' (seit Kauf) oder 'j' (ein Jahr), mx der größte Wert aller Balken
-function renditeListe(tr, ta, mx) {
+// Total Return einer Gruppe: Summe und ein Balken je Aktie. ta ist 'k' (seit Kauf) oder 'j' (ein Jahr), pa zeigt und sortiert nach Rendite pro Jahr, mx ist der größte Wert aller Balken
+function renditeListe(tr, ta, mx, pa) {
   const aktie = (e) => {
     const kt = ta === 'k' ? kursTeile(e) : { selbst: e.kurs, ab: [] },
-      abspaltung = kt.ab.map((a) => `<br>Abspaltung ${esc(a.n)} ${VE(a.kurs)}`).join(''),
-      steuer = Math.abs(e.st) < 0.5 ? '' : `<br>Steuern auf Verkäufe ${VE(-e.st)}`;
-    return `<button class="bz" data-a="det" data-v="tr${ta}|${esc(e.id)}"><span>${esc(e.w.n)}<small>${ta === 'j' && !(e.v > 0) ? 'inzwischen verkauft<br>' : ''}Kurs ${VE(kt.selbst)}${abspaltung}<br>Dividenden ${VE(e.div)}${steuer}</small></span><b>${VZ(e.pz)}</b><i style="width:${(Math.abs(e.pz) / mx) * 100}%${fb(e.id)}${e.pz < 0 ? ';background:var(--ann)' : ''}"></i></button>`;
+      wert = pa ? e.pa : e.pz,
+      klein = [
+        ta === 'j' && !(e.v > 0) && 'inzwischen verkauft',
+        ta === 'k' && dauerWort([e.id]),
+        ta === 'k' && (pa ? `insgesamt ${VZ(e.pz)}` : e.pa != null && `pro Jahr ${VZ(e.pa)}`),
+        `Kurs ${VE(kt.selbst)}`,
+        ...kt.ab.map((a) => `Abspaltung ${esc(a.n)} ${VE(a.kurs)}`),
+        `Dividenden ${VE(e.div)}`,
+        Math.abs(e.st) >= 0.5 && `Steuern auf Verkäufe ${VE(-e.st)}`,
+      ].filter(Boolean);
+    return `<button class="bz" data-a="det" data-v="tr${ta}|${esc(e.id)}"><span>${esc(e.w.n)}<small>${klein.join('<br>')}</small></span><b>${wert == null ? 'ab einem Jahr' : VZ(wert)}</b><i style="width:${(Math.abs(wert || 0) / mx) * 100}%${fb(e.id)}${wert < 0 ? ';background:var(--ann)' : ''}"></i></button>`;
   };
-  return `<div class="gross">${VZ(tr.pz)}</div>
+  const rang = (e) => (pa ? (e.pa ?? -Infinity) : e.pz);
+  return `<div class="gross">${pa ? (tr.pa == null ? '–' : VZ(tr.pa)) : VZ(tr.pz)}</div>${pa ? `<p class="mu">pro Jahr, ${dauerWort(tr.l.map((e) => e.id))}</p>` : ''}
   <div class="drei"><div><b>${VE(tr.kurs)}</b><br>Kurs</div><div><b>${VE(tr.div)}</b><br>Dividenden ${bnWort()}</div><div><b>${VE(tr.ges)}</b><br>zusammen</div></div>
   ${stReihe(tr.st) ? zeile(...stReihe(tr.st).slice(0, 2)) : ''}
   ${[...tr.l]
-    .sort((a, b) => b.pz - a.pz)
+    .sort((a, b) => (rang(b) > rang(a) ? 1 : rang(b) < rang(a) ? -1 : 0))
     .map(aktie)
     .join('')}`;
 }
 function renditenTeil(tk, tv, G) {
   const ta = S.tr === 'j' ? 'j' : 'k',
-    tr = ta === 'j' ? ertraege('j', G) : tk,
-    verk = ta === 'k' && tv.l.length ? tv : { l: [], ohne: [] },
-    mx = Math.max(0.001, ...[...tr.l, ...verk.l].map((e) => Math.abs(e.pz)));
-  return `<section><h2>Total Return je Aktie ${ta === 'j' ? 'in einem Jahr' : 'im Depot'}</h2><p class="les">Kursgewinn und gezahlte Dividenden ${bnWort()} zusammen${S.netto && ta === 'k' ? ', abzüglich Steuern auf Verkäufe' : ''}.</p>${wahl(
+    pa = ta === 'k' && S.rang === 'pa',
+    // seit Kauf bekommt jede Aktie auch ihre Rendite pro Jahr
+    mitPa = (g) => ({ ...g, l: g.l.map((e) => ({ ...e, pa: proJahr([e.id], G) })) }),
+    tr = ta === 'j' ? ertraege('j', G) : mitPa(tk),
+    verk = ta === 'k' && tv.l.length ? mitPa(tv) : { l: [], ohne: [] },
+    mx = Math.max(0.001, ...[...tr.l, ...verk.l].map((e) => Math.abs((pa ? e.pa : e.pz) || 0)));
+  return `<section><h2>Total Return je Aktie ${ta === 'j' ? 'in einem Jahr' : 'im Depot'}</h2><p class="les">Kursgewinn und gezahlte Dividenden ${bnWort()} zusammen${S.netto && ta === 'k' ? ', abzüglich Steuern auf Verkäufe' : ''}.${ta === 'k' ? ' „Geld im Schnitt“ sagt, wie viele Jahre dein Geld angelegt war, wenn man spätere Käufe mitrechnet.' : ''}</p>${wahl(
     'tr',
     'Zeitraum',
     ta,
@@ -170,8 +182,21 @@ function renditenTeil(tk, tv, G) {
       ['j', 'Ein Jahr'],
     ],
     'margin:8px 0 12px',
-  )}${tr.l.length ? renditeListe(tr, ta, mx) : ''}${trHinweis(ta, tr.ohne, undefined, tr.gesch)}</section>
-  ${verk.l.length ? `<section class="abgesetzt"><h2>Total Return je verkaufte Aktie</h2><p class="les">Vom Kauf bis zum Verkauf, Kursgewinn und gezahlte Dividenden ${bnWort()} zusammen.</p>${renditeListe(verk, 'k', mx)}${verk.ohne.length ? `<p class="mu" style="margin-top:12px">Nicht dabei: ${verk.ohne.map(esc).join(', ')}. Dort fehlt der Kaufkurs.</p>` : ''}</section>` : ''}`;
+  )}${
+    ta === 'k'
+      ? `<p class="mu">Sortieren nach</p>${wahl(
+          'rang',
+          'Sortieren nach',
+          pa ? 'pa' : 'pz',
+          [
+            ['pz', 'Gesamtrendite'],
+            ['pa', 'Rendite pro Jahr'],
+          ],
+          'margin:4px 0 12px',
+        )}`
+      : ''
+  }${tr.l.length ? renditeListe(tr, ta, mx, pa) : ''}${trHinweis(ta, tr.ohne, undefined, tr.gesch)}</section>
+  ${verk.l.length ? `<section class="abgesetzt"><h2>Total Return je verkaufte Aktie</h2><p class="les">Vom Kauf bis zum Verkauf, Kursgewinn und gezahlte Dividenden ${bnWort()} zusammen.</p>${renditeListe(verk, 'k', mx, pa)}${verk.ohne.length ? `<p class="mu" style="margin-top:12px">Nicht dabei: ${verk.ohne.map(esc).join(', ')}. Dort fehlt der Kaufkurs.</p>` : ''}</section>` : ''}`;
 }
 function aufteilungTeil({ P, wert }) {
   const art = S.dauf || 'n',
