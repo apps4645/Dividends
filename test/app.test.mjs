@@ -1923,7 +1923,19 @@ test('Tageskurse: Feiertage, Währung am Tag, Abweichung vom Schlusskurs und kei
   assert.match(x('kursWort()'), /Für Probe plc fehlen Tageskurse/);
   // Fremdwährung: Kurs und Wechselkurs desselben Tages
   x(
-    "FX_ALT.$=verlauf('2025-01-06: 1.25\\n2025-01-07: 1\\n2025-01-08: 2');FX.$=0.5;WERTE.GB3.u='$';WERTE.GB3.tl=0;WERTE.GB3.tk='2025-01-06 10 10 10'",
+    "FX_ALT.$=verlauf('2025-01-06: 1.25\\n2025-01-07: 1\\n2025-01-08: 2');FX.$=0.5;WERTE.GB3.u='$';WERTE.GB3.tl=0;WERTE.GB3.tk='2025-01-06'+' 10'.repeat(30)",
   );
-  assert.deepEqual([...x('tageskurse(WERTE.GB3).map((p)=>+p[1].toFixed(4))')], [8, 10, 5]);
+  assert.deepEqual([...x('tageskurse(WERTE.GB3).slice(0,3).map((p)=>+p[1].toFixed(4))')], [8, 10, 5]);
+  x("WERTE.GB3.tl=0;WERTE.GB3.tk='2025-01-06 10 10'");
+  assert.equal(x('tageskurse(WERTE.GB3).length'), 0);
+  // ohne Tageskurse zählt auch ein einzeln eingetragener Kurs
+  d.aktien[1].Jahresendkurse = '2025-03-03: 7\n2025: 9';
+  x(`uebernimm(${JSON.stringify(d)});K=[]`);
+  const zwei = x('Object.values(WERTE)[1]');
+  assert.equal(zwei.einzel.length, 1);
+  assert.ok(
+    x(
+      '(()=>{const [i,w]=Object.entries(WERTE)[1];return Math.abs(standAm(kursreihe(i),TAG("2025-03-03"))-w.einzel[0][1])<1e-9&&w.je[2025]>0&&!("03-0" in w.je)})()',
+    ),
+  );
 });

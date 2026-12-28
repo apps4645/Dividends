@@ -15,6 +15,7 @@ async function lauf({ schluessel = 'geheim', kaputt = [] } = {}) {
       { Aktie: 'Pfund', Symbol: 'BBB', Kurswährung: 'Pence', Kurs: 100 },
       { Aktie: 'Verkauft', 'Symbol früher': 'CCC', Kurswährung: 'USD' },
       { Aktie: 'Verschwunden', 'Symbol früher': 'DDD', Kurswährung: 'USD' },
+      { Aktie: 'Einzelner Kurs', 'Symbol früher': 'EEE', Kurswährung: 'USD' },
       { Aktie: 'Schon da', 'Symbol früher': 'CCC', Kurswährung: 'USD', Tageskurse: '2024-01-01 1' },
     ],
     Vergleich: [{ Index: 'I', Symbol: 'III' }],
@@ -34,8 +35,10 @@ async function lauf({ schluessel = 'geheim', kaputt = [] } = {}) {
       );
     if (u.pathname.startsWith('/yahoo/')) {
       if (kaputt.includes(ziel) || ziel === 'DDD') return senden({}, 404);
-      const n = 900,
-        currency = { AAA: 'USD', CCC: 'USD', BBB: 'GBp', III: 'EUR', 'EURUSD=X': 'USD', 'EURGBP=X': 'GBP' }[ziel],
+      const n = ziel === 'EEE' ? 3 : 900,
+        currency = { AAA: 'USD', CCC: 'USD', EEE: 'USD', BBB: 'GBp', III: 'EUR', 'EURUSD=X': 'USD', 'EURGBP=X': 'GBP' }[
+          ziel
+        ],
         timestamp = Array.from({ length: n }, (_, i) => Math.floor((Date.now() - (n - 1 - i) * TAG) / 1000) - 7200);
       return senden({
         chart: {
@@ -100,6 +103,7 @@ test('Kursabruf trägt Kurse, Vorjahr, Jahresenden, Indizes und Wechselkurse ein
   assert.ok(+alt.Tageskurse.split(' ').at(-1) < 109);
   // Was es bei Yahoo nicht mehr gibt, wird nur erwähnt, was schon da ist, nicht neu geholt
   assert.match(text, /Zeile 5, früherer Verlauf: HTTP 404/);
+  assert.match(text, /Zeile 6, früherer Verlauf: zu wenig Kurse/);
   assert.equal(g.Aktien.length, 3);
   assert.deepEqual(
     g.Wechselkurse.map((z) => [z.fields.Währung, z.fields['Kurs je Euro'], z.fields.Verlauf.includes(': ')]),

@@ -86,7 +86,8 @@ function tageskurse(w) {
       t += (Math.floor(t) - 1) % 7 ? 1 : 3;
     }
   }
-  return (w.tl = stufen(l));
+  // Einzelne Kurse ergeben keinen Verlauf, dann schätzt die App wie ohne
+  return (w.tl = stufen(l.length < 20 ? [] : l));
 }
 // Firmenprofil. „Umsatzquellen“ hat eine Überschrift und danach Zeilen wie „Mieten: 91,7 %“.
 function profil(a) {
@@ -170,6 +171,8 @@ function uebernimm(d) {
       tag: istTag(a.Kurstag) ? a.Kurstag : '',
       tk: a.Tageskurse || '',
       je: {},
+      // einzelne frühere Schlusskurse, Zeilen „2022-04-11: 24,78“ im selben Feld wie die Jahresendkurse
+      einzel: verlauf(a.Jahresendkurse).map(([t, k]) => [t, k * euroAm(t, u)]),
       gj: {},
       gjText: '',
       z: [],
@@ -267,7 +270,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.45';
+const VERSION = '2.46';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

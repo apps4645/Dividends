@@ -142,6 +142,7 @@ function kursreihe(id) {
   }
   for (const [j, k] of Object.entries(w.je || {})) if (k > 0) p[`${j}-12-31`] = k;
   if (w.alt > 0) p[vorEinemJahr(heute)] = w.alt;
+  for (const [t, k] of w.einzel || []) p[TAGNAME(t)] = k;
   for (const k of K) if (k.w === id && k.k > 0) p[k.d] = k.k;
   if (w.kurs > 0) p[w.tag || heute] = p[heute] = w.kurs;
   return Object.entries(p)

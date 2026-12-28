@@ -34,6 +34,8 @@ async function verlauf(symbol, waehrung, frueher = false) {
     .filter(([tag, k]) => k > 0 && tag >= BEGINN)
     .map(([tag, k]) => [tag, rund(k)]);
   if (!l.length || (!frueher && l.at(-1)[0] < vorTagen(10))) throw new Info('kein aktueller Kurs');
+  // Kürzel verschwundener Firmen liefern manchmal nur noch einen einzelnen Kurs
+  if (frueher && l.length < 20) throw new Info('zu wenig Kurse');
   return l;
 }
 // Letzter Wert je Abschnitt, als Zeilen „Schlüssel: Wert“
