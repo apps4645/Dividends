@@ -13,7 +13,7 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 | `js/ansichten.js`, `js/auswertung.js` | gemeinsame Bausteine, Analyse, Ausblick, Depotauswertung          |
 | `js/aktie.js`                         | Seite einer Aktie                                                 |
 | `js/sperre.js`                        | Gerätesperre mit Fingerabdruck, Gesicht oder PIN, wird zuerst geladen |
-| `js/geraet.js`                        | Ansicht für Handy, Tablet und Desktop, Aufteilung in Spalten      |
+| `js/geraet.js`                        | Ansicht für Handy, Tablet und Desktop, Spalten, Vollbild          |
 | `js/bericht.js` | Aktienanalyse hinter dem A-Knopf, Text aus dem Feld „Analyse“ |
 | `js/mosaik.js`                        | Farben, Kacheln, Übersicht, Kalender, Depot                       |
 | `js/detail.js`, `js/detail-depot.js`  | Detailfenster und Firmenprofil, je Fenster eine Funktion          |

@@ -224,6 +224,7 @@ function einst() {
     [['auto', 'Auto'], ...Object.entries(GERAETE)],
     'margin-top:6px',
   )}<p class="mu" id="eans" style="margin-top:8px">${ansichtText()}</p></div>
+  ${vollTeil()}
   <div style="margin-top:14px"><b>Farben</b>${wahl(
     'modus',
     'Farben',

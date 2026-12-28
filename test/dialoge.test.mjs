@@ -289,6 +289,48 @@ async function pruefungen() {
   waehle('auto');
   d.close();
 
+  // Vollbild: Attrappe, weil der Browser es ohne echtes Tippen ablehnt
+  let voll = null,
+    erlaubt = true;
+  Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+  Object.defineProperty(document, 'fullscreenElement', { get: () => voll, configurable: true });
+  wurzel.requestFullscreen = async () => {
+    if (!erlaubt) throw new TypeError('abgelehnt');
+    voll = wurzel;
+  };
+  document.exitFullscreen = async () => (voll = null);
+  const vollKnopf = (v) => q(`#d [data-a=voll][data-v="${v}"]`),
+    vollGemerkt = () => JSON.parse(localStorage.getItem('dividenden-v1')).E.voll;
+  q('h1, header').click();
+  pruef('Vollbild ist zuerst aus', !voll);
+  einst();
+  erlaubt = false;
+  vollKnopf(1).click();
+  await ruhe();
+  pruef(
+    'Vollbild abgelehnt',
+    vollKnopf('').ariaPressed === 'true' && vollGemerkt() === false && /nicht geklappt/.test(q('#evo').textContent),
+  );
+  erlaubt = true;
+  vollKnopf(1).click();
+  await ruhe();
+  pruef('Vollbild an', voll === wurzel && d.open && vollKnopf(1).ariaPressed === 'true' && vollGemerkt() === true);
+  d.close();
+  // von Hand verlassen oder App neu geöffnet: Das nächste Tippen holt es zurück
+  voll = null;
+  q('header').click();
+  await ruhe();
+  pruef('Vollbild nach dem Tippen wieder da', voll === wurzel);
+  einst();
+  voll = null;
+  vollKnopf('').click();
+  await ruhe();
+  pruef('Vollbild aus', !voll && vollGemerkt() === false);
+  d.close();
+  q('header').click();
+  await ruhe();
+  pruef('Vollbild bleibt aus', !voll);
+
   // Detailfenster öffnen und schließen
   S.tab = 'start';
   zeig();

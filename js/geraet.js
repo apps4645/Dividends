@@ -125,3 +125,46 @@ const zeichenFuer = (tab) =>
     : '';
 const ansichtText = () =>
   `Gerade siehst du die Ansicht „${GERAETE[LAGE.art]}“. „Auto“ erkennt das Gerät selbst. Die Auswahl gilt nur auf diesem Gerät${document.documentElement.clientWidth < AB_BREIT ? ', und auf schmalen Bildschirmen bleibt es bei „Mobil“' : ''}.`;
+
+// ---- Vollbild ----
+// Blendet die Leisten des Geräts oben und unten aus. Der Browser erlaubt das nur beim Tippen und merkt es sich nicht,
+// deshalb kommt das Vollbild nach jedem Öffnen der App mit der ersten Berührung.
+const vollGeht = () => !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
+// Ein- oder ausschalten. Wahr, wenn es geklappt hat.
+async function vollbild(an) {
+  try {
+    if (an && !document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    if (!an && document.fullscreenElement) await document.exitFullscreen();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+// Nach dem Tippen wieder ins Vollbild, falls gewählt. Ein Link öffnet eine andere Seite, da lohnt es nicht.
+function vollNachTippen(ziel) {
+  if (!ZU && E.voll && !document.fullscreenElement && !ziel?.closest?.('a[target],[data-a=voll]')) vollbild(true);
+}
+// Ohne die Leisten ist mehr Platz: Auf breiten Bildschirmen richten sich Bilder nach der Höhe, also neu messen
+function vollGewechselt() {
+  LAGE = { ...LAGE, fenster: 0 };
+  if (bereit && !ZU && LAGE.breit) zeig();
+}
+const vollTeil = () =>
+  `<div style="margin-top:14px"><b>Bildschirm</b>${
+    vollGeht()
+      ? wahl(
+          'voll',
+          'Bildschirm',
+          E.voll ? 1 : '',
+          [
+            ['', 'Normal'],
+            [1, 'Vollbild'],
+          ],
+          'margin-top:6px',
+        )
+      : ''
+  }<p class="mu" id="evo" role="status" style="margin-top:8px">${
+    vollGeht()
+      ? 'Vollbild blendet die Leisten deines Geräts oben und unten aus. Nach dem Öffnen der App kommt es, sobald du das erste Mal tippst. Die Auswahl gilt nur auf diesem Gerät.'
+      : 'Vollbild geht hier nicht, dieser Browser bietet es nicht an.'
+  }</p></div>`;
