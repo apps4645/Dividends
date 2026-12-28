@@ -512,6 +512,93 @@ button.zeile.wahl {
   font-weight: 400;
   color: var(--mu);
 }
+.vn.vier {
+  grid-template-columns: 0.9fr 1fr 1fr 1fr;
+}
+.vn.vier > * {
+  text-align: right;
+  padding-left: 4px;
+  border-top: 1px solid var(--ln);
+  padding-bottom: 10px;
+}
+.vn.vier > :nth-child(4n + 1) {
+  text-align: left;
+  padding-left: 0;
+}
+.vn.vier > :nth-child(-n + 4) {
+  border: 0;
+  padding-bottom: 2px;
+}
+/* Rechenbeispiel: Beträge bleiben in einer Zeile, auf schmalen Handys etwas kleiner */
+.vn.tafel {
+  grid-template-columns: auto auto auto;
+}
+.vn.tafel > * {
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .vn.tafel,
+  .vn.vier {
+    font-size: 14px;
+  }
+}
+/* Vergleich mit dem Index: Kopf einer Methode und Rechenbeispiel */
+.mth {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 22px 0 6px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--card);
+  text-align: left;
+}
+.mth small {
+  display: block;
+  color: var(--mu);
+}
+.mth em {
+  flex: none;
+  font-style: normal;
+  font-weight: 700;
+}
+.mthw .mth {
+  margin: 0 0 8px;
+}
+.schritte {
+  display: grid;
+  gap: 18px;
+}
+.schritt {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+}
+.schritt > i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--akz);
+  color: var(--bg);
+  font-style: normal;
+  font-weight: 700;
+}
+.schritt p {
+  margin: 2px 0 8px;
+}
+.merke {
+  padding: 14px;
+  border-radius: 14px;
+  border: 2px solid var(--akz);
+}
+.merke b {
+  display: block;
+}
 /* Szenarien */
 .szl {
   display: flex;

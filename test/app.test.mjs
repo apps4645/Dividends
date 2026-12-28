@@ -345,16 +345,25 @@ test('Vergleich mit dem Index: gleiche Einzahlungen und Entnahmen', () => {
   x(
     `uebernimm(${JSON.stringify(d)});K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2024-12-31',art:'k'},{id:'b',w:'DE1',s:50,k:40,g:0,d:'2026-01-01',art:'v'}];WERTE.DE1.z=[]`,
   );
-  const v = x("vergleich(['DE1'])");
-  assert.equal(v.length, 1);
-  // 3.000 Euro werden zu 4.500, die Entnahme von 2.000 Euro wäre 2.400 wert
-  nah(v[0].v, 4500 - 2400);
-  nah(v[0].ges, 2100 + 2000 - 3000);
-  // ein Jahr: 4.000 Euro am Anfang, im Januar 2.000 Euro entnommen
-  nah(v[0].jahr, ((4000 * 150) / 110 - 2400 + 2000 - 4000) / 4000);
-  // steckt das Depot selbst im Index, kommt dieselbe Rendite heraus
+  const [ich, i, ...mehr] = x("indexVergleich('g')");
+  assert.equal(mehr.length, 0);
+  // 3.000 Euro eigenes Geld werden im Index zu 4.500. Der Verkauf im Depot ist keine Entnahme, sein Erlös wartet auf den nächsten Kauf.
+  nah(ich.eigen, 3000);
+  nah(ich.topf, 2000);
+  nah(ich.v, 50 * 50 + 2000);
+  nah(i.v, 4500);
+  nah(i.ges, 1500);
+  // ein Jahr bis zum letzten Indexkurs: 4.000 Euro am Anfang
+  nah(x("indexVergleich('j')")[1].v, (4000 * 150) / x("standAm(INDEX[0].l,TAG('2025-07-31'))"));
+  // ein Kauf aus dem Erlös ist kein neues Geld, erst was darüber hinausgeht
+  x("K.push({id:'c',w:'DE1',s:50,k:45,g:0,d:'2026-03-02',art:'k'})");
+  nah(x("indexVergleich('g')")[0].eigen, 3250);
+  // steckt das Depot selbst im Index, kommt mit beiden Methoden dieselbe Rendite heraus
   x('K=[K[0]];WERTE.DE1.kurs=45');
-  nah(x("vergleich(['DE1'])[0].pa"), x("proJahr(['DE1'])"));
+  const [a, b] = x("indexVergleich('g')");
+  nah(a.geld, b.geld);
+  nah(a.geld, x("proJahr(['DE1'])"));
+  nah(a.zeit, Math.pow(1.5, 365 / x("TAG('2026-08-01')-TAG('2024-12-31')")) - 1);
   assert.ok(x("S.ana='w';V.analyse(alle())").includes('Testindex'));
 });
 
@@ -507,7 +516,8 @@ test('Ein Jahr zurück: Schalttag und veraltete Indexkurse', () => {
   d.vgl = [{ Index: 'Alt', Kurse: '2024-12-31: 100\n2025-07-31: 120\n2026-07-31: 150' }];
   x(`uebernimm(${JSON.stringify(d)});K=[{id:'a',w:'DE1',s:1,k:30,g:0,d:'2025-01-01',art:'k'}]`);
   // auch lange nach dem letzten Kurs steht hier ein ganzes Jahr und nicht 0 %
-  nah(x("vergleich(['DE1'])[0].jahr"), 0.25);
+  nah(x("indexVergleich('j')")[1].zeit, 0.25);
+  nah(x("indexVergleich('j')")[1].geld, 0.25);
 });
 
 test('Dividenden ohne passende Aktie werden gezählt', () => {
@@ -1723,7 +1733,7 @@ test('Investiert: je Jahr Käufe minus Verkäufe, zuerst bezahlt aus Netto-Divid
   assert.match(x('V.dash(alle())'), /Reingeflossen seit 2024.*4\.000.*gekauft 3\.000.*verkauft 3\.500/s);
 });
 
-test('Vergleich nach Verkauf: der Index zahlt Vorabpauschale, Steuern auf Entnahmen und auf den Verkauf', () => {
+test('Vergleich nach Verkauf: der Index zahlt Steuern auf die Vorabpauschale und auf den Verkauf', () => {
   const x = mitDepot('2026-08-01'),
     d = structuredClone(DATEN),
     satz = 0.26375;
@@ -1742,33 +1752,26 @@ test('Vergleich nach Verkauf: der Index zahlt Vorabpauschale, Steuern auf Entnah
     vp = ((100 * 0.7 * 0.0253) / 1) * (10 / 12),
     vorab = s0 * vp * 0.7 * satz;
   x("K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-03-03',art:'k'}]");
-  let r = x('indexVerkauf(INDEX[0],fluss(["DE1"],grundlage()))');
+  const r = x("indexLauf(INDEX[0],[[TAG('2025-03-03'),-3000]],true)");
   // die Vorabsteuer wird aus dem ETF bezahlt, auch dieser Verkauf kostet Steuern
   const raus1 = vorab / (110 - (110 - kurs - vp) * 0.7 * satz),
     s1 = s0 - raus1;
   nah(r.v, s1 * 150);
   nah(r.steuer, s1 * (150 - kurs - vp) * 0.7 * satz);
   nah(r.bisher, vorab + raus1 * (110 - kurs - vp) * 0.7 * satz);
-  // Verkauf im Depot: nach Steuern kommt aus dem ETF derselbe Betrag
-  x("K.push({id:'b',w:'DE1',s:20,k:30,g:0,d:'2026-05-06',art:'v'})");
-  r = x('indexVerkauf(INDEX[0],fluss(["DE1"],grundlage()))');
-  const raus2 = 600 / (120 - (120 - kurs - vp) * 0.7 * satz);
-  nah(r.v, (s1 - raus2) * 150);
-  // Mit großem Pauschbetrag fällt nirgends Steuer an, dann ist es der einfache Vergleich
+  // die zeitgewichtete Rendite verliert genau den Anteil, den die Steuer kostet
+  nah(r.bleibt[2026], s1 / s0);
+  // Mit großem Pauschbetrag fällt nirgends Steuer an, dann ist netto wie brutto
   x('E.frei=1e6');
-  const n = x("nachVerkauf(ertraege('g'),grundlage())"),
-    v = x("vergleich(['DE1'])[0]");
-  nah(n[1].v, v.v);
-  nah(n[1].ges, v.ges);
-  nah(n[1].pa ?? 0, v.pa ?? 0);
+  nah(x("indexVergleich('g')")[1].verkauft.rest, s0 * 150);
   // Das Depot rechnet wie der gedachte Verkauf auf der Aktienseite
   x('E.frei=1000');
   const p = x("probeVerkauf('DE1')"),
-    [ich] = x("nachVerkauf(ertraege('g'),grundlage())");
+    [{ verkauft: ich }] = x("indexVergleich('g')");
   nah(ich.steuer, p.steuer);
   nah(ich.ges, p.ges);
   nah(ich.pz, p.pz);
-  nah(ich.pa ?? 0, p.pa ?? 0);
+  nah(ich.geld ?? 0, p.pa ?? 0);
   // steht nur netto und nur beim Vergleich seit Beginn
   const da = /Heute alles verkauft und versteuert/;
   x("S.tab='analyse';S.ana='w';S.vgl='g'");
@@ -1777,8 +1780,6 @@ test('Vergleich nach Verkauf: der Index zahlt Vorabpauschale, Steuern auf Entnah
   assert.doesNotMatch(x('V.analyse(alle())'), da);
   x("S.vgl='g';S.netto=false");
   assert.doesNotMatch(x('V.analyse(alle())'), da);
-  // Verlust am Index: keine Steuer, und mehr entnehmen, als da ist, geht nicht
-  assert.equal(x("indexVerkauf(INDEX[0],[[TAG('2025-03-03'),-100],[TAG('2026-05-06'),500]])"), null);
 });
 
 test('Vergleich mit dem Index: netto zahlt auch der Index laufende Steuern, brutto nicht', () => {
@@ -1788,14 +1789,16 @@ test('Vergleich mit dem Index: netto zahlt auch der Index laufende Steuern, brut
   x(
     `uebernimm(${JSON.stringify(d)});E.frei=0;K=[{id:'a',w:'DE1',s:100,k:30,g:0,d:'2025-01-02',art:'k'}];WERTE.DE1.z=[]`,
   );
-  const v = () => x("(()=>{const q=vergleich(['DE1'])[0];return {v:q.v,ges:q.ges,jahr:q.jahr}})()");
-  const brutto = v();
+  const v = () => x("indexVergleich('g')")[1],
+    brutto = v();
   nah(brutto.v, (3000 * 150) / x("standAm(INDEX[0].l,TAG('2025-01-02'))"));
   x('S.netto=true');
-  const netto = v(),
-    q = x("indexVerkauf(INDEX[0],fluss(['DE1'],grundlage()))");
-  nah(netto.v, q.v);
-  assert.ok(q.bisher > 0 && netto.v < brutto.v - 1 && netto.jahr < brutto.jahr);
+  const netto = v();
+  assert.ok(netto.bisher > 0 && netto.v < brutto.v - 1 && netto.geld < brutto.geld && netto.zeit < brutto.zeit);
+  nah(
+    netto.v / brutto.v,
+    Object.values(netto.je).reduce((a, f) => a * f, 1) / Object.values(brutto.je).reduce((a, f) => a * f, 1),
+  );
   // ohne steuerpflichtigen Ertrag kein Unterschied
   x('E.frei=1e6');
   nah(v().v, brutto.v);
@@ -1817,4 +1820,64 @@ test('Gedachter Verkauf: Dividenden mit vergangenem Ex-Tag zählen mit, auch wen
   nah(x("probeVerkauf('DE1')").offen, 0);
   // beim Total Return seit Kauf zählen weiter nur gezahlte
   nah(x("ertrag('DE1','k').div"), 0);
+});
+
+test('Zeitgewichtet: Zeitpunkt und Höhe der Käufe zählen nicht, Dividenden und Steuern schon', () => {
+  const x = mitDepot('2026-08-01');
+  x(
+    "WERTE.DE1.z=[['2025-06-02','2025-06-05',3,'','€'],['2026-05-04','2026-05-06',2,'','€']];WERTE.DE1.je={2024:30,2025:40};WERTE.DE1.alt=0;E.frei=0",
+  );
+  const kette = (k, netto) => {
+    x(`S.netto=${netto};K=${JSON.stringify(k)}`);
+    return Object.values(x("zeitDepot(['DE1'],grundlage(),'2024-12-31')")).reduce((a, f) => a * f, 1);
+  };
+  const k = (s, d, art = 'k', p = 40) => ({ id: d + art, w: 'DE1', s, k: p, g: 0, d, art });
+  const klein = kette([k(10, '2024-12-31', 'k', 30)], false),
+    viel = kette([k(10, '2024-12-31', 'k', 30), k(5000, '2025-12-31')], false),
+    k1 = x("standAm(kursreihe('DE1'),TAG('2025-06-02'))"),
+    k2 = x("standAm(kursreihe('DE1'),TAG('2026-05-04'))");
+  nah(klein, (50 / 30) * (1 + 3 / k1) * (1 + 2 / k2));
+  nah(viel, klein);
+  nah(kette([k(10, '2024-12-31', 'k', 30)], true), (50 / 30) * (1 + (3 * 0.73625) / k1) * (1 + (2 * 0.73625) / k2));
+  // eine Pause ohne Aktien zählt nicht mit, die Steuer auf den Verkauf schon
+  const pause = kette([k(10, '2024-12-31', 'k', 30), k(10, '2025-12-31', 'v'), k(7, '2026-07-01', 'k', 45)], true);
+  nah(pause, (40 / 30) * (1 + (3 * 0.73625) / k1) * (1 - (100 * 0.26375) / 400) * (50 / 45));
+  // eine Abspaltung kostet nichts, ihr Wert ist Ertrag
+  x("WERTE.GB3.von='DE1';WERTE.GB3.z=[];WERTE.GB3.je={};WERTE.DE1.z=[]");
+  const ab = kette(
+    [k(10, '2024-12-31', 'k', 30), { id: 'g', w: 'GB3', s: 10, k: 0, g: 0, d: '2025-12-31', art: 'k' }],
+    false,
+  );
+  nah(ab, (50 / 30) * 1 + x('WERTE.GB3.kurs') / 30);
+});
+
+test('Rechenbeispiel: beide Methoden gehen auf, brutto, netto und nach dem Verkauf', () => {
+  const x = mitDepot('2026-08-01'),
+    satz = 0.26375;
+  const b = x('beispiel(false)'),
+    n = x('beispiel(true)');
+  nah(b.ende, 19530);
+  nah(b.ges, 4030);
+  nah(10000 * (1 + b.geld) ** 2 + 5500 * (1 + b.geld), b.ende);
+  nah((1 + b.zeit) ** 2, (57.75 / 50) * (63 / 55));
+  nah(b.etf.ende, 18150);
+  // netto: 550 € Dividende minus Steuer wird angelegt, am Ende stimmt Kursgewinn plus Dividenden mit dem Gewinn überein
+  nah(n.neu, (550 * (1 - satz)) / 55);
+  nah(n.kurs + 550 * (1 - satz) + n.s * 3 * (1 - satz), n.ges);
+  nah(10000 * (1 + n.geld) ** 2 + 5500 * (1 + n.geld), n.ende);
+  // Verkauf: Aktien ganz, ETF zu 70 % steuerpflichtig
+  nah(n.rest, n.ende - n.kurs * satz);
+  nah(n.etf.rest, 18150 - 2650 * 0.7 * satz);
+  nah(10000 * (1 + n.etf.geldV) ** 2 + 5500 * (1 + n.etf.geldV), n.etf.rest);
+  // Regler
+  assert.match(x('methodeZins(0.149)'), /Passt: 14,9/);
+  assert.match(x('methodeZins(0.1)'), /Zu wenig/);
+  assert.match(x('methodeZins(0.2)'), /Zu viel/);
+  // jedes Fenster lässt sich zeichnen, der gedachte Verkauf lässt den Schalter stehen
+  for (const netto of [false, true])
+    for (const m of ['geld', 'zeit', 'verkauf']) {
+      const f = x(`S.netto=${netto};FENSTER.mth('${m}')`);
+      assert.ok(!/NaN|undefined|Infinity/.test(Object.values(f).join()), m);
+      assert.equal(x('S.netto'), netto);
+    }
 });

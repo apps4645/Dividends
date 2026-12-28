@@ -15,55 +15,6 @@ const anaTab = () =>
 // Steuern auf Verkäufe als Zeile, nur wenn es welche gibt
 const stWort = (st) => (st < 0 ? 'Steuererstattung aus Verkäufen' : 'Steuern auf Verkäufe');
 const stReihe = (st, n = 0) => Math.abs(st) >= 0.005 && [stWort(st), VE(-st, n), 'farbig'];
-// Depot gegen Indizes, seit dem ersten Kauf oder in einem Jahr
-function vergleichTeil(tg, G) {
-  const X = tg.l.length
-    ? vergleich(
-        tg.l.map((e) => e.id),
-        G,
-      )
-    : [];
-  if (!X.length) return '';
-  const j = S.vgl === 'j',
-    ich = { n: 'Dein Depot', ich: 1, pa: tg.pa, ges: tg.ges, jahr: j ? ertraege('j', G).pz : null },
-    w = (q) => (j ? q.jahr : q.pa),
-    R = [ich, ...X].filter((q) => w(q) != null).sort((a, b) => w(b) - w(a)),
-    mx = Math.max(0.001, ...R.map((q) => Math.abs(w(q))));
-  return `<section>${kopfBn('Vergleich mit dem Index')}${wahl(
-    'vgl',
-    'Zeitraum',
-    j ? 'j' : 'g',
-    [
-      ['g', 'Pro Jahr seit Beginn'],
-      ['j', 'Letztes Jahr'],
-    ],
-    'margin:8px 0 12px',
-  )}${R.map(
-    (q) =>
-      `<button class="bz" data-a="det" data-v="vgl|"><span>${q.ich ? `<strong>${q.n}</strong>` : esc(q.n)}${j ? '' : `<small>Gewinn ${VE(q.ges)}</small>`}</span><b>${VZ(w(q))}</b><i style="width:${(Math.abs(w(q)) / mx) * 100}%${w(q) < 0 ? ';background:var(--ann)' : q.ich ? '' : ';background:var(--grau)'}"></i></button>`,
-  ).join('')}<p class="mu" style="margin-top:12px">${
-    j
-      ? 'Als hättest du dein Depot vor einem Jahr und alle Käufe seitdem in den Index gesteckt. Alles in Euro, mit Dividenden.'
-      : 'Als hättest du an denselben Tagen dasselbe Geld in den Index gesteckt und genauso viel entnommen.'
-  }${S.netto ? ' Der Index zahlt dabei seine laufenden Steuern, die Steuer auf den Kursgewinn fehlt bei beiden.' : ''}</p>${j ? '' : verkaufVergleich(tg, G)}</section>`;
-}
-// Nur netto, unter dem Vergleich: Depot und Index heute verkauft, beide mit der Steuer auf ihren Gewinn
-function verkaufVergleich(tg, G) {
-  const R = S.netto ? nachVerkauf(tg, G) : [];
-  if (!R.length) return '';
-  const wert = (q) => q.pa ?? q.pz,
-    mx = Math.max(0.001, ...R.map((q) => Math.abs(wert(q))));
-  return `<h2 style="margin:28px 0 0">Heute alles verkauft und versteuert</h2><p class="mu" style="margin:4px 0 8px">Nur durchgerechnet: Depot und Index werden heute verkauft und zahlen beide die Steuer auf ihren Gewinn.${R[0].pa == null ? '' : ' Die Prozente rechts sind pro Jahr.'}</p>${[
-    ...R,
-  ]
-    .sort((a, b) => wert(b) - wert(a))
-    .map(
-      (q) =>
-        `<button class="bz" data-a="det" data-v="vgs|"><span>${q.ich ? `<strong>${q.n}</strong>` : esc(q.n)}<small>Total Return ${VZ(q.pz)}<br>Gewinn ${VE(q.ges)}<br>${verkaufSteuerWort(q)} ${eur(Math.abs(q.steuer), 0)}</small></span><b>${VZ(wert(q))}</b><i style="width:${(Math.abs(wert(q)) / mx) * 100}%${wert(q) < 0 ? ';background:var(--ann)' : q.ich ? '' : ';background:var(--grau)'}"></i></button>`,
-    )
-    .join('')}`;
-}
-const verkaufSteuerWort = (q) => (q.steuer < -0.5 ? 'Steuererstattung beim Verkauf' : 'Steuern beim Verkauf');
 // Was beim Total Return fehlt oder nur angenommen ist
 const trHinweis = (art, ohne, id, gesch = []) => {
   const t = [
@@ -323,7 +274,7 @@ function depotAna() {
   return [
     depotKopf(X, tk),
     gesamtTeil(tk, tv, tg),
-    vergleichTeil(tg, G),
+    vergleichTeil(G),
     renditenTeil(tk, tv, G),
     aufteilungTeil(X),
     bewertungTeil(X),

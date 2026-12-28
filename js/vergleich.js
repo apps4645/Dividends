@@ -1,49 +1,25 @@
 'use strict';
-// Vergleich des Depots mit Indizes: dasselbe Geld an denselben Tagen, auf Wunsch heute verkauft und versteuert.
+// Vergleich des Depots mit Indizes, geldgewichtet und zeitgewichtet, auf Wunsch heute verkauft und versteuert.
+// Als Einsatz zählt nur neues Geld von außen. Dividenden und Verkaufserlöse bleiben im Depot und bezahlen die nächsten Käufe.
 
-// Dasselbe Geld an denselben Tagen in einen Index gesteckt und genauso entnommen: was wäre er heute wert?
-// Netto zahlt der Index wie das Depot seine laufenden Steuern: auf Entnahmen und auf die Vorabpauschale. Die Steuer auf den restlichen Kursgewinn fehlt bei beiden.
-function vergleich(l, G = grundlage()) {
-  const F = fluss(l, G);
-  if (!F.length) return [];
-  const ab = vorEinemJahr(heute),
-    J = ertraege('j', G),
-    FJ = fluss(
-      J.l.map((e) => e.id),
-      G,
-      J.l.map((e) => e.id),
-    ).filter(([t]) => t > TAG(ab)),
-    raus = (l) => l.reduce((a, f) => a + f[1], 0);
-  return INDEX.map((x) => {
-    const [bis, jetzt] = x.l.at(-1),
-      tag = TAGNAME(bis),
-      // heutiger Wert, wenn alle Beträge stattdessen in den Index geflossen wären, null ohne Kurse
-      endwert = (l) => {
-        if (S.netto) return indexVerkauf(x, l)?.v ?? null;
-        const st = l.map(([t]) => standAm(x.l, t));
-        return st.includes(null) ? null : l.reduce((a, [, b], i) => a - (b * jetzt) / st[i], 0);
-      },
-      v = endwert(F),
-      // ein Jahr zurück ab dem letzten Kurs, damit auch bei veralteten Kursen ein ganzes Jahr verglichen wird
-      jahr = [[TAG(vorEinemJahr(tag)), -J.start], ...FJ];
-    if (v === null) return null;
-    return {
-      n: x.n,
-      etf: x.etf,
-      tag,
-      v,
-      ges: v + raus(F),
-      pa: zuKurz(l) ? null : zinsfuss([...F, [TAG(heute), v]]),
-      // erst rechnen, wenn es gebraucht wird
-      get jahr() {
-        const e = J.ein > 0 ? endwert(jahr) : null;
-        return e === null ? null : (e + raus(jahr)) / J.ein;
-      },
-    };
-  }).filter(Boolean);
+// Trennt die Zahlungen F aus fluss() in neues Geld und Umschichten: Käufe zahlt zuerst der Topf aus Dividenden und Verkäufen, nur der Rest ist neu.
+// N sind die Einzahlungen [Tag, −Betrag], topf ist, was noch nicht wieder angelegt ist, eigen die Summe des neuen Geldes.
+function neuesGeld(F) {
+  const je = new Map(),
+    N = [];
+  let topf = 0;
+  for (const [t, b] of F) je.set(t, (je.get(t) || 0) + b);
+  for (const [t, b] of [...je].sort((a, b) => a[0] - b[0])) {
+    topf += b;
+    if (topf < -1e-9) {
+      N.push([t, topf]);
+      topf = 0;
+    }
+  }
+  return { N, topf, eigen: -N.reduce((a, f) => a + f[1], 0) };
 }
 
-// ---- Heute alles verkauft und versteuert ----
+// ---- Ein ETF auf den Index mit seinen Steuern ----
 // Basiszins für die Vorabpauschale in Prozent, laut Bundesfinanzministerium, negative zählen als null. Den neuen Wert gibt es jedes Jahr im Januar, gebraucht wird er erst ein Jahr später.
 const BASISZINS = {
   2018: 0.87,
@@ -79,21 +55,19 @@ function steuerkonto() {
     },
   };
 }
-// Ein thesaurierender ETF auf den Index bekommt die Ein- und Auszahlungen F des Depots und wird heute verkauft.
-// Für jede Entnahme werden so viele Anteile verkauft, dass nach Steuern derselbe Betrag ankommt, zuerst gekaufte zuerst.
-// Dazu kommt jeden Januar die Steuer auf die Vorabpauschale des Vorjahres, bezahlt aus dem ETF. Beim Verkauf wird sie angerechnet.
-// Gibt null zurück, wenn Kurse fehlen oder das Geld im Index nicht für alle Entnahmen gereicht hätte.
-function indexVerkauf(x, F) {
+// Das neue Geld N in einem thesaurierenden ETF, brutto ohne Steuern. Netto kommt jeden Januar die Steuer auf die Vorabpauschale des Vorjahres
+// dazu, bezahlt mit Anteilen des ETFs, die ältesten zuerst. Beim Verkauf wird sie angerechnet.
+// v Wert heute, steuer beim Verkauf heute, bisher Steuern davor, bleibt der Anteil des ETFs, den die Steuern bis heute übrig ließen, je Jahr.
+// Gibt null zurück, wenn Kurse fehlen.
+function indexLauf(x, N, netto) {
   const am = (tag) => standAm(x.l, TAG(tag)),
     jetzt = x.l.at(-1)[1],
     konto = steuerkonto(),
-    je = new Map(),
+    bleibt = {},
     // Anteile: s Stück, k Kaufkurs, vp schon versteuerte Vorabpauschale je Stück
     lose = [];
   let bisher = 0;
-  for (const [t, b] of F) je.set(t, (je.get(t) || 0) + b);
-  const tage = [...je].sort((a, b) => a[0] - b[0]);
-  if (!tage.length || tage.some(([t]) => standAm(x.l, t) === null)) return null;
+  if (!N.length || N.some(([t]) => standAm(x.l, t) === null)) return null;
   // steuerpflichtiger Gewinn, wenn u Stück zum Kurs p weggehen
   const gewinn = (u, p) => {
       let g = 0;
@@ -105,14 +79,13 @@ function indexVerkauf(x, F) {
       }
       return g * (1 - TEILFREI);
     },
+    // verkauft so viele Stück, dass nach Steuern der Betrag „netto“ übrig ist
     verkaufe = (p, netto) => {
-      const bleibt = (u) => u * p - konto.probe(gewinn(u, p));
       let unten = 0,
         oben = sum(lose, 's');
-      if (bleibt(oben) < netto) return false;
       for (let i = 0; i < 60; i++) {
         const m = (unten + oben) / 2;
-        if (bleibt(m) < netto) unten = m;
+        if (m * p - konto.probe(gewinn(m, p)) < netto) unten = m;
         else oben = m;
       }
       bisher += konto.buche(gewinn(oben, p));
@@ -122,12 +95,12 @@ function indexVerkauf(x, F) {
         u -= n;
         if (lose[0].s <= 1e-9) lose.shift();
       }
-      return true;
     },
     // Vorabpauschale des Jahres j: im Kaufjahr ein Zwölftel weniger je vollem Monat vor dem Kauf, höchstens der Wertzuwachs des Jahres
     vorab = (j) => {
       const [a, e] = [am(`${j}-01-01`), am(`${j}-12-31`)],
-        voll = a && e ? Math.max(0, Math.min(e - a, (a * 0.7 * (BASISZINS[j] || 0)) / 100)) : 0;
+        voll = a && e ? Math.max(0, Math.min(e - a, (a * 0.7 * (BASISZINS[j] || 0)) / 100)) : 0,
+        s = sum(lose, 's');
       let ertrag = 0;
       konto.ab(String(j + 1));
       for (const q of lose) {
@@ -137,44 +110,168 @@ function indexVerkauf(x, F) {
       }
       const st = konto.buche(ertrag);
       bisher += st;
-      return !(st > 0) || verkaufe(am(`${j + 1}-01-02`) ?? jetzt, st);
+      if (st > 0) verkaufe(am(`${j + 1}-01-02`) ?? jetzt, st);
+      if (s > 0) bleibt[j + 1] = sum(lose, 's') / s;
     };
-  let jahr = +TAGNAME(tage[0][0]).slice(0, 4);
+  let jahr = +TAGNAME(N[0][0]).slice(0, 4);
   // schließt alle Jahre ab, deren Vorabpauschale bis zum Tag d fällig war
   const bis = (d) => {
-    for (; `${jahr + 1}-01-02` <= d; jahr++) if (!vorab(jahr)) return false;
+    for (; netto && `${jahr + 1}-01-02` <= d; jahr++) vorab(jahr);
     konto.ab(d.slice(0, 4));
-    return true;
   };
-  for (const [t, b] of tage) {
+  for (const [t, b] of N) {
     const d = TAGNAME(t),
       p = standAm(x.l, t);
-    if (!bis(d)) return null;
-    if (b < 0) lose.push({ s: -b / p, k: p, vp: 0, d });
-    else if (b > 0 && !verkaufe(p, b)) return null;
+    bis(d);
+    lose.push({ s: -b / p, k: p, vp: 0, d });
   }
-  if (!bis(heute)) return null;
-  const s = sum(lose, 's'),
-    steuer = konto.buche(gewinn(s, jetzt));
-  return { v: s * jetzt, steuer, bisher };
+  bis(heute);
+  const s = sum(lose, 's');
+  return { v: s * jetzt, steuer: netto ? konto.buche(gewinn(s, jetzt)) : 0, bisher, bleibt };
 }
-// Depot und Indizes, heute verkauft und versteuert. tg ist ertraege('g'), G die Grundlage mit Netto.
-// Je Eintrag: v Wert vor dem Verkauf, offen schon sichere Dividenden (nur Depot), steuer beim Verkauf, bisher Steuern davor (nur Index), ges Gewinn, pz Gesamtrendite, pa Rendite pro Jahr
-function nachVerkauf(tg, G) {
-  const l = tg.l.map((e) => e.id),
-    da = mitAbspaltungen(l).filter((i) => bestand(i) > 0);
-  if (!da.length || da.some((i) => !(holeWert(i).kurs > 0))) return [];
-  const F = fluss(l, G),
-    raus = F.reduce((a, f) => a + f[1], 0),
-    eintrag = (n, q) => {
-      const rest = q.v - q.steuer + (q.offen || 0),
-        ges = rest + raus;
-      return { n, ...q, ges, pz: ges / tg.ein, pa: zuKurz(l) ? null : zinsfuss([...F, [TAG(heute), rest]]) };
-    },
-    X = INDEX.map((x) => [x, indexVerkauf(x, F)]).filter((q) => q[1]);
+
+// ---- Zeitgewichtet ----
+// Bekannte Kurse einer Aktie: eigene Käufe und Verkäufe, Jahresenden, vor einem Jahr und heute. Dazwischen wird geschätzt.
+function kursreihe(id) {
+  const w = holeWert(id),
+    p = {};
+  for (const [j, k] of Object.entries(w.je || {})) if (k > 0) p[`${j}-12-31`] = k;
+  if (w.alt > 0) p[vorEinemJahr(heute)] = w.alt;
+  for (const k of K) if (k.w === id && k.k > 0) p[k.d] = k.k;
+  if (w.kurs > 0) p[w.tag || heute] = p[heute] = w.kurs;
+  return Object.entries(p)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([d, k]) => [TAG(d), k]);
+}
+// Rendite der Aktien l nach dem Tag „von“, je Jahr als Faktor. Vor jedem Kauf und Verkauf wird abgerechnet, so zählt nicht, wann wie viel Geld da war.
+// Eine Dividende zählt am Ex-Tag, eine Steuer auf Verkäufe am Verkaufstag. Gibt null zurück, wenn von einer Aktie kein Kurs bekannt ist.
+function zeitDepot(l, G, von) {
+  const alle = mitAbspaltungen(l),
+    R = Object.fromEntries(alle.map((i) => [i, kursreihe(i)])),
+    kurs = (i, t) => standAm(R[i], t) ?? R[i][0][1],
+    handel = K.filter((k) => alle.includes(k.w)),
+    div = G.A.filter((z) => alle.includes(z.id) && z.ex > von && z.ex <= (holeWert(z.id).tag || heute)),
+    steuern = G.steuern.filter((q) => alle.includes(q.id) && q.d > von);
+  if (alle.some((i) => !R[i].length && handel.some((k) => k.w === i))) return null;
+  const tage = new Set([...handel.map((k) => k.d), ...div.map((z) => z.ex), ...steuern.map((q) => q.d), heute]);
+  for (let j = +von.slice(0, 4); j < DIESES; j++) tage.add(`${j}-12-31`);
+  const s = {},
+    je = {},
+    buche = (k) => (s[k.w] = (s[k.w] || 0) + (k.art === 'v' ? -k.s : k.s)),
+    wert = (t) => Object.entries(s).reduce((a, [i, n]) => a + (n > 1e-9 ? n * kurs(i, t) : 0), 0);
+  handel.filter((k) => k.d <= von).forEach(buche);
+  let davor = wert(TAG(von));
+  for (const d of [...tage].filter((d) => d > von && d <= heute).sort()) {
+    const t = TAG(d),
+      neu = handel.filter((k) => k.d === d),
+      ertrag =
+        sum(div.filter((z) => z.ex === d)) -
+        sum(
+          steuern.filter((q) => q.d === d),
+          'steuer',
+        ) +
+        // Abspaltungen kosten nichts, ihr Wert ist Ertrag
+        neu.reduce((a, k) => a + (k.art !== 'v' && !(k.k > 0) ? k.s * kurs(k.w, t) : 0), 0),
+      j = +d.slice(0, 4);
+    if (davor > 0) je[j] = ((je[j] || 1) * (wert(t) + ertrag)) / davor;
+    neu.forEach(buche);
+    davor = wert(t);
+  }
+  return je;
+}
+// Kursverlauf des Index je Jahr als Faktor, abzüglich der Steuern aus indexLauf()
+function zeitIndex(x, von, bleibt) {
+  const [bis] = x.l.at(-1),
+    je = {};
+  let t = TAG(von);
+  for (let j = +von.slice(0, 4); t < bis; j++) {
+    const ende = Math.min(bis, TAG(`${j}-12-31`));
+    if (ende > t) je[j] = (standAm(x.l, ende) / standAm(x.l, t)) * (bleibt[j] ?? 1);
+    t = ende;
+    if (j > DIESES) break;
+  }
+  return je;
+}
+
+// Depot und Indizes seit dem ersten Kauf ('g') oder in einem Jahr ('j'). Der erste Eintrag ist das Depot, ohne passende Indexkurse ist die Liste leer.
+// Je Eintrag: eigen neues Geld von außen, v Wert heute, ges Gewinn, geld und zeit Rendite pro Jahr nach beiden Methoden, je zeitgewichtet je Jahr, N die Einzahlungen.
+// Netto und seit dem ersten Kauf dazu „verkauft“: dasselbe, wenn heute alles verkauft und versteuert würde. steuer, offen schon sichere Dividenden, rest Auszahlung.
+function indexVergleich(art, G = grundlage()) {
+  const tg = ertraege(art, G),
+    l = tg.l.map((e) => e.id);
+  if (!l.length || !(tg.ein > 0)) return [];
+  const j = art === 'j',
+    ab = j ? vorEinemJahr(heute) : TAGNAME(TAG(ersterKauf(l)) - 1),
+    F = j ? fluss(l, G, l).filter(([t]) => t > TAG(ab)) : fluss(l, G),
+    geld = neuesGeld(j ? [[TAG(ab), -tg.start], ...F] : F),
+    kurz = !j && zuKurz(l),
+    da = mitAbspaltungen(l).filter((i) => bestand(i) > 0),
+    verkaufbar = S.netto && !j && da.length > 0 && da.every((i) => holeWert(i).kurs > 0),
+    proJahrAus = (je, tage, faktor = 1) =>
+      je && !kurz
+        ? Math.pow(
+            Object.values(je).reduce((a, f) => a * f, faktor),
+            365 / tage,
+          ) - 1
+        : null,
+    eintrag = (q, N, ende, tage) => ({
+      ...q,
+      eigen: geld.eigen,
+      N,
+      ges: q.v - geld.eigen,
+      geld: kurz ? null : zinsfuss([...N, [ende, q.v]]),
+      zeit: proJahrAus(q.je, tage),
+      verkauft: q.verkauft && {
+        ...q.verkauft,
+        ges: q.verkauft.rest - geld.eigen,
+        pz: (q.verkauft.rest - geld.eigen) / geld.eigen,
+        geld: kurz ? null : zinsfuss([...N, [ende, q.verkauft.rest]]),
+        zeit: proJahrAus(q.je, tage, q.verkauft.faktor),
+      },
+    }),
+    X = INDEX.map((x) => {
+      // ein Jahr zurück ab dem letzten Kurs, damit auch bei veralteten Kursen ein ganzes Jahr verglichen wird
+      const [bis] = x.l.at(-1),
+        start = j ? vorEinemJahr(TAGNAME(bis)) : ersterKauf(l),
+        N = j ? geld.N.map((f, i) => (i ? f : [TAG(start), f[1]])) : geld.N,
+        q = indexLauf(x, N, S.netto);
+      if (!q) return null;
+      const rest = q.v - q.steuer;
+      return eintrag(
+        {
+          n: x.n,
+          etf: x.etf,
+          tag: TAGNAME(bis),
+          v: q.v,
+          bisher: q.bisher,
+          je: zeitIndex(x, start, q.bleibt),
+          verkauft: verkaufbar && { steuer: q.steuer, offen: 0, rest, faktor: rest / q.v },
+        },
+        N,
+        j ? bis : TAG(heute),
+        bis - TAG(start),
+      );
+    }).filter(Boolean);
   if (!X.length) return [];
+  const verkauf = () => {
+    const { steuer } = probeSteuer(da, G),
+      offen = zugesagt(mitAbspaltungen(l), G);
+    return { steuer, offen, rest: tg.v + geld.topf - steuer + offen, faktor: (tg.v - steuer) / tg.v };
+  };
   return [
-    { ...eintrag('Dein Depot', { v: tg.v, steuer: probeSteuer(da, G).steuer, offen: zugesagt(l, G) }), ich: 1 },
-    ...X.map(([x, q]) => eintrag(x.n, q)),
+    eintrag(
+      {
+        n: 'Dein Depot',
+        ich: 1,
+        v: tg.v + geld.topf,
+        topf: geld.topf,
+        je: zeitDepot(l, G, ab),
+        verkauft: verkaufbar && verkauf(),
+      },
+      geld.N,
+      TAG(heute),
+      TAG(heute) - TAG(ab) - (j ? 0 : 1),
+    ),
+    ...X,
   ];
 }

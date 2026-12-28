@@ -255,6 +255,20 @@ async function pruefungen() {
   q('[data-a=szweg]').click();
   q('[data-a=szloesch]').click();
   pruef('Alle gelöscht', !d.open && !SZ.length && PLAN.geld === 777);
+  // Methode erklären: Schalter im Fenster, Regler für den Zins, Fenster bleibt dasselbe
+  detail('mth|geld');
+  q('#d [data-a=bn][data-v="1"]').click();
+  pruef(
+    'Netto in der Erklärung',
+    S.netto && d.open && /Geldgewichtet/.test(q('#dt').textContent) && /Abgeltungsteuer/.test(d.textContent),
+  );
+  q('#d [data-a=bn][data-v=""]').click();
+  pruef('Brutto in der Erklärung', !S.netto && d.open && !/Abgeltungsteuer/.test(d.textContent) && WEG.length === 1);
+  const zins = q('#mz');
+  zins.value = 149;
+  zins.dispatchEvent(new Event('input', { bubbles: true }));
+  pruef('Zins geht auf', /Passt/.test(q('#mza').textContent) && /14,9/.test(q('#mzw').textContent));
+  q('#d [data-a=zu]').click();
   // das geschlossene Fenster darf beim Umschalten auf der Seite nicht wieder aufgehen
   q('#m [data-a=bn][data-v="1"]').click();
   pruef('Netto auf der Seite öffnet kein Fenster', S.netto && !d.open);

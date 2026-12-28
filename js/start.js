@@ -60,10 +60,17 @@ const AK = {
   },
   bn: (v) => {
     S.netto = !!v;
-    // in der Liste der Szenarien steht der Schalter im Fenster
+    // in der Liste der Szenarien und in den Erklärungen steht der Schalter im Fenster
     if ($('#d').open && $('#szs')) {
       zeig();
       szListe();
+      return 1;
+    }
+    if ($('#d').open && $('#d [data-a=bn]')) {
+      const oben = $('#d').scrollTop;
+      zeig();
+      detail(WEG.pop());
+      $('#d').scrollTop = oben;
       return 1;
     }
   },
@@ -309,6 +316,7 @@ $('#d').addEventListener('input', (e) => {
   if ($('#kf')) feld();
   if ($('#pf')) planFeld(e.target.id);
   if ($('#szf')) szFeld();
+  if (e.target.id === 'mz') methodeSchieben(e.target);
 });
 $('#d').addEventListener('submit', (e) => {
   if (e.target.id === 'kf') return speichern(e);
