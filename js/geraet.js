@@ -27,7 +27,7 @@ const geraet = (gewaehlt, breite, klein, finger) =>
 const grossesBild = () =>
   S.tab === 'start' ||
   (S.tab === 'analyse' && S.ana !== 'w' && gesamt()) ||
-  (S.tab === 'dash' && ['geld', 'matrix', 'karte'].includes(S.dash));
+  (S.tab === 'dash' && ['geld', 'matrix', 'karte', 'stand'].includes(S.dash));
 function masse(gewaehlt, breite, klein, finger, hoch) {
   const art = geraet(gewaehlt, breite, klein, finger);
   if (art === 'mobil') return HANDY;

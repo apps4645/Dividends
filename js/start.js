@@ -254,6 +254,11 @@ const AK = {
     merkWeg(v);
     return 1;
   },
+  // Jahr in der Zeitleiste des Depotstands: Die Einzelheiten dazu stehen ganz oben
+  sjz: (v) => {
+    S.sj = v;
+    scrollTo(0, 0);
+  },
   modus: (v) => stelle('modus', v, v),
   voll: (v) => {
     vollWaehlen(!!v);
@@ -279,6 +284,7 @@ for (const k of [
   'dash',
   'wj',
   'fj',
+  'sj',
   'eq',
   'lk',
   'mx',

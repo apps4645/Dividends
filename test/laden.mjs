@@ -41,6 +41,7 @@ export function app(heute = '2026-06-15') {
     'detail-depot',
     'dashboards',
     'investiert',
+    'stand',
     'methoden',
   ])
     vm.runInContext(lies(`js/${d}.js`), c, { filename: d + '.js' });

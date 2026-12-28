@@ -204,6 +204,44 @@ label.f select {
 .jw button:disabled {
   opacity: 0.3;
 }
+.standl .zm {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.sty {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  font-size: 15px;
+}
+.sty i {
+  grid-column: 1/-1;
+  height: 14px;
+  min-width: 2px;
+  margin-bottom: 6px;
+  border-radius: 5px;
+  background: var(--akz);
+}
+.sty .a {
+  background: var(--grau);
+}
+.sty b {
+  text-align: right;
+}
+.sty small {
+  grid-column: 1/-1;
+  font-size: 14px;
+  color: var(--mu);
+}
+.standl [aria-pressed='true'] .zk {
+  border-color: var(--akz);
+}
+.standl:has([aria-pressed='true']) [aria-pressed='false'] i {
+  opacity: 0.45;
+}
 .zl {
   display: grid;
   gap: 16px;
@@ -668,6 +706,9 @@ button.zeile.wahl {
 .dreier .jahre {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+}
+.dreier .jahre button {
+  padding-inline: 2px;
 }
 /* bleibt am Ende ein Knopf allein, füllt er die Zeile */
 .dreier .jahre button:last-child:nth-child(3n + 1) {

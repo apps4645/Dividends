@@ -1575,7 +1575,7 @@ test('Alle Ansichten lassen sich auch für Tablet und Desktop zeichnen', () => {
       ['news'],
       ['suche'],
       ['plan'],
-      ...['wuchs', 'geld', 'matrix', 'ernst', 'treppe', 'karte'].map((k) => ['dash', k]),
+      ...['wuchs', 'geld', 'matrix', 'ernst', 'treppe', 'karte', 'stand'].map((k) => ['dash', k]),
     ]) {
       const h = x(
         `S.tab='${t}';S.ana=S.dash='${d}';S.wert='XX2';LAGE=masse('${art}',${breite},876,true,800);V.${t}(alle())`,
@@ -1731,6 +1731,39 @@ test('Investiert: je Jahr Käufe minus Verkäufe, zuerst bezahlt aus Netto-Divid
   assert.match(x('V.dash(alle())'), /Nicht wieder angelegt.*2026 hast du nichts gekauft oder verkauft/s);
   x("S.fj=''");
   assert.match(x('V.dash(alle())'), /Reingeflossen seit 2024.*4\.000.*gekauft 3\.000.*verkauft 3\.500/s);
+});
+
+test('Depotstand: Anfang und Ende jedes Jahres, dazwischen Käufe, Verkäufe und Kurse', () => {
+  const x = mitDepot('2026-08-01');
+  x(
+    "for (const w of Object.values(WERTE)) Object.assign(w,{tk:'',tl:null,einzel:[],alt:0,tag:'2026-07-31'});WERTE.DE1.je={2024:40,2025:60};WERTE.DE1.kurs=70;WERTE.GB3.je={2025:45};WERTE.GB3.kurs=50",
+  );
+  x(
+    "K=[{id:'a',w:'DE1',s:100,k:30,g:5,d:'2024-01-02',art:'k'},{id:'b',w:'GB3',s:10,k:50,g:0,d:'2025-02-03',art:'k'},{id:'c',w:'DE1',s:50,k:70,g:0,d:'2025-08-03',art:'v'},{id:'d',w:'GB3',s:10,k:40,g:0,d:'2026-02-03',art:'k'}]",
+  );
+  const R = x('staende()'),
+    werte = R.map((q) => [q.y, q.anfang, q.kauf, q.verkauf, q.kurse, q.ende].join(' '));
+  // 2025: 50 Stück zu 60 und 10 zu 45 am Ende, 500 gekauft, 3.500 verkauft, der Rest sind Kurse
+  assert.deepEqual([...werte], ['2024 0 3000 0 1000 4000', '2025 4000 500 3500 2450 3450', '2026 3450 400 0 650 4500']);
+  // heute stimmt mit dem Reiter Depot überein, jeder Anfang ist das Ende davor
+  nah(R.at(-1).ende, x("sum(aktiv().map((i) => pos(i)), 'v')"));
+  // die Kurve geht durch dieselben Werte und springt am Kauftag
+  const P = x("standVerlauf(TAG('2024-01-02'), TAG(heute), 7).map(([t, v]) => [TAGNAME(t), v])"),
+    am = (d) => P.find((p) => p[0] === d)[1];
+  nah(am('2024-01-02'), 3000);
+  nah(am('2024-12-31'), 4000);
+  nah(am('2025-12-31'), 3450);
+  nah(am('2026-08-01'), 4500);
+  // fehlt ein Kurs ganz, sagt die Ansicht das und rechnet die Aktie nicht mit
+  x("S.tab='dash';S.dash='stand';S.sj='2025'");
+  const h = x('V.dash(alle())');
+  assert.match(h, /Depotwert Ende 2025.*3\.450.*Anfang 2025 waren es 4\.000.*Was steckte Ende 2025 drin/s);
+  assert.match(h, /data-a="sjz" data-v="2024" aria-pressed="false".*data-v="2025" aria-pressed="true"/s);
+  x("S.sj=''");
+  assert.match(x('V.dash(alle())'), /Depotwert heute.*4\.500.*Seit deinem ersten Kauf im Januar 2024/s);
+  x("WERTE.GB3.kurs=0;WERTE.GB3.je={};K.forEach((k)=>{if(k.w==='GB3')k.k=0})");
+  assert.match(x('V.dash(alle())'), /Ohne Kurs und deshalb nicht dabei: /);
+  assert.ok(!/NaN|undefined|Infinity/.test(x('V.dash(alle())')));
 });
 
 test('Vergleich nach Verkauf: der Index zahlt Steuern auf die Vorabpauschale und auf den Verkauf', () => {

@@ -20,6 +20,7 @@ Web-App für einen persönlichen Dividendenkalender. Alle Daten liegen in einer 
 | `js/planen.js`                        | Umschichten ausprobieren, rechnet mit gedachten Transaktionen     |
 | `js/szenarien.js`                     | Pläne aus dem Umschichten unter einem Namen speichern und öffnen  |
 | `js/investiert.js`                    | Dashboard Investiert: Käufe minus Verkäufe und woher das Geld kam |
+| `js/stand.js`                         | Dashboard Depotstand: Depotwert am Anfang und Ende jedes Jahres   |
 | `js/einzeln.js`                       | Ansicht mit je einer Aktie, rechnet nur beim Zeichnen um          |
 | `js/dashboards.js`                    | Reiter Dashboards, alle übrigen                                   |
 | `js/news.js`                          | Schlagzeilen in Übersicht, Aktie und eigener Ansicht              |
