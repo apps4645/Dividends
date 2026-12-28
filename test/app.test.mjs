@@ -1741,19 +1741,43 @@ test('Depotstand: Anfang und Ende jedes Jahres, dazwischen Käufe, Verkäufe und
   x(
     "K=[{id:'a',w:'DE1',s:100,k:30,g:5,d:'2024-01-02',art:'k'},{id:'b',w:'GB3',s:10,k:50,g:0,d:'2025-02-03',art:'k'},{id:'c',w:'DE1',s:50,k:70,g:0,d:'2025-08-03',art:'v'},{id:'d',w:'GB3',s:10,k:40,g:0,d:'2026-02-03',art:'k'}]",
   );
-  const R = x('staende()'),
-    werte = R.map((q) => [q.y, q.anfang, q.kauf, q.verkauf, q.kurse, q.ende].join(' '));
+  const R = x('staende(alle())'),
+    werte = R.map((q) => [q.y, q.anfang, q.kauf, q.verkauf, Math.round(q.gewinn + q.steuer), q.ende].join(' '));
   // 2025: 50 Stück zu 60 und 10 zu 45 am Ende, 500 gekauft, 3.500 verkauft, der Rest sind Kurse
   assert.deepEqual([...werte], ['2024 0 3000 0 1000 4000', '2025 4000 500 3500 2450 3450', '2026 3450 400 0 650 4500']);
   // heute stimmt mit dem Reiter Depot überein, jeder Anfang ist das Ende davor
   nah(R.at(-1).ende, x("sum(aktiv().map((i) => pos(i)), 'v')"));
   // die Kurve geht durch dieselben Werte und springt am Kauftag
-  const P = x("standVerlauf(TAG('2024-01-02'), TAG(heute), 7).map(([t, v]) => [TAGNAME(t), v])"),
+  const P = x("standVerlauf(alle(), TAG('2024-01-02'), TAG(heute), 7).map(([t, v]) => [TAGNAME(t), v])"),
     am = (d) => P.find((p) => p[0] === d)[1];
   nah(am('2024-01-02'), 3000);
   nah(am('2024-12-31'), 4000);
   nah(am('2025-12-31'), 3450);
   nah(am('2026-08-01'), 4500);
+  // neues Geld und Dividenden wie unter „Investiert“, zusammen mit dem Gewinn ergeben sie immer den Depotwert
+  x("WERTE.DE1.z=[['2025-05-02','2025-05-05',4,'','€'],['2026-05-04','2026-05-06',30,'','€']]");
+  const Q = x('staende(alle())'),
+    I = x('investiert(alle())');
+  Q.forEach((q, i) => {
+    nah(q.neu, I[i].neu);
+    nah(q.div, I[i].div);
+    nah(q.anfang + q.neu + q.div + q.gewinn, q.ende);
+    nah(q.N + q.D + q.G, q.ende);
+  });
+  assert.ok(Q[1].div > 0 && Q[1].steuer > 0);
+  // an jedem Jahresende steht die Kurve bei denselben Teilen
+  const V = x('standVerlauf(alle(), TAG(\'2024-01-02\'), TAG(heute), 7).map(([t, ...r]) => [TAGNAME(t), ...r])');
+  for (const q of Q) {
+    const [, v, neu, div] = V.find((p) => p[0] === (q.y === 2026 ? '2026-08-01' : `${q.y}-12-31`));
+    nah(v, q.ende);
+    nah(neu, q.N);
+    nah(div, q.D);
+  }
+  const teile = (...a) => ({ ...x(`standTeile(${a})`) });
+  assert.deepEqual(teile(100, 50, 20), { n: 50, d: 20, gewinn: 30, verlust: 0 });
+  assert.deepEqual(teile(60, 50, 20), { n: 50, d: 20, gewinn: 0, verlust: 10 });
+  assert.deepEqual(teile(60, -10, 30), { n: 0, d: 20, gewinn: 40, verlust: 0 });
+  assert.deepEqual(teile(60, -50, 30), { n: 0, d: 0, gewinn: 60, verlust: 0 });
   // fehlt ein Kurs ganz, sagt die Ansicht das und rechnet die Aktie nicht mit
   x("S.tab='dash';S.dash='stand';S.sj='2025'");
   const h = x('V.dash(alle())');

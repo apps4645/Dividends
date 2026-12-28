@@ -24,6 +24,9 @@
   --plus: light-dark(#1c7a3e, #9bddae);
   --minus: light-dark(#b3420f, #f2935f);
   --gut: light-dark(#3b9a5b, #8fd3a0);
+  /* hellere Streifen der Schraffuren */
+  --gut2: light-dark(#a9d8b8, #4f8a62);
+  --ann2: light-dark(#f4c3a8, #7a3f22);
 }
 :root[data-theme='light'] {
   color-scheme: light;

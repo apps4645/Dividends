@@ -217,24 +217,78 @@ label.f select {
   gap: 2px 12px;
   font-size: 15px;
 }
-.sty i {
+.sty .sbk {
   grid-column: 1/-1;
+  display: flex;
   height: 14px;
-  min-width: 2px;
   margin-bottom: 6px;
   border-radius: 5px;
+  overflow: hidden;
+}
+.sty .sbk i {
+  min-width: 1px;
+}
+.sty .sbk .a {
+  border: 1.5px solid var(--mu);
+  border-radius: 5px;
+}
+/* Teile des Depotstands: neues Geld, Dividenden, Gewinn und Verlust, die letzten zwei schraffiert */
+.sf {
+  flex: none;
+}
+.sf.n.n {
+  background: var(--grau);
+}
+.sf.d.d {
   background: var(--akz);
 }
-.sty .a {
-  background: var(--grau);
+.sf.gewinn.gewinn {
+  background: repeating-linear-gradient(135deg, var(--gut) 0 3px, var(--gut2) 3px 6px);
+}
+.sf.verlust.verlust {
+  background: repeating-linear-gradient(135deg, var(--ann) 0 3px, var(--ann2) 3px 6px);
+}
+.bloecke .sf {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border-radius: 4px;
+  vertical-align: -1px;
+}
+.stb .n {
+  fill: var(--grau);
+}
+.stb .d {
+  fill: var(--akz);
+}
+.stb .gewinn {
+  fill: url(#st-gewinn);
+}
+.stb .verlust {
+  fill: url(#st-verlust);
+}
+#st-gewinn {
+  fill: var(--gut2);
+  stroke: var(--gut);
+}
+#st-verlust {
+  fill: var(--ann2);
+  stroke: var(--ann);
 }
 .sty b {
   text-align: right;
 }
 .sty small {
   grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
   font-size: 14px;
   color: var(--mu);
+}
+.sty small span {
+  white-space: nowrap;
 }
 .standl [aria-pressed='true'] .zk {
   border-color: var(--akz);
