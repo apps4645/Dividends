@@ -9,27 +9,35 @@ const METHODEN = {
 const verkaufSteuerWort = (q) => (q.steuer < -0.5 ? 'Steuererstattung beim Verkauf' : 'Steuern beim Verkauf');
 const pzOffen = (q) => (q == null ? 'offen' : VZ(q));
 // Balken je Eintrag, der beste zuerst. wert liefert die Prozente, klein die Zeile darunter.
-function methodenBalken(R, wert, klein, ziel) {
+// mit setzt den Maßstab, damit Balken vor und nach dem Verkauf vergleichbar sind.
+function methodenBalken(R, wert, klein, ziel, mit = wert) {
   const l = R.filter((q) => wert(q) != null).sort((a, b) => wert(b) - wert(a)),
-    mx = Math.max(0.001, ...l.map((q) => Math.abs(wert(q))));
+    mx = Math.max(0.001, ...l.map((q) => Math.max(Math.abs(wert(q)), Math.abs(mit(q) ?? 0))));
   if (!l.length) return '<p class="mu">Dafür fehlen noch Kurse, oder die Zeit ist noch zu kurz.</p>';
   return l
     .map((q) => {
       const v = wert(q),
         k = klein(q),
         farbe = v < 0 ? ';background:var(--ann)' : q.ich ? '' : ';background:var(--grau)';
-      return `<button class="bz" data-a="det" data-v="${ziel}|"><span>${q.ich ? `<strong>${q.n}</strong>` : esc(q.n)}${k && `<small>${k}</small>`}</span><b>${VZ(v)}</b><i style="width:${(Math.abs(v) / mx) * 100}%${farbe}"></i></button>`;
+      return `<button class="bz" data-a="det" data-v="${ziel}"><span>${q.ich ? `<strong>${q.n}</strong>` : esc(q.n)}${k && `<small>${k}</small>`}</span><b>${VZ(v)}</b><i style="width:${(Math.abs(v) / mx) * 100}%${farbe}"></i></button>`;
     })
     .join('');
 }
 // Überschrift einer Methode, antippen erklärt sie
-const methodenKopf = (m) =>
-  `<button class="mth" data-a="det" data-v="mth|${m}"><span><b>${METHODEN[m][0]}</b><small>${METHODEN[m][1]}</small></span><em>Erklären ›</em></button>`;
+const methodenKopf = (m, art = '') =>
+  `<button class="mth${art}" data-a="det" data-v="mth|${m}"><span><b>${METHODEN[m][0]}</b><small>${METHODEN[m][1]}</small></span><em>Erklären ›</em></button>`;
 function vergleichTeil(G) {
   const j = S.vgl === 'j',
     R = indexVergleich(j ? 'j' : 'g', G);
   if (!R.length) return '';
-  const V = R.filter((q) => q.verkauft);
+  const V = R.filter((q) => q.verkauft),
+    // eine Methode: oben die Rendite heute, darunter dieselbe nach Verkauf und Steuern
+    teil = (m, klein, danach, kleinDanach) =>
+      methodenKopf(m) +
+      methodenBalken(R, (q) => q[m], klein, 'vgl|') +
+      (V.length
+        ? methodenKopf('verkauf', ' unter') + methodenBalken(V, danach, kleinDanach, 'mth|verkauf', (q) => q[m])
+        : '');
   return `<section>${kopfBn('Vergleich mit dem Index')}${wahl(
     'vgl',
     'Zeitraum',
@@ -39,28 +47,17 @@ function vergleichTeil(G) {
       ['j', 'Letztes Jahr'],
     ],
     'margin:8px 0 4px',
-  )}<p class="mu">${j ? 'Rendite im letzten Jahr' : 'Rendite pro Jahr seit dem ersten Kauf'}, Dividenden ${bnWort()}.</p>${methodenKopf('geld')}${methodenBalken(
-    R,
-    (q) => q.geld,
+  )}<p class="mu">${j ? 'Rendite im letzten Jahr' : 'Rendite pro Jahr seit dem ersten Kauf'}, Dividenden ${bnWort()}.${V.length ? '' : ' Was nach einem Verkauf heute übrig bliebe, siehst du bei „Seit Beginn“ und „Netto“.'}</p>${teil(
+    'geld',
     (q) => `Gewinn ${VE(q.ges)}`,
-    'vgl',
-  )}${methodenKopf('zeit')}${methodenBalken(
-    R,
-    (q) => q.zeit,
+    (q) => q.verkauft.geld ?? q.verkauft.pz,
+    (q) => `Gewinn ${VE(q.verkauft.ges)}<br>${verkaufSteuerWort(q.verkauft)} ${eur(Math.abs(q.verkauft.steuer), 0)}`,
+  )}${teil(
+    'zeit',
     () => '',
-    'vgl',
-  )}${
-    V.length
-      ? methodenKopf('verkauf') +
-        methodenBalken(
-          V,
-          (q) => q.verkauft.geld ?? q.verkauft.pz,
-          (q) =>
-            `${q.verkauft.zeit == null ? '' : `Zeitgewichtet ${VZ(q.verkauft.zeit)}<br>`}Gewinn ${VE(q.verkauft.ges)}<br>${verkaufSteuerWort(q.verkauft)} ${eur(Math.abs(q.verkauft.steuer), 0)}`,
-          'mth',
-        ).replaceAll('data-v="mth|"', 'data-v="mth|verkauf"')
-      : ''
-  }</section>`;
+    (q) => q.verkauft.zeit,
+    () => '',
+  )}</section>`;
 }
 
 // ---- Rechenbeispiel, erfunden und immer gleich ----

@@ -1775,6 +1775,8 @@ test('Vergleich nach Verkauf: der Index zahlt Steuern auf die Vorabpauschale und
   // steht nur netto und nur beim Vergleich seit Beginn
   const da = /Heute alles verkauft und versteuert/;
   x("S.tab='analyse';S.ana='w';S.vgl='g'");
+  // unter jeder der beiden Methoden einmal
+  assert.equal(x('V.analyse(alle())').split('Heute alles verkauft und versteuert').length, 3);
   assert.match(x('V.analyse(alle())'), da);
   x("S.vgl='j'");
   assert.doesNotMatch(x('V.analyse(alle())'), da);

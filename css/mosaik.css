@@ -556,6 +556,14 @@ button.zeile.wahl {
   background: var(--card);
   text-align: left;
 }
+/* gehört zur Methode darüber */
+.mth.unter {
+  margin-top: 10px;
+  padding: 12px 0 4px;
+  border-radius: 0;
+  background: none;
+  border-top: 1px solid var(--rand);
+}
 .mth small {
   display: block;
   color: var(--mu);
