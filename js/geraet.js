@@ -140,6 +140,30 @@ async function vollbild(an) {
     return false;
   }
 }
+// Auswahl merken und umschalten. Klappt es nicht, gilt wieder die alte Auswahl.
+async function vollWaehlen(an) {
+  stelle('voll', an ? '1' : '', an);
+  if (await vollbild(an)) return;
+  stelle('voll', an ? '' : '1', !an);
+  $('#evo')?.replaceChildren('Das hat nicht geklappt. Dein Browser hat das Vollbild abgelehnt.');
+}
+// Zweimal kurz auf dieselbe freie Stelle getippt schaltet um. Knöpfe, Kacheln und Felder behalten ihre eigene Aufgabe,
+// und mit der Maus markiert ein Doppelklick wie gewohnt ein Wort.
+const BELEGT = 'a,button,input,select,textarea,label,summary,[data-a]';
+let TIPP = null;
+function vollDoppelt(e) {
+  const vorher = TIPP;
+  TIPP = null;
+  if (ZU || !vollGeht() || e.pointerType === 'mouse' || e.target === $('#d') || e.target.closest?.(BELEGT)) return false;
+  // „war“ gilt vor dem ersten Tippen, denn das allein kann das gewählte Vollbild schon zurückgeholt haben
+  if (vorher && e.timeStamp - vorher.zeit < 400 && Math.hypot(e.clientX - vorher.x, e.clientY - vorher.y) < 40) {
+    getSelection()?.removeAllRanges();
+    vollWaehlen(!vorher.war);
+    return true;
+  }
+  TIPP = { zeit: e.timeStamp, x: e.clientX, y: e.clientY, war: !!document.fullscreenElement };
+  return false;
+}
 // Nach dem Tippen wieder ins Vollbild, falls gewählt. Ein Link öffnet eine andere Seite, da lohnt es nicht.
 function vollNachTippen(ziel) {
   if (!ZU && E.voll && !document.fullscreenElement && !ziel?.closest?.('a[target],[data-a=voll]')) vollbild(true);
@@ -165,6 +189,6 @@ const vollTeil = () =>
       : ''
   }<p class="mu" id="evo" role="status" style="margin-top:8px">${
     vollGeht()
-      ? 'Vollbild blendet die Leisten deines Geräts oben und unten aus. Nach dem Öffnen der App kommt es, sobald du das erste Mal tippst. Die Auswahl gilt nur auf diesem Gerät.'
+      ? 'Vollbild blendet die Leisten deines Geräts oben und unten aus. Schneller geht es, wenn du zweimal auf eine freie Stelle tippst, genauso kommst du zurück. Nach dem Öffnen der App kommt das Vollbild mit dem ersten Tippen. Die Auswahl gilt nur auf diesem Gerät.'
       : 'Vollbild geht hier nicht, dieser Browser bietet es nicht an.'
   }</p></div>`;

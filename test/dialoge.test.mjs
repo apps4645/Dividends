@@ -300,6 +300,7 @@ async function pruefungen() {
   };
   document.exitFullscreen = async () => (voll = null);
   const vollKnopf = (v) => q(`#d [data-a=voll][data-v="${v}"]`),
+    E_voll = (v) => window.eval(`E.voll = ${v}`),
     vollGemerkt = () => JSON.parse(localStorage.getItem('dividenden-v1')).E.voll;
   q('h1, header').click();
   pruef('Vollbild ist zuerst aus', !voll);
@@ -330,6 +331,22 @@ async function pruefungen() {
   q('header').click();
   await ruhe();
   pruef('Vollbild bleibt aus', !voll);
+  // zweimal tippen: auf freien Stellen hin und zurück, auf Knöpfen, mit der Maus und zu weit auseinander nicht
+  const zweimal = async (s, art = 'touch', weg = 0) => {
+    for (const x of [100, 100 + weg])
+      q(s).dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: art, clientX: x, clientY: 30 }));
+    await ruhe();
+    return !!voll;
+  };
+  pruef('Doppeltippen mit der Maus zählt nicht', !(await zweimal('header', 'mouse')));
+  pruef('Zwei Stellen zählen nicht', !(await zweimal('header', 'touch', 90)));
+  pruef('Doppeltippen auf Knopf zählt nicht', !(await zweimal('#n button')));
+  pruef('Doppeltippen schaltet ein', (await zweimal('header')) && vollGemerkt() === true);
+  pruef('Doppeltippen schaltet aus', !(await zweimal('header')) && vollGemerkt() === false);
+  // gewählt, aber gerade nicht aktiv: Das erste Tippen holt es zurück, das zweite darf es nicht wieder beenden
+  E_voll(true);
+  pruef('Doppeltippen nach dem Öffnen bleibt im Vollbild', await zweimal('header'));
+  pruef('Danach wieder normal', !(await zweimal('header')) && vollGemerkt() === false);
 
   // Detailfenster öffnen und schließen
   S.tab = 'start';

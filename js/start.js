@@ -256,12 +256,7 @@ const AK = {
   },
   modus: (v) => stelle('modus', v, v),
   voll: (v) => {
-    stelle('voll', v, !!v);
-    vollbild(!!v).then((ok) => {
-      if (ok) return;
-      stelle('voll', v ? '' : '1', !v);
-      $('#evo')?.replaceChildren('Das hat nicht geklappt. Dein Browser hat das Vollbild abgelehnt.');
-    });
+    vollWaehlen(!!v);
     return 1;
   },
   ansicht: (v) => {
@@ -298,7 +293,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]');
   if (b && !AK[b.dataset.a](b.dataset.v, b)) zeig();
 });
-document.addEventListener('click', (e) => vollNachTippen(e.target));
+document.addEventListener('click', (e) => vollDoppelt(e) || vollNachTippen(e.target));
 document.addEventListener('fullscreenchange', vollGewechselt);
 $('#d').addEventListener('click', (e) => {
   if (e.target === $('#d') && $('.det')) $('#d').close();

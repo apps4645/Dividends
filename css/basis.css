@@ -41,6 +41,10 @@
   box-sizing: border-box;
   min-width: 0;
 }
+/* zweimal Tippen schaltet das Vollbild um und zoomt nicht */
+html {
+  touch-action: manipulation;
+}
 body {
   margin: 0;
   background: var(--bg);
