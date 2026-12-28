@@ -271,7 +271,21 @@ function ertrag(id, art, G = grundlage()) {
       'steuer',
     ),
     ges = kurs + div - st;
-  return { id, w, v: p.v, start, zukauf, ein, erloes, kurs, div, st, ges, pz: ges / ein, gesch: !!s0 && !w.alt };
+  return {
+    id,
+    w,
+    v: p.v,
+    start,
+    zukauf,
+    ein,
+    erloes,
+    kurs,
+    div,
+    st,
+    ges,
+    pz: ges / ein,
+    gesch: !!s0 && !w.alt && !tageskurse(w).length,
+  };
 }
 // Steuer und Gewinn, wie die Bank sie rechnet, wenn alle Stücke dieser Aktien heute zum letzten Kurs weggehen. K bleibt, wie es ist.
 function probeSteuer(da, G) {
@@ -307,18 +321,20 @@ function probeVerkauf(id, G = grundlage()) {
     pa: zuKurz([id]) ? null : zinsfuss([...fluss([id], G), [TAG(heute), e.v - steuer + offen]]),
   };
 }
-// Kurs in Euro an einem früheren Tag, geschätzt zwischen den bekannten Punkten: Jahresendkurse, eigene Käufe und Verkäufe, letzter Kurs.
+// Kurs in Euro an einem früheren Tag: der Schlusskurs, und ohne Tageskurse geschätzt zwischen den bekannten Punkten: Jahresendkurse, eigene Käufe und Verkäufe, letzter Kurs.
 // 0, wenn der Tag mehr als einen Monat vor dem ersten oder nach dem letzten Punkt liegt.
 function kursUm(id, tag) {
   const w = holeWert(id),
     t = TAG(tag),
-    P = [
-      ...Object.entries(w.je || {}).map(([j, k]) => [TAG(`${j}-12-31`), k]),
-      ...K.filter((k) => k.w === id).map((k) => [TAG(k.d), k.k]),
-      ...(w.tag ? [[TAG(w.tag), w.kurs]] : []),
-    ]
-      .filter((p) => p[1] > 0)
-      .sort((a, b) => a[0] - b[0]);
+    genau = tageskurse(w);
+  if (genau.length && t >= genau[0][0] && t <= genau.at(-1)[0] + 7) return standAm(genau, t);
+  const P = [
+    ...Object.entries(w.je || {}).map(([j, k]) => [TAG(`${j}-12-31`), k]),
+    ...K.filter((k) => k.w === id).map((k) => [TAG(k.d), k.k]),
+    ...(w.tag ? [[TAG(w.tag), w.kurs]] : []),
+  ]
+    .filter((p) => p[1] > 0)
+    .sort((a, b) => a[0] - b[0]);
   if (!P.length) return 0;
   const [erster, letzter] = [P[0], P.at(-1)];
   if (t <= erster[0]) return erster[0] - t > 31 ? 0 : erster[1];

@@ -40,6 +40,8 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 - Die Dividendenrendite eines Jahres rechnet mit dem Bestand im Jahresschnitt: Was im Jahr gekauft oder verkauft wurde, zählt nur für seine Tage im Depot. So passen Dividenden und Depotwert zusammen.
 - „Ein Jahr“ enthält auch Aktien, die in den letzten zwölf Monaten verkauft wurden, bis zum Verkauf. Fehlt ihnen der Vorjahreskurs, schätzt die App ihn aus Jahresendkursen und eigenen Kauf- und Verkaufskursen und sagt das dazu.
 - Verkaufte Aktien behalten in Airtable ihr `Symbol` mindestens zwölf Monate. Dann holt der Lauf ihren Vorjahreskurs weiter, und „Ein Jahr“ muss ihn nicht schätzen.
+- Die zeitgewichtete Rendite bewertet das Depot an jedem Kauftag, Verkaufstag, Ex-Tag und Jahresende mit den Schlusskursen aus dem Feld `Tageskurse`, umgerechnet mit dem Wechselkurs des Tages. Käufe und Verkäufe zählen zum echten Preis. Nur wo Tageskurse fehlen, wird geschätzt, und die App nennt diese Aktien.
+- `Tageskurse` füllt der abendliche Lauf für alle Aktien mit `Symbol`. Längst verkaufte brauchen nur `Symbol früher`, ihr Verlauf wird einmal geholt. Kurse vor einer Abspaltung bleiben so, wie sie damals waren.
 - Gebühren zählen nur für die Steuer auf Verkäufe. Abgespaltene Aktien haben den Kaufpreis 0 und zählen bei der ursprünglichen Aktie.
 
 ## Abgleich mit Airtable

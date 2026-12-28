@@ -131,10 +131,15 @@ function indexLauf(x, N, netto) {
 }
 
 // ---- Zeitgewichtet ----
-// Bekannte Kurse einer Aktie: eigene Käufe und Verkäufe, Jahresenden, vor einem Jahr und heute. Dazwischen wird geschätzt.
+// Schlusskurse einer Aktie Tag für Tag. Fehlen sie, bleiben eigene Käufe und Verkäufe, Jahresenden, vor einem Jahr und heute, und dazwischen wird geschätzt.
 function kursreihe(id) {
   const w = holeWert(id),
+    genau = tageskurse(w),
     p = {};
+  if (genau.length) {
+    const t = TAG(w.tag || heute);
+    return stufen([...genau.filter(([d]) => !(w.kurs > 0) || d < t), ...(w.kurs > 0 ? [[t, w.kurs]] : [])]);
+  }
   for (const [j, k] of Object.entries(w.je || {})) if (k > 0) p[`${j}-12-31`] = k;
   if (w.alt > 0) p[vorEinemJahr(heute)] = w.alt;
   for (const k of K) if (k.w === id && k.k > 0) p[k.d] = k.k;
@@ -173,12 +178,21 @@ function zeitDepot(l, G, von) {
         // Abspaltungen kosten nichts, ihr Wert ist Ertrag
         neu.reduce((a, k) => a + (k.art !== 'v' && !(k.k > 0) ? k.s * kurs(k.w, t) : 0), 0),
       j = +d.slice(0, 4);
-    if (davor > 0) je[j] = ((je[j] || 1) * (wert(t) + ertrag)) / davor;
+    const vorher = wert(t) + ertrag;
+    if (davor > 0) je[j] = ((je[j] || 1) * vorher) / davor;
+    // Gehandelt wird selten genau zum Schlusskurs. Der Unterschied am selben Tag gehört zur Rendite.
+    const bezahlt = neu.filter((k) => k.k > 0),
+      basis = vorher + bezahlt.reduce((a, k) => a + (k.art === 'v' ? 0 : k.s * k.k), 0),
+      amTag = bezahlt.reduce((a, k) => a + (kurs(k.w, t) - k.k) * k.s * (k.art === 'v' ? -1 : 1), 0);
+    if (basis > 0) je[j] = ((je[j] || 1) * (basis + amTag)) / basis;
     neu.forEach(buche);
     davor = wert(t);
   }
   return je;
 }
+// Aktien aus dem Depot, von denen keine Tageskurse da sind
+const ohneTageskurse = () =>
+  [...new Set(K.map((k) => k.w))].filter((i) => !tageskurse(holeWert(i)).length).map((i) => holeWert(i).n);
 // Kursverlauf des Index je Jahr als Faktor, abzüglich der Steuern aus indexLauf()
 function zeitIndex(x, von, bleibt) {
   const [bis] = x.l.at(-1),

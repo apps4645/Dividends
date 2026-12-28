@@ -225,6 +225,14 @@ const GEGENBEISPIEL = () =>
     ],
   )}<p class="mu">Beide hatten dieselbe Aktie, darum ist die zeitgewichtete Rendite gleich. Bens Geld lief besser, weil das meiste erst nach dem Fall dazukam.</p></div>`;
 
+// Womit das Depot an den einzelnen Tagen bewertet ist
+function kursWort() {
+  const o = ohneTageskurse(),
+    alle = o.length === new Set(K.map((k) => k.w)).size;
+  if (alle)
+    return 'Dein Depot ist eine Näherung: Bekannt sind die Kurse an deinen Kauftagen, zum Jahresende und heute, dazwischen wird geschätzt.';
+  return `Dein Depot ist an jedem Kauftag, Verkaufstag, Ex-Tag und Jahresende mit den Schlusskursen dieses Tages bewertet. Für Käufe und Verkäufe gelten deine echten Preise.${o.length ? ` Für ${o.map(esc).join(', ')} fehlen Tageskurse, dort wird zwischen bekannten Kursen geschätzt.` : ''}`;
+}
 const ERKLAERT = {
   geld(R) {
     const b = beispiel(S.netto),
@@ -315,7 +323,7 @@ const ERKLAERT = {
       GEGENBEISPIEL() +
       merksatz('Zeitgewichtet sagt, wie gut die Auswahl war. Geldgewichtet sagt, was dein Geld gebracht hat.') +
       (Y.length
-        ? `<div>${zwischen('So sieht das bei dir aus')}<div class="vn vier">${[['', 'Depot', ...X.slice(0, 2).map((q) => esc(q.n))], ...Y.map((j) => [j, VZ(ich.je[j] - 1), ...X.slice(0, 2).map((q) => (q.je[j] ? VZ(q.je[j] - 1) : '–'))]), ['<b>Aus 1 €</b>', `<b>${eur(kette(ich))}</b>`, ...X.slice(0, 2).map((q) => `<b>${eur(kette(q))}</b>`)], ...(ich.zeit == null ? [] : [['<b>Pro Jahr</b>', `<b>${VZ(ich.zeit)}</b>`, ...X.slice(0, 2).map((q) => `<b>${pzOffen(q.zeit)}</b>`)]])].map((r, i) => r.map((v) => `<span${i ? '' : ' class="mu"'}>${v}</span>`).join('')).join('')}</div><p class="mu">Das erste Jahr beginnt am ${dat(TAGNAME(ich.N[0][0]), 1)}, das letzte läuft noch. Dein Depot ist eine gute Näherung: Bekannt sind die Kurse an deinen Kauftagen, zum Jahresende und heute, dazwischen wird geschätzt.</p></div>`
+        ? `<div>${zwischen('So sieht das bei dir aus')}<div class="vn vier">${[['', 'Depot', ...X.slice(0, 2).map((q) => esc(q.n))], ...Y.map((j) => [j, VZ(ich.je[j] - 1), ...X.slice(0, 2).map((q) => (q.je[j] ? VZ(q.je[j] - 1) : '–'))]), ['<b>Aus 1 €</b>', `<b>${eur(kette(ich))}</b>`, ...X.slice(0, 2).map((q) => `<b>${eur(kette(q))}</b>`)], ...(ich.zeit == null ? [] : [['<b>Pro Jahr</b>', `<b>${VZ(ich.zeit)}</b>`, ...X.slice(0, 2).map((q) => `<b>${pzOffen(q.zeit)}</b>`)]])].map((r, i) => r.map((v) => `<span${i ? '' : ' class="mu"'}>${v}</span>`).join('')).join('')}</div><p class="mu">Das erste Jahr beginnt am ${dat(TAGNAME(ich.N[0][0]), 1)}, das letzte läuft noch. ${kursWort()}</p></div>`
         : '')
     );
   },

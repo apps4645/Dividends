@@ -42,7 +42,12 @@ const istTag = (x) => /^\d{4}-\d\d-\d\d$/.test(x || '');
 const TAG = (d) => Date.parse(d + 'T12:00Z') / 864e5,
   TAGNAME = (t) => new Date(t * 864e5).toISOString().slice(0, 10);
 const verlauf = (text) =>
-  [...String(text || '').matchAll(/(20\d\d-\d\d-\d\d): *([\d.,]+)/g)].map((m) => [TAG(m[1]), num(m[2])]);
+  stufen([...String(text || '').matchAll(/(20\d\d-\d\d-\d\d): *([\d.,]+)/g)].map((m) => [TAG(m[1]), num(m[2])]));
+// Stehen im Verlauf Tageskurse, gilt am Wochenende und an Feiertagen der letzte Schlusskurs
+function stufen(l) {
+  l.stufe = l.length > 1 && (l.at(-1)[0] - l[0][0]) / (l.length - 1) < 3;
+  return l;
+}
 // Stand eines Verlaufs [[Tag, Wert], …] an einem Tag, zwischen zwei Wochenwerten gleichmäßig verteilt. Vor dem Beginn gibt es keinen.
 function standAm(l, t) {
   let u = 0,
@@ -56,16 +61,33 @@ function standAm(l, t) {
   if (!u) return l[0][0] - t > 7 ? null : l[0][1];
   const [a, x] = l[u - 1],
     [b, y] = l[u];
+  if (l.stufe) return t < b ? x : y;
   return x * Math.pow(y / x, (t - a) / (b - a));
 }
 // Am 29. Februar zählt der 28. Februar des Vorjahres
 const vorEinemJahr = (tag) => tag.slice(0, 4) - 1 + tag.slice(4).replace('-02-29', '-02-28');
 // Was eine Einheit der Währung an einem Tag in Euro wert war. Für heute und später gilt der aktuelle EZB-Kurs.
-const inEuro = (tag, u) => {
-  const l = FX_ALT[u];
-  if (!l?.length || TAG(tag) >= l.at(-1)[0]) return FX[u];
-  return 1 / (standAm(l, TAG(tag)) ?? l[0][1]) / (u === 'Pence' ? 100 : 1);
-};
+const euroAm = (t, u) => {
+    const l = FX_ALT[u];
+    if (!l?.length || t >= l.at(-1)[0]) return FX[u];
+    return 1 / (standAm(l, t) ?? l[0][1]) / (u === 'Pence' ? 100 : 1);
+  },
+  inEuro = (tag, u) => euroAm(TAG(tag), u);
+// Schlusskurse einer Aktie in Euro als [[Tageszahl, Kurs], …], erst bei Bedarf gelesen. Text: erster Tag, dann ein Kurs je Werktag, „-“ an Feiertagen
+function tageskurse(w) {
+  if (w.tl) return w.tl;
+  const [tag, ...k] = String(w.tk || '').split(/\s+/),
+    l = [];
+  if (istTag(tag)) {
+    let t = TAG(tag);
+    for (const x of k) {
+      if (+x > 0) l.push([t, x * euroAm(t, w.u)]);
+      // Tag 1 nach dem 1.1.1970 war ein Freitag, nach ihm kommt der Montag
+      t += (Math.floor(t) - 1) % 7 ? 1 : 3;
+    }
+  }
+  return (w.tl = stufen(l));
+}
 // Firmenprofil. „Umsatzquellen“ hat eine Überschrift und danach Zeilen wie „Mieten: 91,7 %“.
 function profil(a) {
   const zeilen = (t) =>
@@ -146,6 +168,7 @@ function uebernimm(d) {
       ab: a['Dividende entfällt ab'] || '',
       von: String(a['Abspaltung von'] || '').trim(),
       tag: istTag(a.Kurstag) ? a.Kurstag : '',
+      tk: a.Tageskurse || '',
       je: {},
       gj: {},
       gjText: '',
@@ -244,7 +267,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.44';
+const VERSION = '2.45';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

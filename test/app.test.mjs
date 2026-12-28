@@ -1883,3 +1883,47 @@ test('Rechenbeispiel: beide Methoden gehen auf, brutto, netto und nach dem Verka
       assert.equal(x('S.netto'), netto);
     }
 });
+
+test('Tageskurse: Feiertage, Währung am Tag, Abweichung vom Schlusskurs und keine Schätzung', () => {
+  const x = app('2026-08-01'),
+    d = structuredClone(DATEN),
+    tag = (i) => new Date(Date.parse('2025-01-06T12:00Z') + i * 864e5).toISOString().slice(0, 10),
+    kurse = [];
+  // Montag, 6.1.2025: 50, dann jeden Werktag plus 0,1. Der erste Freitag ist Feiertag.
+  for (let i = 0, k = 50; tag(i) <= '2026-07-31'; i++)
+    if (new Date(tag(i)).getUTCDay() % 6) kurse.push(i === 4 ? '-' : (k += 0.1).toFixed(1));
+  d.aktien[0] = {
+    ...d.aktien[0],
+    Kurs: +kurse.at(-1),
+    Kurstag: '2026-07-31',
+    Tageskurse: `2025-01-06 ${kurse.join(' ')}`,
+  };
+  x(`uebernimm(${JSON.stringify(d)});WERTE.DE1.z=[];E.frei=0`);
+  const am = (t) => x(`standAm(kursreihe('DE1'),TAG('${t}'))`);
+  nah(am('2025-01-09'), 50.4);
+  // Feiertag und Wochenende: letzter Schlusskurs, Montag geht es weiter
+  nah(am('2025-01-10'), 50.4);
+  nah(am('2025-01-12'), 50.4);
+  nah(am('2025-01-13'), 50.5);
+  nah(am('2026-08-01'), +kurse.at(-1));
+  const kette = (k) => {
+    x(`S.netto=false;K=${JSON.stringify(k)}`);
+    return Object.values(x("zeitDepot(['DE1'],grundlage(),'2025-01-08')")).reduce((a, f) => a * f, 1);
+  };
+  const k = (s, d, p, art = 'k') => ({ id: d + art, w: 'DE1', s, k: p, g: 0, d, art }),
+    ende = +kurse.at(-1);
+  // günstiger als zum Schlusskurs gekauft: gerechnet wird ab dem echten Kaufpreis
+  nah(kette([k(10, '2025-01-09', 42)]), ende / 42);
+  // Nachkauf und Verkauf zum Schlusskurs ändern nichts, ein besserer Verkaufspreis schon
+  nah(kette([k(10, '2025-01-09', 42), k(500, '2025-01-13', 50.5)]), ende / 42);
+  nah(kette([k(10, '2025-01-09', 42), k(10, '2025-01-13', 63, 'v')]), 63 / 42);
+  assert.match(x('kursWort()'), /mit den Schlusskursen dieses Tages/);
+  assert.doesNotMatch(x('kursWort()'), /geschätzt/);
+  x("K.push({id:'z',w:'GB3',s:1,k:5,g:0,d:'2025-02-03',art:'k'})");
+  assert.match(x('kursWort()'), /Für Probe plc fehlen Tageskurse/);
+  // Fremdwährung: Kurs und Wechselkurs desselben Tages
+  x(
+    "FX_ALT.$=verlauf('2025-01-06: 1.25\\n2025-01-07: 1\\n2025-01-08: 2');FX.$=0.5;WERTE.GB3.u='$';WERTE.GB3.tl=0;WERTE.GB3.tk='2025-01-06 10 10 10'",
+  );
+  assert.deepEqual([...x('tageskurse(WERTE.GB3).map((p)=>+p[1].toFixed(4))')], [8, 10, 5]);
+});

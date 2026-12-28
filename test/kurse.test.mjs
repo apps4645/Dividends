@@ -13,6 +13,9 @@ async function lauf({ schluessel = 'geheim', kaputt = [] } = {}) {
       { Aktie: 'Geheimer Name', Symbol: 'AAA', Kurswährung: 'USD', Kurs: 100 },
       { Aktie: 'Ohne Kürzel' },
       { Aktie: 'Pfund', Symbol: 'BBB', Kurswährung: 'Pence', Kurs: 100 },
+      { Aktie: 'Verkauft', 'Symbol früher': 'CCC', Kurswährung: 'USD' },
+      { Aktie: 'Verschwunden', 'Symbol früher': 'DDD', Kurswährung: 'USD' },
+      { Aktie: 'Schon da', 'Symbol früher': 'CCC', Kurswährung: 'USD', Tageskurse: '2024-01-01 1' },
     ],
     Vergleich: [{ Index: 'I', Symbol: 'III' }],
   };
@@ -30,9 +33,9 @@ async function lauf({ schluessel = 'geheim', kaputt = [] } = {}) {
         `<Cube time='${heute}'><Cube currency='USD' rate='1.07'/><Cube currency='GBP' rate='0.84'/></Cube>`,
       );
     if (u.pathname.startsWith('/yahoo/')) {
-      if (kaputt.includes(ziel)) return senden({}, 404);
+      if (kaputt.includes(ziel) || ziel === 'DDD') return senden({}, 404);
       const n = 900,
-        currency = { AAA: 'USD', BBB: 'GBp', III: 'EUR', 'EURUSD=X': 'USD', 'EURGBP=X': 'GBP' }[ziel],
+        currency = { AAA: 'USD', CCC: 'USD', BBB: 'GBp', III: 'EUR', 'EURUSD=X': 'USD', 'EURGBP=X': 'GBP' }[ziel],
         timestamp = Array.from({ length: n }, (_, i) => Math.floor((Date.now() - (n - 1 - i) * TAG) / 1000) - 7200);
       return senden({
         chart: {
@@ -40,6 +43,14 @@ async function lauf({ schluessel = 'geheim', kaputt = [] } = {}) {
             {
               meta: { currency },
               timestamp,
+              ...(ziel === 'CCC' && {
+                events: {
+                  splits: {
+                    a: { date: timestamp[400], numerator: 1324, denominator: 1000 },
+                    b: { date: timestamp[500], numerator: 4, denominator: 1 },
+                  },
+                },
+              }),
               indicators: { quote: [{ close: timestamp.map((_, i) => (i === n - 2 ? null : 100 + i / 100)) }] },
             },
           ],
@@ -70,14 +81,26 @@ async function lauf({ schluessel = 'geheim', kaputt = [] } = {}) {
 test('Kursabruf trägt Kurse, Vorjahr, Jahresenden, Indizes und Wechselkurse ein', async () => {
   const { code, text, geschrieben: g } = await lauf();
   assert.equal(code, 0, text);
-  assert.equal(g.Aktien.length, 2);
   const f = g.Aktien[0].fields;
   assert.equal(f.Kurs, 108.99);
   assert.ok(Math.abs(f.Vorjahreskurs - (108.99 - 3.65)) < 0.02, String(f.Vorjahreskurs));
   assert.match(f.Jahresendkurse, new RegExp(`^20\\d\\d: [\\d.]+(\\n20\\d\\d: [\\d.]+)*$`));
   assert.ok(!f.Jahresendkurse.includes(heute.slice(0, 4) + ':'));
-  const wochen = g.Vergleich[0].fields.Kurse.split('\n');
-  assert.ok(wochen.length >= 128 && wochen.length <= 130, String(wochen.length));
+  // jeder Handelstag einzeln, nur der Tag ohne Kurs fehlt
+  assert.equal(g.Vergleich[0].fields.Kurse.split('\n').length, 899);
+  // Verlauf der Aktie: erster Tag, dann ein Kurs je Werktag
+  const [erster, ...k] = f.Tageskurse.split(' ');
+  assert.match(erster, /^20\d\d-\d\d-\d\d$/);
+  assert.ok(k.length >= 641 && k.length <= 644, String(k.length));
+  assert.ok(k.every((x) => x === '-' || (+x >= 100 && +x < 109)) && k.filter((x) => x === '-').length <= 1);
+  // Die verkaufte Aktie bekommt nur ihren Verlauf. Vor der Abspaltung gilt der Kurs von damals, beim echten Split bleibt er bereinigt.
+  const alt = g.Aktien.find((z) => z.id === 'Aktien3').fields;
+  assert.deepEqual(Object.keys(alt), ['Tageskurse']);
+  assert.ok(Math.abs(alt.Tageskurse.split(' ')[1] - 132.4) < 0.1, alt.Tageskurse.slice(0, 40));
+  assert.ok(+alt.Tageskurse.split(' ').at(-1) < 109);
+  // Was es bei Yahoo nicht mehr gibt, wird nur erwähnt, was schon da ist, nicht neu geholt
+  assert.match(text, /Zeile 5, früherer Verlauf: HTTP 404/);
+  assert.equal(g.Aktien.length, 3);
   assert.deepEqual(
     g.Wechselkurse.map((z) => [z.fields.Währung, z.fields['Kurs je Euro'], z.fields.Verlauf.includes(': ')]),
     [
@@ -91,7 +114,7 @@ test('Kursabruf trägt Kurse, Vorjahr, Jahresenden, Indizes und Wechselkurse ein
 test('Kursabruf: ein Ausfall stoppt den Rest nicht und fällt trotzdem auf', async () => {
   const { code, text, geschrieben: g } = await lauf({ kaputt: ['AAA', 'EURUSD=X'] });
   assert.equal(code, 1);
-  assert.equal(g.Aktien.length, 1);
+  assert.equal(g.Aktien.length, 2);
   assert.equal(g.Wechselkurse.length, 2);
   assert.match(text, /! Zeile 1: HTTP 404/);
 });
