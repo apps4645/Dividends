@@ -256,6 +256,7 @@ const AK = {
   },
   // Jahr in der Zeitleiste des Depotstands: Die Einzelheiten dazu stehen ganz oben
   sjz: (v) => {
+    $('#d').close();
     S.sj = v;
     scrollTo(0, 0);
   },

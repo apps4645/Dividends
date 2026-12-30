@@ -232,6 +232,34 @@ label.f select {
   border: 1.5px solid var(--mu);
   border-radius: 5px;
 }
+/* Kurve mit Pfeilen von Jahresende zu Jahresende, darüber je Jahr ein unsichtbarer Knopf */
+.stw {
+  position: relative;
+}
+.stw .ku {
+  display: block;
+}
+.stw button {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+}
+.stp path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stb .stp text {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-anchor: middle;
+}
 /* Teile des Depotstands: neues Geld, Dividenden, Gewinn und Verlust, die letzten zwei schraffiert */
 .sf {
   flex: none;

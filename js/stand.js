@@ -90,11 +90,19 @@ const STANDTEILE = [
   ['verlust', 'Wertverlust'],
 ];
 const standFeld = (k, stil = '') => `<i class="sf ${k}"${stil && ` style="${stil}"`}></i>`;
+// Beträge am Rand des Bildes, kurz, damit auf dem Handy Platz für die Kurve bleibt
+const standMarke = (v) =>
+  v >= 1e6 ? `${de(v / 1e6, 2).replace(/,?0+$/, '')} Mio.` : v >= 1000 && v % 500 === 0 ? `${de(v / 1000, 1).replace(/,0$/, '')} Tsd.` : eur(v, 0);
+// Veränderung vom vorigen Jahresende, gemessen am Wert von damals. Im ersten Jahr gibt es keine.
+const standPlus = (q) => (q.anfang > 0 ? q.ende / q.anfang - 1 : null);
 const endeWort = (y) => (y === DIESES ? 'Heute' : `Ende ${y}`);
 // Kurve über alle Jahre mit einem Punkt je Jahresende oder über ein einzelnes Jahr (j)
 function standBild(A, R, j) {
   const erster = TAG(ersterKauf(ids())),
-    [a, b] = j ? [TAG(`${j - 1}-12-31`), TAG(`${j}-12-31`)] : [erster, TAG(heute)],
+    // das laufende Jahr bekommt von Anfang an fast seine ganze Breite, sonst lägen im Januar die letzten zwei Punkte aufeinander
+    [a, b] = j
+      ? [TAG(`${j - 1}-12-31`), TAG(`${j}-12-31`)]
+      : [erster, Math.max(TAG(heute), R.length > 1 ? TAG(`${DIESES - 1}-12-31`) + 330 : 0)],
     von = Math.max(a, erster),
     P = standVerlauf(A, von, Math.min(b, TAG(heute)), j ? 1 : 7),
     // Schichten von unten nach oben, je Punkt [Unterkante, Oberkante]
@@ -107,12 +115,16 @@ function standBild(A, R, j) {
     stufe = geldStufe(mx),
     marken = [];
   for (let s = stufe; s <= mx; s += stufe) marken.push(s);
-  const B = bildBreite(),
-    U = LAGE.breit ? Math.min(420, Math.max(260, LAGE.hoch - 470)) : 220,
+  const // über der Kurve ist Platz für die Pfeile
+    KOPF = j ? 12 : 46,
+    U = (LAGE.breit ? Math.min(420, Math.max(260, LAGE.hoch - 470)) : 220) + KOPF - 12,
     // links stehen die Beträge, damit die Kurve sie nicht verdeckt
-    L = Math.max(0, ...marken.map((s) => eur(s, 0).length)) * 7 + 8,
+    L = Math.max(0, ...marken.map((s) => standMarke(s).length)) * 6.5 + 8,
+    // je Jahr mindestens 34 Punkte, sonst stoßen die Zahlen an den Pfeilen aneinander. Dann lässt sich das Bild wischen.
+    passend = bildBreite(),
+    B = j ? passend : Math.max(passend, Math.ceil(L + 8 + ((b - a) / 365) * 34)),
     X = (t) => +(L + ((t - a) / (b - a || 1)) * (B - L - 8)).toFixed(1),
-    Y = (v) => +(U - (v / mx) * (U - 12)).toFixed(1),
+    Y = (v) => +(U - (v / mx) * (U - KOPF)).toFixed(1),
     linie = (l) => l.map(([t, v], i) => `${i ? 'L' : 'M'}${X(t)} ${Y(v)}`).join(''),
     schicht = ([k]) =>
       T.some((q) => q[k][1] - q[k][0] > mx / 1000)
@@ -135,13 +147,36 @@ function standBild(A, R, j) {
           .map((q) => [Math.max(a, TAG(`${q.y}-01-01`)), Math.min(b, TAG(`${q.y}-12-31`)), q.y])
           // ein angebrochenes Jahr am Rand ist zu schmal für seine Zahl
           .filter(([v, z]) => R.length === 1 || X(z) - X(v) > 24 / schritt)
-          .map(([v, z, y]) => [(v + z) / 2, y, 'middle']);
-  return `<svg class="ku stb" style="margin-top:14px" viewBox="0 0 ${B} ${U + 26}" role="img" aria-label="Depotwert: ${j ? `${eur(P[0][1], 0)} am Anfang, ${eur(P.at(-1)[1], 0)} am Ende von ${j}` : R.map((q) => `${endeWort(q.y)} ${eur(q.ende, 0)}`).join(', ')}. Aufgeteilt in neues Geld, Dividenden und Wertgewinn.">${[
+          .map(([v, z, y]) => [(v + z) / 2, y, 'middle']),
+    // Pfeile von Jahresende zu Jahresende, darüber liegt je Jahr ein Knopf für die Einzelheiten
+    spruenge = j
+      ? []
+      : R.slice(1).flatMap((q, i) => {
+          const [p, z] = [punkte[i], punkte[i + 1]],
+            w = standPlus(q);
+          return p && z && w != null ? [{ q, w, p, z }] : [];
+        }),
+    pfeil = ({ w, p, z }) => {
+      const [x0, y0, x1, y1] = [X(p[0]) + 3, Y(p[1]) - 9, X(z[0]) - 3, Y(z[1]) - 9],
+        // der Bogen bleibt auch über den Spitzen dazwischen
+        spitze = Math.min(...P.filter((r) => r[0] >= p[0] && r[0] <= z[0]).map((r) => Y(r[1]))),
+        hoehe = Math.max(4, Math.min(Math.min(y0, y1) - 20, (8 * (spitze - 8) - y0 - y1) / 6)),
+        gipfel = (y0 + y1 + 6 * hoehe) / 8,
+        farbe = w < 0 ? 'var(--ann)' : 'var(--akz)',
+        zahl_ = `<text x="${Math.max((x0 + x1) / 2, x0 + 15)}" y="${gipfel - 6}">${VZ(w, Math.abs(w) < 0.1 ? 1 : 0)}</text>`;
+      // in den ersten Wochen des Jahres ist für den Bogen noch kein Platz
+      if (x1 - x0 < 8) return zahl_;
+      return `<path d="M${x0} ${y0}C${x0} ${hoehe} ${x1} ${hoehe} ${x1} ${y1}" stroke="${farbe}"/><path d="M${x1 - 4} ${y1 - 6}l4 5 4-5" stroke="${farbe}"/>${zahl_}`;
+    },
+    teil = (x) => `${((x / B) * 100).toFixed(3)}%`,
+    knopf = ({ q, w, p }) =>
+      `<button ${zuFenster('sd', q.y)} style="left:${teil(X(p[0]))};width:${teil(X(Math.min(b, TAG(`${q.y}-12-31`))) - X(p[0]))}" aria-label="Von Ende ${q.y - 1} bis ${q.y === DIESES ? 'heute' : `Ende ${q.y}`}: ${VZ(w)}, ${VE(q.ende - q.anfang)}"></button>`,
+    svg = `<svg class="ku stb" viewBox="0 0 ${B} ${U + 26}" role="img" aria-label="Depotwert: ${j ? `${eur(P[0][1], 0)} am Anfang, ${eur(P.at(-1)[1], 0)} am Ende von ${j}` : R.map((q) => `${endeWort(q.y)} ${eur(q.ende, 0)}`).join(', ')}. Aufgeteilt in neues Geld, Dividenden und Wertgewinn.">${[
     `<defs>${muster('gewinn')}${muster('verlust')}</defs>`,
     ...STANDTEILE.map(schicht),
     ...marken.map(
       (s) =>
-        `<path d="M${L} ${Y(s)}H${B}" stroke="var(--ink)" stroke-opacity=".14"/><text x="${L - 8}" y="${Y(s) + 4}" text-anchor="end">${eur(s, 0)}</text>`,
+        `<path d="M${L} ${Y(s)}H${B}" stroke="var(--ink)" stroke-opacity=".14"/><text x="${L - 8}" y="${Y(s) + 4}" text-anchor="end">${standMarke(s)}</text>`,
     ),
     `<path d="${linie(P)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`,
     `<path d="M${L} ${U}H${B}" stroke="var(--rand)" stroke-width="1.5"/>`,
@@ -150,7 +185,10 @@ function standBild(A, R, j) {
         `<circle cx="${X(t)}" cy="${Y(v)}" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2.5"/>`,
     ),
     ...unten.map(([t, n, wo]) => `<text x="${X(t)}" y="${U + 20}" text-anchor="${wo}">${n}</text>`),
-  ].join('')}</svg><div class="leg">${STANDTEILE.filter(([k]) => schicht([k]))
+    `<g class="stp">${spruenge.map(pfeil).join('')}</g>`,
+  ].join('')}</svg>`,
+    bild = `<div class="stw" style="margin-top:14px${B > passend ? `;width:${B}px` : ''}">${svg}${spruenge.map(knopf).join('')}</div>`;
+  return `${B > passend ? `<div class="roll ende" tabindex="0" aria-label="Depotwert je Jahr">${bild}</div>` : bild}<div class="leg">${STANDTEILE.filter(([k]) => schicht([k]))
     .map(([k, n]) => `<span>${standFeld(k)}${n}${anteil(k)}</span>`)
     .join('')}</div>`;
 }
@@ -223,8 +261,8 @@ DASHBOARD.stand = (A) => {
   return [
     kopf,
     `<section>${wahl('sj', 'Jahr', j, [['', 'Gesamt'], ...R.map((r) => [r.y, r.y])])}<h2 style="font-weight:500;font-size:16px;margin:16px 0 0">Depotwert ${jetzt ? 'heute' : `Ende ${j}`}</h2><div class="gross">${eur(q.ende, 0)}</div><p style="margin-top:6px">${
-      j ? `Anfang ${j} waren es ${Math.abs(q.ende - q.anfang) < kleinst() ? 'genauso viel' : `${eur(q.anfang, 0)}, also ${VE(q.ende - q.anfang)}`}.` : `Seit deinem ersten Kauf im ${monatWort(ersterKauf(ids()))}.`
-    }</p>${standBild(A, R, j)}<div style="margin-top:14px">${bloecke(
+      j ? `Anfang ${j} waren es ${Math.abs(q.ende - q.anfang) < kleinst() ? 'genauso viel' : `${eur(q.anfang, 0)}, also ${VE(q.ende - q.anfang)}${standPlus(q) == null ? '' : ` oder ${VZ(standPlus(q))}`}`}.` : `Seit deinem ersten Kauf im ${monatWort(ersterKauf(ids()))}.`
+    }${!j && R.length > 1 ? ' Die Pfeile zeigen die Veränderung zum vorigen Jahresende. Tippe darauf, um zu sehen, woraus sie besteht.' : ''}</p>${standBild(A, R, j)}<div style="margin-top:14px">${bloecke(
       [
         j && [`Anfang ${j}`, eur(q.anfang, 0)],
         teil('n', 'Neues Geld', q.neu),
@@ -251,4 +289,61 @@ DASHBOARD.stand = (A) => {
         }</section>`
       : '',
   ];
+};
+// Fenster hinter einem Pfeil: wie sich der Depotwert von einem Jahresende zum nächsten verändert hat und woraus das besteht
+FENSTER.sd = (x, { A }) => {
+  const R = staende(A),
+    i = Math.max(0, R.findIndex((r) => r.y === +x)),
+    q = R[i],
+    plus = standPlus(q),
+    diff = q.ende - q.anfang,
+    bis = q.y === DIESES ? 'heute' : `Ende ${q.y}`,
+    // Anteil in Prozent vom Wert am Anfang, alle zusammen ergeben die ganze Veränderung
+    teil = (k, n, v) => [`${standFeld(k)}${n}${plus == null ? '' : `<br><span class="mu">${VZ(v / q.anfang)}</span>`}`, VE(v)],
+    // Wertgewinn je Aktie: Wert am Ende und Verkäufe, minus Wert am Anfang und Käufe. Abspaltungen zählen bei der Aktie, aus der sie kommen.
+    je = {},
+    dazu = (id, v) => {
+      const zu = herkunft(id) || id;
+      je[zu] = (je[zu] || 0) + v;
+    };
+  for (const p of q.P) dazu(p.id, p.v);
+  for (const p of R[i - 1]?.P || []) dazu(p.id, -p.v);
+  for (const k of K) if (+k.d.slice(0, 4) === q.y) dazu(k.w, (k.art === 'v' ? 1 : -1) * k.s * k.k);
+  const l = Object.entries(je)
+    .filter(([, v]) => Math.abs(v) >= kleinst())
+    .sort((a, b) => (q.gewinn < 0 ? a[1] - b[1] : b[1] - a[1]));
+  return {
+    titel: `Depotwert ${q.y}`,
+    wert: plus == null ? VE(diff) : VZ(plus),
+    unter: `Von Ende ${q.y - 1} bis ${bis}`,
+    inhalt:
+      bloecke(
+        [
+          [`Ende ${q.y - 1}`, eur(q.anfang, 0)],
+          [bis === 'heute' ? 'Heute' : bis, eur(q.ende, 0)],
+          ['Veränderung', VE(diff), 'summe'],
+        ],
+        [
+          teil('n', 'Neues Geld', q.neu),
+          teil('d', 'Aus Dividenden', q.div),
+          teil(q.gewinn < 0 ? 'verlust' : 'gewinn', q.gewinn < 0 ? 'Wertverlust' : 'Wertgewinn', q.gewinn),
+          [`Zusammen${plus == null ? '' : `<br><span class="mu" style="font-size:14px;font-weight:400">${VZ(plus)}</span>`}`, VE(diff), 'summe'],
+        ],
+      ) +
+      (l.length
+        ? zwischen(`Woher kommt der ${q.gewinn < 0 ? 'Wertverlust' : 'Wertgewinn'}?`) +
+          balken(
+            l.map(([id, v]) => ({ id, n: holeWert(id).n, v, ziel: zuWert(id) })),
+            (v) => VE(v),
+          )
+        : '') +
+      `<p class="mu">${[
+        plus != null && `Die Prozente beziehen sich auf den Wert Ende ${q.y - 1}. Neues Geld zählt mit, deshalb ist das nicht deine Rendite.`,
+        Math.abs(q.steuer) >= kleinst() && `Vom Wertgewinn sind ${eur(q.steuer, 0)} Steuern auf Verkäufe abgezogen, bei den einzelnen Aktien nicht.`,
+        q.neu < 0 && 'Ein Minus bei neuem Geld heißt: So viel aus Dividenden oder Verkäufen blieb übrig.',
+      ]
+        .filter(Boolean)
+        .join(' ')}</p>`,
+    fuss: `<button class="b" data-a="sjz" data-v="${q.y}">Jahr ${q.y} zeigen</button>`,
+  };
 };

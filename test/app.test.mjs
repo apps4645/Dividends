@@ -1778,6 +1778,19 @@ test('Depotstand: Anfang und Ende jedes Jahres, dazwischen Käufe, Verkäufe und
   assert.deepEqual(teile(60, 50, 20), { n: 50, d: 20, gewinn: 0, verlust: 10 });
   assert.deepEqual(teile(60, -10, 30), { n: 0, d: 20, gewinn: 40, verlust: 0 });
   assert.deepEqual(teile(60, -50, 30), { n: 0, d: 0, gewinn: 60, verlust: 0 });
+  // Pfeile von Jahresende zu Jahresende mit der Veränderung in Prozent, das erste Jahr hat keinen
+  x("S.tab='dash';S.dash='stand';S.sj=''");
+  const bild = x('V.dash(alle())');
+  assert.deepEqual([...bild.matchAll(/data-v="sd\|(\d+)"/g)].map((m) => m[1]), ['2025', '2026']);
+  assert.match(bild, /<text[^>]*>− 14\u00a0%<.*<text[^>]*>\+30\u00a0%</s);
+  // das Fenster dahinter: Betrag, Teile und Gewinn je Aktie.
+  const f = x("FENSTER.sd('2025', { A: alle() })");
+  assert.match(f.wert, /^− 13,[78]\u00a0%$/);
+  assert.match(f.inhalt, /Ende 2024.*4\.000.*Ende 2025.*3\.450.*Veränderung.*− 550.*Neues Geld.*Aus Dividenden.*Wertgewinn.*Zusammen.*− 550/s);
+  const je = [...f.inhalt.matchAll(/<b>([+−] ?[\d.]+)\u00a0€<\/b>/g)].map((m) => +m[1].replace('− ', '-').replace('.', ''));
+  // gerundet auf ganze Euro
+  assert.ok(je.length > 1 && Math.abs(je.reduce((a, b) => a + b, 0) - Q[1].gewinn - Q[1].steuer) < 1.5);
+  assert.ok(x("FENSTER.sd('unsinn', { A: alle() })").inhalt.length > 0);
   // fehlt ein Kurs ganz, sagt die Ansicht das und rechnet die Aktie nicht mit
   x("S.tab='dash';S.dash='stand';S.sj='2025'");
   const h = x('V.dash(alle())');
