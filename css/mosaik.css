@@ -579,11 +579,21 @@ label.f select {
   padding: 9px 0;
   border: 0;
 }
+.bloecke button.zeile {
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
 .bloecke .summe {
   margin: 4px -12px 0;
   padding: 11px 12px;
   width: auto;
   border-top: 1px solid var(--rand);
+  font-size: 18px;
+  font-weight: 700;
+}
+.bloecke button.summe {
+  width: calc(100% + 24px);
   font-size: 18px;
   font-weight: 700;
 }

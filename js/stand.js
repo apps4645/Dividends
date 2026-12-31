@@ -221,6 +221,38 @@ function standLeiste(R, j) {
         .join('')}</small></span></button>`,
   ).join('')}<p class="mu">Tippe auf ein Jahr, um es oben genauer zu sehen.</p></section>`;
 }
+// Ein einzelnes Jahr oder, ohne j, alles seit dem ersten Kauf zusammengezählt
+const standZeit = (R, j) =>
+  j
+    ? R.find((r) => r.y === j)
+    : {
+        ...R.at(-1),
+        anfang: 0,
+        ...Object.fromEntries(['kauf', 'verkauf', 'steuer', 'neu', 'div', 'gewinn'].map((k) => [k, sum(R, k)])),
+        ohne: [...new Set(R.flatMap((r) => r.ohne))],
+      };
+const imStand = (d, j) => !j || +d.slice(0, 4) === j;
+// Wertgewinn je Aktie: Wert am Ende (e) und Verkäufe (v), minus Wert am Anfang (a) und Käufe (k). Abspaltungen zählen bei der Aktie, aus der sie kommen.
+function standJe(R, j) {
+  const je = {},
+    dazu = (id, feld, v) => {
+      const zu = herkunft(id) || id;
+      (je[zu] ??= { id: zu, a: 0, k: 0, v: 0, e: 0 })[feld] += v;
+    };
+  for (const p of standZeit(R, j).P) dazu(p.id, 'e', p.v);
+  if (j) for (const p of R.find((r) => r.y === j - 1)?.P || []) dazu(p.id, 'a', p.v);
+  for (const k of K) if (imStand(k.d, j)) dazu(k.w, k.art === 'v' ? 'v' : 'k', k.s * k.k);
+  return Object.values(je).map((q) => ({ ...q, g: q.e + q.v - q.a - q.k }));
+}
+const standBalken = (R, j, runter) =>
+  balken(
+    standJe(R, j)
+      .filter((q) => Math.abs(q.g) >= kleinst())
+      .sort((a, b) => (runter ? a.g - b.g : b.g - a.g))
+      .map((q) => ({ id: q.id, n: holeWert(q.id).n, v: q.g, ziel: zuFenster('sg', `${j}-${q.id}`) })),
+    (v) => VE(v),
+  );
+const standWort = (v) => (v < 0 ? 'Wertverlust' : 'Wertgewinn');
 DASHBOARD.stand = (A) => {
   const R = staende(A),
     kopf = dashKopf(
@@ -231,22 +263,17 @@ DASHBOARD.stand = (A) => {
   if (!R.length)
     return [kopf, '<section><p class="mu">Hier erscheint etwas, sobald ein Kauf eingetragen ist.</p></section>'];
   const j = R.some((q) => q.y === +S.sj) ? +S.sj : '',
-    q = j
-      ? R.find((r) => r.y === j)
-      : {
-          ...R.at(-1),
-          anfang: 0,
-          ...Object.fromEntries(['kauf', 'verkauf', 'steuer', 'neu', 'div', 'gewinn'].map((k) => [k, sum(R, k)])),
-          ohne: [...new Set(R.flatMap((r) => r.ohne))],
-        },
+    q = standZeit(R, j),
+    zu = (art) => zuFenster('sz', `${art}-${j}`),
     jetzt = q.y === DIESES,
     // Aktien, die im gezeigten Zeitraum im Depot waren
     dabei = ids().filter((id) => !j || bestand(id, `${j}-01-01`) > 0 || K.some((k) => k.w === id && +k.d.slice(0, 4) === j)),
     geschaetzt = dabei.filter((id) => !tageskurse(holeWert(id)).length),
     schenk = dabei.filter((id) => !herkunft(id) && K.some((k) => k.w === id && !(k.k > 0) && (!j || +k.d.slice(0, 4) === j))),
     namen = (l) => esc(l.map((id) => holeWert(id).n).join(', ')),
-    teil = (k, n, v) => [standFeld(k) + n, VE(v)],
+    teil = (k, n, v, art) => [standFeld(k) + n, VE(v), '', zu(art)],
     hinweise = [
+      'Tippe auf eine Zeile, um zu sehen, was dahintersteckt.',
       q.G >= 0 && `Die Prozente unter der Kurve zeigen, woraus dein Depot ${jetzt ? 'heute besteht' : `Ende ${j} bestand`}.`,
       'Neues Geld ist, was du über Dividenden und Verkaufserlöse hinaus in Aktien gesteckt hast. Dividenden zählen netto und gelten als wieder angelegt, wie unter „Investiert“.',
       `Im Wert${q.gewinn < 0 ? 'verlust' : 'gewinn'} stecken auch Dollar und Pfund${Math.abs(q.steuer) >= kleinst() ? ', und die Steuern auf Verkäufe sind schon abgezogen' : ''}.`,
@@ -264,17 +291,17 @@ DASHBOARD.stand = (A) => {
       j ? `Anfang ${j} waren es ${Math.abs(q.ende - q.anfang) < kleinst() ? 'genauso viel' : `${eur(q.anfang, 0)}, also ${VE(q.ende - q.anfang)}${standPlus(q) == null ? '' : ` oder ${VZ(standPlus(q))}`}`}.` : `Seit deinem ersten Kauf im ${monatWort(ersterKauf(ids()))}.`
     }${!j && R.length > 1 ? ' Die Pfeile zeigen die Veränderung zum vorigen Jahresende. Tippe darauf, um zu sehen, woraus sie besteht.' : ''}</p>${standBild(A, R, j)}<div style="margin-top:14px">${bloecke(
       [
-        j && [`Anfang ${j}`, eur(q.anfang, 0)],
-        teil('n', 'Neues Geld', q.neu),
-        teil('d', 'Aus Dividenden', q.div),
-        teil(q.gewinn < 0 ? 'verlust' : 'gewinn', q.gewinn < 0 ? 'Wertverlust' : 'Wertgewinn', q.gewinn),
-        [endeWort(q.y), eur(q.ende, 0), 'summe'],
+        j && [`Anfang ${j}`, eur(q.anfang, 0), '', q.anfang > 0 && zu('a')],
+        teil('n', 'Neues Geld', q.neu, 'n'),
+        teil('d', 'Aus Dividenden', q.div, 'd'),
+        teil(q.gewinn < 0 ? 'verlust' : 'gewinn', standWort(q.gewinn), q.gewinn, 'g'),
+        [endeWort(q.y), eur(q.ende, 0), 'summe', zu('e')],
       ],
       [
-        ['Käufe', eur(q.kauf, 0)],
-        ['Verkäufe', VE(-q.verkauf)],
-        Math.abs(q.steuer) >= kleinst() && ['Steuern auf Verkäufe', VE(q.steuer)],
-        ['Neues Geld und Dividenden', (q.neu + q.div < 0 ? '− ' : '') + eur(Math.abs(q.neu + q.div), 0), 'summe'],
+        ['Käufe', eur(q.kauf, 0), '', zu('k')],
+        ['Verkäufe', VE(-q.verkauf), '', q.verkauf > 0 && zu('v')],
+        Math.abs(q.steuer) >= kleinst() && ['Steuern auf Verkäufe', VE(q.steuer), '', zu('s')],
+        ['Neues Geld und Dividenden', (q.neu + q.div < 0 ? '− ' : '') + eur(Math.abs(q.neu + q.div), 0), 'summe', zu('n')],
       ],
     )}</div><p class="mu" style="margin-top:10px">${hinweise.filter(Boolean).join(' ')}</p></section>`,
     standLeiste(R, j),
@@ -299,19 +326,12 @@ FENSTER.sd = (x, { A }) => {
     diff = q.ende - q.anfang,
     bis = q.y === DIESES ? 'heute' : `Ende ${q.y}`,
     // Anteil in Prozent vom Wert am Anfang, alle zusammen ergeben die ganze Veränderung
-    teil = (k, n, v) => [`${standFeld(k)}${n}${plus == null ? '' : `<br><span class="mu">${VZ(v / q.anfang)}</span>`}`, VE(v)],
-    // Wertgewinn je Aktie: Wert am Ende und Verkäufe, minus Wert am Anfang und Käufe. Abspaltungen zählen bei der Aktie, aus der sie kommen.
-    je = {},
-    dazu = (id, v) => {
-      const zu = herkunft(id) || id;
-      je[zu] = (je[zu] || 0) + v;
-    };
-  for (const p of q.P) dazu(p.id, p.v);
-  for (const p of R[i - 1]?.P || []) dazu(p.id, -p.v);
-  for (const k of K) if (+k.d.slice(0, 4) === q.y) dazu(k.w, (k.art === 'v' ? 1 : -1) * k.s * k.k);
-  const l = Object.entries(je)
-    .filter(([, v]) => Math.abs(v) >= kleinst())
-    .sort((a, b) => (q.gewinn < 0 ? a[1] - b[1] : b[1] - a[1]));
+    teil = (k, n, v, art) => [
+      `${standFeld(k)}${n}${plus == null ? '' : `<br><span class="mu">${VZ(v / q.anfang)}</span>`}`,
+      VE(v),
+      '',
+      zuFenster('sz', `${art}-${q.y}`),
+    ];
   return {
     titel: `Depotwert ${q.y}`,
     wert: plus == null ? VE(diff) : VZ(plus),
@@ -324,19 +344,14 @@ FENSTER.sd = (x, { A }) => {
           ['Veränderung', VE(diff), 'summe'],
         ],
         [
-          teil('n', 'Neues Geld', q.neu),
-          teil('d', 'Aus Dividenden', q.div),
-          teil(q.gewinn < 0 ? 'verlust' : 'gewinn', q.gewinn < 0 ? 'Wertverlust' : 'Wertgewinn', q.gewinn),
+          teil('n', 'Neues Geld', q.neu, 'n'),
+          teil('d', 'Aus Dividenden', q.div, 'd'),
+          teil(q.gewinn < 0 ? 'verlust' : 'gewinn', standWort(q.gewinn), q.gewinn, 'g'),
           [`Zusammen${plus == null ? '' : `<br><span class="mu" style="font-size:14px;font-weight:400">${VZ(plus)}</span>`}`, VE(diff), 'summe'],
         ],
       ) +
-      (l.length
-        ? zwischen(`Woher kommt der ${q.gewinn < 0 ? 'Wertverlust' : 'Wertgewinn'}?`) +
-          balken(
-            l.map(([id, v]) => ({ id, n: holeWert(id).n, v, ziel: zuWert(id) })),
-            (v) => VE(v),
-          )
-        : '') +
+      zwischen(`Woher kommt der ${standWort(q.gewinn)}?`) +
+      standBalken(R, q.y, q.gewinn < 0) +
       `<p class="mu">${[
         plus != null && `Die Prozente beziehen sich auf den Wert Ende ${q.y - 1}. Neues Geld zählt mit, deshalb ist das nicht deine Rendite.`,
         Math.abs(q.steuer) >= kleinst() && `Vom Wertgewinn sind ${eur(q.steuer, 0)} Steuern auf Verkäufe abgezogen, bei den einzelnen Aktien nicht.`,
@@ -345,5 +360,211 @@ FENSTER.sd = (x, { A }) => {
         .filter(Boolean)
         .join(' ')}</p>`,
     fuss: `<button class="b" data-a="sjz" data-v="${q.y}">Jahr ${q.y} zeigen</button>`,
+  };
+};
+const kurzTag = (d) => `${dat(d)} ${d.slice(0, 4)}`;
+// Käufe oder Verkäufe untereinander, der neueste oben
+const standKaeufe = (l) =>
+  `<div>${inReihe(l)
+    .reverse()
+    .map(
+      (k) =>
+        `<button class="zeile" ${zuWert(k.w)}><span>${pkt(k.w)}${esc(holeWert(k.w).n)}<br><span class="mu">${k.art === 'v' ? 'Verkauf ' : ''}${kurzTag(k.d)}${k.an ? ' (angenommen)' : ''}, ${stk(k)}${k.k > 0 ? ` zu ${eur(k.k, k.k < 10 ? 3 : 2)}` : herkunft(k.w) ? ', durch Abspaltung' : ', Kaufkurs fehlt'}</span></span><b>${eur(k.s * k.k, 0)}</b></button>`,
+    )
+    .join('')}</div>`;
+// Dasselbe nach Jahren zum Aufklappen, wenn es um die ganze Zeit geht
+const standJahre = (l, j) =>
+  j || l.length < 9
+    ? standKaeufe(l)
+    : `<div>${[...new Set(l.map((k) => k.d.slice(0, 4)))]
+        .sort()
+        .reverse()
+        .map((y, i) => {
+          const h = l.filter((k) => k.d.startsWith(y));
+          return `<details${i ? '' : ' open'}>${klapp(`${y}: ${eur(
+            h.reduce((a, k) => a + k.s * k.k, 0),
+            0,
+          )}`)}${standKaeufe(h)}</details>`;
+        })
+        .join('')}</div>`;
+// Fenster hinter den Zeilen unter der Kurve, x ist „Art-Jahr“, ohne Jahr geht es um die ganze Zeit.
+// a Anfang, e Ende, n neues Geld, d Dividenden, g Wertgewinn, k Käufe, v Verkäufe, s Steuern auf Verkäufe
+FENSTER.sz = (x, { A }) => {
+  const R = staende(A),
+    [art, jahr] = x.split('-'),
+    j = R.some((r) => r.y === +jahr) ? +jahr : '',
+    q = standZeit(R, j),
+    wann = j ? `${j}` : `seit ${R[0].y}`,
+    zu = (a) => zuFenster('sz', `${a}-${j}`),
+    minus = (v) => VE(-v),
+    // je Jahr ein Balken, dahinter dasselbe Fenster für dieses Jahr
+    jeJahr = (feld, f) =>
+      j || R.length < 2
+        ? ''
+        : zwischen('Jahr für Jahr') +
+          balken(
+            R.filter((r) => Math.abs(r[feld]) >= kleinst())
+              .reverse()
+              .map((r) => ({ n: `${r.y}`, v: r[feld], ziel: zuFenster('sz', `${art}-${r.y}`) })),
+            f,
+          ),
+    handel = (v) => {
+      const l = K.filter((k) => (k.art === 'v') === v && imStand(k.d, j)),
+        n = v ? ['Verkauf', 'Verkäufe'] : ['Kauf', 'Käufe'];
+      return {
+        titel: `${n[1]} ${wann}`,
+        wert: eur(v ? q.verkauf : q.kauf, 0),
+        unter: `${l.length} ${n[+(l.length !== 1)]}, ohne Gebühren`,
+        inhalt: l.length ? standJahre(l, j) : `<p class="mu">Hier gibt es keine ${n[1]}.</p>`,
+      };
+    },
+    depot = (P, titel, v) => ({
+      titel,
+      wert: eur(v, 0),
+      unter: `${P.length} ${P.length === 1 ? 'Aktie' : 'Aktien'} im Depot`,
+      inhalt: P.length
+        ? balken(
+            P.map((p) => ({
+              id: p.id,
+              n: p.w.n,
+              z: `${stk(p)} zu ${eur(p.v / p.s)}, ${PZ(p.v / v)}`,
+              v: p.v,
+              ziel: zuWert(p.id),
+            })),
+            (b) => eur(b, 0),
+          )
+        : '<p class="mu">Da lag keine Aktie im Depot.</p>',
+    }),
+    F = {
+      a: () => depot(R.find((r) => r.y === j - 1)?.P || [], j ? `Anfang ${j}` : 'Am Anfang', q.anfang),
+      e: () => depot(q.P, endeWort(q.y), q.ende),
+      k: () => handel(false),
+      v: () => handel(true),
+      n: () => ({
+        titel: `Neues Geld ${wann}`,
+        wert: VE(q.neu),
+        unter: 'Was du über Dividenden und Verkaufserlöse hinaus in Aktien gesteckt hast',
+        inhalt:
+          bloecke(
+            [
+              ['Käufe', eur(q.kauf, 0), '', zu('k')],
+              ['Verkäufe', minus(q.verkauf), '', q.verkauf > 0 && zu('v')],
+              Math.abs(q.steuer) >= kleinst() && ['Steuern auf Verkäufe', VE(q.steuer), '', zu('s')],
+              ['Aus Dividenden', minus(q.div), '', q.div > 0 && zu('d')],
+              ['Neues Geld', VE(q.neu), 'summe'],
+            ],
+          ) +
+          jeJahr('neu', (v) => VE(v)) +
+          (q.neu < 0 ? '<p class="mu">Ein Minus heißt: So viel aus Dividenden oder Verkäufen blieb übrig.</p>' : ''),
+      }),
+      d: () => {
+        const l = A.filter((z) => z.st === 'paid' && imStand(z.pay, j) && +z.pay.slice(0, 4) >= R[0].y),
+          je = {};
+        for (const z of l) (je[z.id] ??= []).push(z);
+        return {
+          titel: `Dividenden ${wann}`,
+          wert: eur(q.div, 0),
+          unter: `${l.length} ${l.length === 1 ? 'Zahlung' : 'Zahlungen'}, netto nach Steuern`,
+          inhalt: !l.length
+            ? '<p class="mu">Hier gibt es keine Zahlungen.</p>'
+            : jeJahr('div', (v) => eur(v, 0)) +
+              (j
+                ? zwischen('Alle Zahlungen') +
+                  `<div>${[...l]
+                    .sort((a, b) => b.pay.localeCompare(a.pay))
+                    .map(
+                      (z) =>
+                        `<button class="zeile" ${zuWert(z.id)}><span>${pkt(z.id)}${esc(holeWert(z.id).n)}<br><span class="mu">${kurzTag(z.pay)}, ${malText(z)}</span></span><b>${eur(z.netto)}</b></button>`,
+                    )
+                    .join('')}</div>`
+                : '') +
+              zwischen('Nach Aktie') +
+              balken(
+                Object.entries(je)
+                  .map(([id, h]) => ({
+                    id,
+                    n: holeWert(id).n,
+                    z: `${h.length} ${h.length === 1 ? 'Zahlung' : 'Zahlungen'}`,
+                    v: sum(h, 'netto'),
+                    ziel: zuWert(id),
+                  }))
+                  .sort((a, b) => b.v - a.v),
+                (v) => eur(v, 0),
+              ),
+        };
+      },
+      g: () => ({
+        titel: `${standWort(q.gewinn)} ${wann}`,
+        wert: VE(q.gewinn),
+        unter: 'Was Kurse und Wechselkurse ausgemacht haben',
+        inhalt:
+          standBalken(R, j, q.gewinn < 0) +
+          (Math.abs(q.steuer) >= kleinst()
+            ? bloecke([
+                ['Alle Aktien zusammen', VE(q.gewinn + q.steuer)],
+                ['Steuern auf Verkäufe', minus(q.steuer), '', zu('s')],
+                [standWort(q.gewinn), VE(q.gewinn), 'summe'],
+              ])
+            : '') +
+          jeJahr('gewinn', (v) => VE(v)),
+      }),
+      s: () => {
+        const l = verkaufSteuern(A).filter((v) => imStand(v.d, j));
+        return {
+          titel: `Steuern auf Verkäufe ${wann}`,
+          wert: VE(q.steuer).replace('+', ''),
+          unter: 'Berechnet wie bei der Bank, mit Soli',
+          inhalt: `<div>${l
+            .reverse()
+            .map(
+              (v) =>
+                `<button class="zeile" ${zuWert(v.id)}><span>${pkt(v.id)}${esc(holeWert(v.id).n)}<br><span class="mu">${kurzTag(v.d)}, ${v.gewinn < 0 ? 'Verlust' : 'Gewinn'} ${eur(Math.abs(v.gewinn), 0)}</span></span><b>${Math.abs(v.steuer) < kleinst() ? eur(0, 0) : VE(v.steuer).replace('+', '')}</b></button>`,
+            )
+            .join('')}</div><p class="mu">Verluste und der Rest vom Pauschbetrag senken die Steuer, auch bei anderen Verkäufen im selben Jahr. Ein Minus heißt: So viel gab es zurück.</p>`,
+        };
+      },
+    };
+  return (F[art] || F.n)();
+};
+// Wertgewinn einer Aktie, x ist „Jahr-Aktie“, ohne Jahr geht es um die ganze Zeit
+FENSTER.sg = (x, { A }) => {
+  const R = staende(A),
+    i = x.indexOf('-'),
+    id = x.slice(i + 1),
+    j = R.some((r) => r.y === +x.slice(0, Math.max(0, i))) ? +x.slice(0, i) : '',
+    q = standJe(R, j).find((p) => p.id === id) || { a: 0, k: 0, v: 0, e: 0, g: 0 },
+    Q = standZeit(R, j),
+    kinder = abspaltungen(id),
+    l = K.filter((k) => (k.w === id || kinder.includes(k.w)) && imStand(k.d, j)),
+    kurs = (P) => {
+      const p = P?.find((p) => p.id === id);
+      return p && p.v / p.s;
+    },
+    [k0, k1] = [j && kurs(R.find((r) => r.y === j - 1)?.P), kurs(Q.P)],
+    ende = Q.y === DIESES ? 'heute' : `Ende ${Q.y}`;
+  return {
+    aktie: id,
+    titel: `${pkt(id)}${esc(holeWert(id).n)}`,
+    wert: VE(q.g),
+    unter: `${standWort(q.g)} ${j || `seit ${R[0].y}`}`,
+    inhalt:
+      bloecke(
+        [
+          [`Wert ${ende}`, eur(q.e, 0)],
+          q.v > 0 && ['Verkäufe', VE(q.v)],
+          q.a > 0 && [`Wert Ende ${j - 1}`, VE(-q.a)],
+          ['Käufe', VE(-q.k)],
+          [standWort(q.g), VE(q.g), 'summe'],
+        ],
+        k0 && k1
+          ? [
+              [`Kurs Ende ${j - 1}`, eur(k0)],
+              [`Kurs ${ende}`, eur(k1)],
+              ['Kurs in Euro', VZ(k1 / k0 - 1), 'summe'],
+            ]
+          : [],
+      ) +
+      (l.length ? zwischen(`Käufe und Verkäufe ${j}`.trim()) + standKaeufe(l) : '') +
+      (kinder.length ? `<p class="mu">Mitgezählt: ${esc(kinder.map((k) => holeWert(k).n).join(', '))}, durch Abspaltung.</p>` : ''),
   };
 };

@@ -1791,6 +1791,27 @@ test('Depotstand: Anfang und Ende jedes Jahres, dazwischen Käufe, Verkäufe und
   // gerundet auf ganze Euro
   assert.ok(je.length > 1 && Math.abs(je.reduce((a, b) => a + b, 0) - Q[1].gewinn - Q[1].steuer) < 1.5);
   assert.ok(x("FENSTER.sd('unsinn', { A: alle() })").inhalt.length > 0);
+  // jede Zeile hat ihr Fenster, und die Liste darin ergibt die Zeile
+  x("S.sj='2025'");
+  const zeilen = [...x('V.dash(alle())').matchAll(/<button class="zeile[^"]*" data-a="det" data-v="(sz\|[^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(zeilen)].sort(), ['a', 'd', 'e', 'g', 'k', 'n', 's', 'v'].map((k) => `sz|${k}-2025`));
+  const f2 = (k) => x(`FENSTER.sz('${k}-2025', { A: alle() })`),
+    betraege = (h) => [...h.matchAll(/<b>([+−]? ?[\d.,]+)\u00a0€<\/b>/g)].map((m) => +m[1].replace('− ', '-').replaceAll('.', '').replace(',', '.')),
+    zus = (h) => betraege(h).reduce((a, b) => a + b, 0);
+  assert.match(f2('k').inhalt, /3\. Feb 2025, 10 Stück zu 50,00/);
+  assert.equal(zus(f2('k').inhalt), 500);
+  assert.match(f2('v').inhalt, /3\. Aug 2025, 50 Stück zu 70,00/);
+  assert.equal(zus(f2('v').inhalt), 3500);
+  assert.equal(zus(f2('a').inhalt), 4000);
+  assert.equal(zus(f2('e').inhalt), 3450);
+  nah(zus(f2('d').inhalt.split('Nach Aktie')[0]), Q[1].div);
+  assert.ok(Math.abs(zus(f2('s').inhalt) - Q[1].steuer) < 1);
+  assert.ok(Math.abs(zus(f2('g').inhalt) - Q[1].gewinn - Q[1].steuer) < 1.5);
+  // Einzelheiten einer Aktie: 2.500 am Ende und 3.500 aus dem Verkauf, minus 4.000 am Anfang
+  assert.equal(x("standJe(staende(alle()), 2025).find((q) => q.id === 'DE1').g"), 2500);
+  assert.match(x("FENSTER.sg('2025-DE1', { A: alle() })").wert, /^\+2\.500/);
+  // ohne Jahr geht es um die ganze Zeit, Unsinn führt zu keinem Fehler
+  for (const v of ['k-', 'd-', 'g-', 'n-', 's-', 'e-', 'a-', 'x-9999', '']) assert.ok(!/NaN|undefined/.test(JSON.stringify(x(`FENSTER.sz('${v}', { A: alle() })`))));
   // fehlt ein Kurs ganz, sagt die Ansicht das und rechnet die Aktie nicht mit
   x("S.tab='dash';S.dash='stand';S.sj='2025'");
   const h = x('V.dash(alle())');

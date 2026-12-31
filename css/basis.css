@@ -386,7 +386,8 @@ button.dv {
 }
 button.bz > b::after,
 button.dv > b::after,
-button.zeile[data-a='det'] > b::after {
+button.zeile[data-a='det'] > b::after,
+.bloecke button.zeile > span:last-child::after {
   content: ' ›';
   color: var(--mu);
   font-weight: 400;
