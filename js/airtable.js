@@ -175,7 +175,7 @@ function abgleich(voll) {
   return lauf;
 }
 // Hochzählen, wenn eine neue App-Version andere Felder aus Airtable braucht. Dann lädt sie gleich nach dem Update neu.
-const FORM = 11;
+const FORM = 12;
 const veraltet = () => DATEN?.form !== FORM || new Date(DATEN.zeit).toDateString() !== new Date().toDateString();
 // Dividenden ändern sich selten und kosten vier der zehn Abfragen eines Tages. Sie kommen deshalb nur einmal pro Woche neu, mit „Daten aktualisieren“ sofort.
 const WOCHE = 7 * 864e5;

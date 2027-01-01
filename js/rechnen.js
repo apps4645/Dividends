@@ -31,13 +31,22 @@ const kursTeile = (e) => {
     ab: abspaltungen(e.id).map((id) => ({ id, n: holeWert(id).n, kurs: bilanz([id], ohneDiv).kurs })),
   };
 };
-// Euro je Einheit für eine Zahlung: der Kurs der Bank (bk, Dollar oder Pfund je Euro), sonst der vom Werktag vor dem Zahltag, der lag in Stichproben näher an der Bank als der vom Zahltag
+// Euro je Einheit für eine Zahlung. Banken nehmen den EZB-Kurs vom Werktag vor dem Zahltag plus einen festen Aufschlag.
+// bk: eingetragener Kurs der Bank, geht vor. Ohne EZB-Verlauf zählt der Schlusskurs vom Vortag, für künftige Zahlungen der heutige Kurs.
 function zahlKurs(pay, u, bk) {
   if (u === '€') return 1;
-  const l = FX_ALT[u],
-    t = TAG(pay),
-    je = bk > 0 ? bk : l?.length && t <= l.at(-1)[0] ? (l.findLast((q) => q[0] < t) || l[0])[1] : 0;
-  // liegt der Zahltag nach dem letzten bekannten Kurs, gilt der heutige
+  const t = TAG(pay),
+    vortag = (l) => l?.findLast((q) => q[0] < t),
+    b = pay <= heute && vortag(FX_BANK[u]?.l),
+    l = FX_ALT[u],
+    je =
+      bk > 0
+        ? bk
+        : b && t - b[0] <= 7
+          ? b[1] + FX_BANK[u].auf
+          : l?.length && t <= l.at(-1)[0]
+            ? (vortag(l) || l[0])[1]
+            : 0;
   return je ? 1 / je / (u === 'Pence' ? 100 : 1) : FX[u];
 }
 function termine(id) {

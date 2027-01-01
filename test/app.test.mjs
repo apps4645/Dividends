@@ -393,6 +393,15 @@ test('Wechselkurse: gezahlte Dividenden zum Kurs vor dem Zahltag oder zu dem der
   x("FX_ALT={$:verlauf('2026-08-27: 3\\n2026-08-28: 2\\n2026-08-31: 5\\n2026-09-01: 7')}");
   nah(x("zahlKurs('2026-08-31', '$')"), 1 / 2);
   nah(x("zahlKurs('2026-09-02', '$')"), x('FX.$'));
+  // EZB-Kurs vom Vortag plus Aufschlag geht vor, auch am Zahltag selbst, aber nicht für künftige Zahlungen oder bei altem Verlauf
+  x("FX_BANK={$:{l:verlauf('2026-08-28: 1.2\\n2026-08-31: 1.3\\n2026-09-01: 1.4'),auf:0.002}}");
+  nah(x("zahlKurs('2026-08-31', '$')"), 1 / 1.202);
+  nah(x("zahlKurs('2026-09-01', '$')"), 1 / 1.302);
+  nah(x("zahlKurs('2026-09-02', '$')"), 1 / 1.402);
+  nah(x("zahlKurs('2026-09-01', '$', 2.5)"), 1 / 2.5);
+  nah(x("zahlKurs('2026-09-03', '$')"), x('FX.$'));
+  x("FX_BANK={$:{l:verlauf('2026-08-03: 1.2'),auf:0.002}}");
+  nah(x("zahlKurs('2026-08-31', '$')"), 1 / 2);
   nah(x("zahlKurs('2026-09-01', '€', 3)"), 1);
   x(`uebernimm(${JSON.stringify(d)})`);
   nah(x("inEuro('2027-01-01','$')"), 1 / 1.25);

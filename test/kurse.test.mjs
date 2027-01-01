@@ -29,6 +29,12 @@ async function lauf({ schluessel = 'geheim', kaputt = [] } = {}) {
       };
     let b = '';
     for await (const c of q) b += c;
+    if (u.pathname === '/ezb-alt')
+      return kaputt.includes('EZB')
+        ? senden('', 503)
+        : senden(
+            `<Cube><Cube time="${heute}"><Cube currency="USD" rate="1.07"/><Cube currency="GBP" rate="0.84123"/></Cube><Cube time="2020-01-02"><Cube currency="USD" rate="1.1193"/><Cube currency="GBP" rate="0.84828"/></Cube><Cube time="1999-01-04"><Cube currency="USD" rate="1.1789"/><Cube currency="GBP" rate="0.7111"/></Cube></Cube>`,
+          );
     if (u.pathname === '/ezb')
       return senden(
         `<Cube time='${heute}'><Cube currency='USD' rate='1.07'/><Cube currency='GBP' rate='0.84'/></Cube>`,
@@ -71,7 +77,7 @@ async function lauf({ schluessel = 'geheim', kaputt = [] } = {}) {
   const w = `http://127.0.0.1:${server.address().port}/`;
   const p = spawn(process.execPath, ['kurse.mjs'], {
     cwd: new URL('..', import.meta.url),
-    env: { AIRTABLE_TOKEN: schluessel, AT_URL: w + 'at/', KURS_URL: w + 'yahoo/', EZB_URL: w + 'ezb', PAUSE: '1' },
+    env: { AIRTABLE_TOKEN: schluessel, AT_URL: w + 'at/', KURS_URL: w + 'yahoo/', EZB_URL: w + 'ezb', EZB_ALT_URL: w + 'ezb-alt', PAUSE: '1' },
   });
   let text = '';
   p.stdout.on('data', (d) => (text += d));
@@ -112,6 +118,8 @@ test('Kursabruf trägt Kurse, Vorjahr, Jahresenden, Indizes und Wechselkurse ein
       ['GBP', 0.84, true],
     ],
   );
+  // EZB-Verlauf: ältester Tag zuerst, nichts vor dem Beginn, ungerundet
+  assert.equal(g.Wechselkurse[1].fields['EZB-Verlauf'], `2020-01-02: 0.84828\n${heute}: 0.84123`);
   assert.doesNotMatch(text, /Geheim|AAA|108|geheim/);
 });
 
@@ -121,6 +129,13 @@ test('Kursabruf: ein Ausfall stoppt den Rest nicht und fällt trotzdem auf', asy
   assert.equal(g.Aktien.length, 2);
   assert.equal(g.Wechselkurse.length, 2);
   assert.match(text, /! Zeile 1: HTTP 404/);
+});
+
+test('Kursabruf: fehlt der EZB-Verlauf, kommen die heutigen Kurse trotzdem', async () => {
+  const { code, geschrieben: g } = await lauf({ kaputt: ['EZB'] });
+  assert.equal(code, 1);
+  assert.equal(g.Wechselkurse.length, 2);
+  assert.ok(g.Wechselkurse.every((z) => z.fields['Kurs je Euro'] > 0 && !('EZB-Verlauf' in z.fields)));
 });
 
 test('Kursabruf ohne oder mit falschem Schlüssel', async () => {

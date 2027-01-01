@@ -5,8 +5,9 @@
 const BASIS = 'appM0aYNN0tbdqS6Y',
   LS = 'dividenden-v1',
   EINH = { USD: '$', EUR: '€', Pence: 'Pence' };
-// FX: Euro je Einheit heute, FX_ALT: Verlauf in Einheiten je Euro, VERWAIST: Dividenden ohne passende Aktie
+// FX: Euro je Einheit heute, FX_ALT: Verlauf in Einheiten je Euro, FX_BANK: EZB-Kurse und Aufschlag der Bank für gezahlte Dividenden, VERWAIST: Dividenden ohne passende Aktie
 let FX_ALT = {},
+  FX_BANK = {},
   FX = { '€': 1, $: 1, Pence: 1 },
   WERTE = {},
   HIN = {},
@@ -131,6 +132,8 @@ function uebernimm(d) {
   if (!d.aktien.some((a) => a.ISIN && a.Aktie)) throw Error('In der Tabelle „Aktien“ steht noch nichts.');
   FX = { '€': 1, $: 1 / usd['Kurs je Euro'], Pence: 1 / gbp['Kurs je Euro'] / 100 };
   FX_ALT = { $: verlauf(usd.Verlauf), Pence: verlauf(gbp.Verlauf) };
+  const bank = (z) => ({ l: verlauf(z['EZB-Verlauf']), auf: +z.Bankaufschlag || 0 });
+  FX_BANK = { $: bank(usd), Pence: bank(gbp) };
   const W = {},
     H = {},
     name = {};
@@ -270,7 +273,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.54';
+const VERSION = '2.55';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

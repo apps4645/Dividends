@@ -3,7 +3,8 @@ import { Info, PAUSE, kurz, lesen, rund, schreiben, start, tagVon, versuche, vor
 
 // Die Adressen lassen sich für Tests umlenken
 const YF = process.env.KURS_URL || 'https://query1.finance.yahoo.com/v8/finance/chart/',
-  EZB = process.env.EZB_URL || 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
+  EZB = process.env.EZB_URL || 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml',
+  EZB_ALT = process.env.EZB_ALT_URL || 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml';
 const EINHEIT = { Pence: 'GBp', USD: 'USD', EUR: 'EUR' },
   BEGINN = '2018-12-24';
 
@@ -107,16 +108,40 @@ async function indizes() {
   await schreiben('Vergleich', neu);
   console.log('Vergleiche eingetragen');
 }
-// Heutiger Kurs von der EZB, der Verlauf für gezahlte Dividenden von Yahoo
+// Alle EZB-Kurse seit BEGINN. Mit dem vom Vortag rechnet die App gezahlte Dividenden um
+async function ezbVerlauf() {
+  const a = await fetch(EZB_ALT, { signal: AbortSignal.timeout(60000) });
+  if (!a.ok) throw new Info('HTTP ' + a.status);
+  const tage = (await a.text()).split(/<Cube time=['"]/).slice(1);
+  return (c) => {
+    const l = tage
+      .map((x) => [x.slice(0, 10), +(x.match(new RegExp(`currency=['"]${c}['"] rate=['"]([\\d.]+)`)) || [])[1]])
+      .filter(([tag, k]) => k > 0 && tag >= BEGINN)
+      .sort();
+    if (!l.length || l.at(-1)[0] < vorTagen(10)) throw new Info('EZB-Verlauf unlesbar');
+    return jeTag(l);
+  };
+}
+// Heutiger Kurs von der EZB, der Verlauf für Aktienkurse von Yahoo, der für Dividenden von der EZB
 async function wechselkurse() {
   const x = await (await fetch(EZB, { signal: AbortSignal.timeout(20000) })).text(),
     heute = (c) => +(x.match(new RegExp(`currency=['"]${c}['"] rate=['"]([\\d.]+)`)) || [])[1],
     Tag = (x.match(/time=['"]([\d-]+)/) || [])[1];
-  const neu = [];
+  const ezb = await versuche('EZB-Verlauf', ezbVerlauf),
+    neu = [];
   for (const c of ['USD', 'GBP']) {
     if (!(heute(c) > 0) || !Tag) throw new Info('Antwort unlesbar');
     const l = await versuche('Verlauf ' + c, () => verlauf(`EUR${c}=X`, c));
-    neu.push({ fields: { Währung: c, 'Kurs je Euro': heute(c), Tag, ...(l && { Verlauf: jeTag(l) }) } });
+    const e = ezb && (await versuche('EZB-Verlauf ' + c, async () => ezb(c)));
+    neu.push({
+      fields: {
+        Währung: c,
+        'Kurs je Euro': heute(c),
+        Tag,
+        ...(l && { Verlauf: jeTag(l) }),
+        ...(e && { 'EZB-Verlauf': e }),
+      },
+    });
   }
   await schreiben('Wechselkurse', neu, { performUpsert: { fieldsToMergeOn: ['Währung'] } });
   console.log('Wechselkurse eingetragen');
