@@ -214,7 +214,7 @@ async function pruefen() {
 function einst() {
   $('#d').innerHTML = `<form id="ef"><h1 style="font-size:26px">Einstellungen</h1>
   <h2 class="erst">App</h2><div style="display:grid;gap:8px"><button type="button" class="b" data-a="app">App aktualisieren</button><p class="mu">Installiert ist Version ${VERSION}.</p><div class="pruef" id="erg2" role="status"></div>${sperrTeil()}</div>
-  <h2>Airtable</h2><div style="display:grid;gap:8px"><button type="button" class="b" data-a="aktu">Daten aktualisieren</button><p class="mu" id="est">${stand()}</p><button type="button" class="b" data-a="pruef">Verbindung prüfen</button><div class="pruef" id="erg" role="status"></div></div>
+  <h2>Airtable</h2><div style="display:grid;gap:8px"><button type="button" class="b" data-a="aktu">Daten aktualisieren</button><p class="mu" id="est">${stand()}</p><a class="b" href="https://claude.ai/scheduled-task" target="_blank" rel="noopener noreferrer">Neue Dividenden suchen</a><p class="mu">Öffnet deine geplanten Aufgaben in Claude. Tippe dort auf „Dividenden prüfen“ und starte sie. Wenn der Bericht da ist, tippe hier auf „Daten aktualisieren“. Von selbst läuft die Prüfung jeden Montagmorgen.</p><button type="button" class="b" data-a="pruef">Verbindung prüfen</button><div class="pruef" id="erg" role="status"></div></div>
   <label class="f">Airtable-Schlüssel<input id="eto" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(TOKEN)}"></label>
   <h2>Aussehen</h2>
   <div><b>Ansicht</b>${wahl(

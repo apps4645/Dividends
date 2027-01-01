@@ -87,6 +87,14 @@ button {
   background: var(--card);
   font-weight: 600;
 }
+a.b {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
 .b.v {
   background: var(--btn);
   border-color: var(--btn);

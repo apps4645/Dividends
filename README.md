@@ -49,6 +49,7 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 
 - Kurse, Wechselkurse, Indizes und News lädt die App beim ersten Öffnen am Tag, Käufe höchstens alle 30 Minuten.
 - Dividenden kommen nur einmal pro Woche neu, weil sie vier der zehn Abfragen eines Tages kosten. „Daten aktualisieren“ in den Einstellungen lädt sofort alles.
+- Neue Beträge und Termine trägt eine geplante Aufgabe in Claude jeden Montag in „Dividenden“ ein. „Neue Dividenden suchen“ in den Einstellungen öffnet die Seite, auf der sie sich auch so starten lässt.
 - Änderungen warten in einer Schlange, bis Airtable sie bestätigt. Liegt ein Fehler an einem einzelnen Eintrag, hält er die übrigen nicht auf: Wurde seine Zeile in Airtable gelöscht, verwirft die App die Änderung und nennt sie. Lehnt Airtable die Angaben ab, bleibt der Eintrag in der Schlange, wird genannt und höchstens einmal pro Stunde neu versucht.
 
 ## Neue Aktien und Vorzeigen
