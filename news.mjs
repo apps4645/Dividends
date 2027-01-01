@@ -44,13 +44,19 @@ const klartext = (t) =>
     .trim();
 const feld = (x, n) => klartext((x.match(new RegExp(`<${n}(?: [^>]*)?>(.*?)</${n}>`, 's')) || [])[1] || '');
 
+// Meldet Google „zu viele Anfragen“ (429), hilft eine halbe Minute Pause. Im ganzen Lauf höchstens zehnmal, damit er rechtzeitig fertig wird.
+let geduld = 10;
 async function holen(begriffe, [ausgabe, woerter]) {
-  await warte(PAUSE);
-  const q = `(${begriffe.map((b) => `"${b}"`).join(' OR ')}) (${woerter}) when:${TAGE}d`,
+  const q = `(${begriffe.map((b) => `"${b}"`).join(' OR ')}) (${woerter}) when:${TAGE}d`;
+  let a;
+  for (let i = 0; i < 4; i++) {
+    await warte(i ? PAUSE * 20 : PAUSE);
     a = await fetch(`${GN}?q=${encodeURIComponent(q)}&${ausgabe}`, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       signal: AbortSignal.timeout(20000),
     });
+    if (a.status !== 429 || geduld-- <= 0) break;
+  }
   if (!a.ok) throw new Info('HTTP ' + a.status);
   const x = await a.text();
   if (!x.includes('<rss')) throw new Info('Antwort unlesbar');

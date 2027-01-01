@@ -20,7 +20,8 @@ const FEED = [
   punkt('Geheim AG baut ein neues Werk &amp; stellt Leute ein', 5),
 ].join('');
 
-async function lauf(status = 200) {
+// status gilt für die ersten „mal“ Anfragen, danach antwortet Google normal
+async function lauf(status = 200, mal = Infinity) {
   const geschrieben = [],
     fragen = [];
   const tabellen = {
@@ -43,7 +44,7 @@ async function lauf(status = 200) {
     for await (const c of q) b += c;
     if (u.pathname === '/news') {
       fragen.push(u.searchParams.get('q'));
-      a.statusCode = status;
+      a.statusCode = fragen.length <= mal ? status : 200;
       return a.end(`<rss><channel>${FEED}</channel></rss>`);
     }
     if (q.method === 'PATCH') {
@@ -92,4 +93,16 @@ test('News: antwortet Google nicht, bleiben die alten Meldungen stehen', async (
   assert.equal(code, 1);
   assert.equal(geschrieben.length, 0);
   assert.ok(!aus.includes('Geheim'));
+});
+
+test('News: bei zu vielen Anfragen wartet der Abruf und versucht es noch einmal', async () => {
+  const kurz = await lauf(429, 2);
+  assert.equal(kurz.code, 0, kurz.aus);
+  assert.equal(kurz.geschrieben.length, 1);
+  // bleibt Google dabei, hört er auf und meldet es
+  const lang = await lauf(429);
+  assert.equal(lang.code, 1);
+  assert.equal(lang.fragen.length, 4);
+  assert.equal(lang.geschrieben.length, 0);
+  assert.ok(!lang.aus.includes('Geheim'));
 });
