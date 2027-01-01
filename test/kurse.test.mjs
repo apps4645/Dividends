@@ -77,7 +77,14 @@ async function lauf({ schluessel = 'geheim', kaputt = [] } = {}) {
   const w = `http://127.0.0.1:${server.address().port}/`;
   const p = spawn(process.execPath, ['kurse.mjs'], {
     cwd: new URL('..', import.meta.url),
-    env: { AIRTABLE_TOKEN: schluessel, AT_URL: w + 'at/', KURS_URL: w + 'yahoo/', EZB_URL: w + 'ezb', EZB_ALT_URL: w + 'ezb-alt', PAUSE: '1' },
+    env: {
+      AIRTABLE_TOKEN: schluessel,
+      AT_URL: w + 'at/',
+      KURS_URL: w + 'yahoo/',
+      EZB_URL: w + 'ezb',
+      EZB_ALT_URL: w + 'ezb-alt',
+      PAUSE: '1',
+    },
   });
   let text = '';
   p.stdout.on('data', (d) => (text += d));

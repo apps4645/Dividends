@@ -132,8 +132,7 @@ async function merkliste(f) {
   try {
     S.smeld = await f();
   } catch (e) {
-    S.smeld =
-      e instanceof TypeError ? 'Keine Verbindung zu Airtable. Bitte versuche es später noch einmal.' : e.message;
+    S.smeld = ohneNetz(e) ? 'Keine Verbindung zu Airtable. Bitte versuche es später noch einmal.' : e.message;
   }
   // auch nach einem Fehler, denn ein Teil kann schon geändert sein
   merke();

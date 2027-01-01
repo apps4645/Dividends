@@ -92,7 +92,11 @@ const STANDTEILE = [
 const standFeld = (k, stil = '') => `<i class="sf ${k}"${stil && ` style="${stil}"`}></i>`;
 // Beträge am Rand des Bildes, kurz, damit auf dem Handy Platz für die Kurve bleibt
 const standMarke = (v) =>
-  v >= 1e6 ? `${de(v / 1e6, 2).replace(/,?0+$/, '')} Mio.` : v >= 1000 && v % 500 === 0 ? `${de(v / 1000, 1).replace(/,0$/, '')} Tsd.` : eur(v, 0);
+  v >= 1e6
+    ? `${de(v / 1e6, 2).replace(/,?0+$/, '')} Mio.`
+    : v >= 1000 && v % 500 === 0
+      ? `${de(v / 1000, 1).replace(/,0$/, '')} Tsd.`
+      : eur(v, 0);
 // Veränderung vom vorigen Jahresende, gemessen am Wert von damals. Im ersten Jahr gibt es keine.
 const standPlus = (q) => (q.anfang > 0 ? q.ende / q.anfang - 1 : null);
 const endeWort = (y) => (y === DIESES ? 'Heute' : `Ende ${y}`);
@@ -172,23 +176,24 @@ function standBild(A, R, j) {
     knopf = ({ q, w, p }) =>
       `<button ${zuFenster('sd', q.y)} style="left:${teil(X(p[0]))};width:${teil(X(Math.min(b, TAG(`${q.y}-12-31`))) - X(p[0]))}" aria-label="Von Ende ${q.y - 1} bis ${q.y === DIESES ? 'heute' : `Ende ${q.y}`}: ${VZ(w)}, ${VE(q.ende - q.anfang)}"></button>`,
     svg = `<svg class="ku stb" viewBox="0 0 ${B} ${U + 26}" role="img" aria-label="Depotwert: ${j ? `${eur(P[0][1], 0)} am Anfang, ${eur(P.at(-1)[1], 0)} am Ende von ${j}` : R.map((q) => `${endeWort(q.y)} ${eur(q.ende, 0)}`).join(', ')}. Aufgeteilt in neues Geld, Dividenden und Wertgewinn.">${[
-    `<defs>${muster('gewinn')}${muster('verlust')}</defs>`,
-    ...STANDTEILE.map(schicht),
-    ...marken.map(
-      (s) =>
-        `<path d="M${L} ${Y(s)}H${B}" stroke="var(--ink)" stroke-opacity=".14"/><text x="${L - 8}" y="${Y(s) + 4}" text-anchor="end">${standMarke(s)}</text>`,
-    ),
-    `<path d="${linie(P)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`,
-    `<path d="M${L} ${U}H${B}" stroke="var(--rand)" stroke-width="1.5"/>`,
-    ...punkte.map(
-      ([t, v]) =>
-        `<circle cx="${X(t)}" cy="${Y(v)}" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2.5"/>`,
-    ),
-    ...unten.map(([t, n, wo]) => `<text x="${X(t)}" y="${U + 20}" text-anchor="${wo}">${n}</text>`),
-    `<g class="stp">${spruenge.map(pfeil).join('')}</g>`,
-  ].join('')}</svg>`,
+      `<defs>${muster('gewinn')}${muster('verlust')}</defs>`,
+      ...STANDTEILE.map(schicht),
+      ...marken.map(
+        (s) =>
+          `<path d="M${L} ${Y(s)}H${B}" stroke="var(--ink)" stroke-opacity=".14"/><text x="${L - 8}" y="${Y(s) + 4}" text-anchor="end">${standMarke(s)}</text>`,
+      ),
+      `<path d="${linie(P)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`,
+      `<path d="M${L} ${U}H${B}" stroke="var(--rand)" stroke-width="1.5"/>`,
+      ...punkte.map(
+        ([t, v]) => `<circle cx="${X(t)}" cy="${Y(v)}" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2.5"/>`,
+      ),
+      ...unten.map(([t, n, wo]) => `<text x="${X(t)}" y="${U + 20}" text-anchor="${wo}">${n}</text>`),
+      `<g class="stp">${spruenge.map(pfeil).join('')}</g>`,
+    ].join('')}</svg>`,
     bild = `<div class="stw" style="margin-top:14px${B > passend ? `;width:${B}px` : ''}">${svg}${spruenge.map(knopf).join('')}</div>`;
-  return `${B > passend ? `<div class="roll ende" tabindex="0" aria-label="Depotwert je Jahr">${bild}</div>` : bild}<div class="leg">${STANDTEILE.filter(([k]) => schicht([k]))
+  return `${B > passend ? `<div class="roll ende" tabindex="0" aria-label="Depotwert je Jahr">${bild}</div>` : bild}<div class="leg">${STANDTEILE.filter(
+    ([k]) => schicht([k]),
+  )
     .map(([k, n]) => `<span>${standFeld(k)}${n}${anteil(k)}</span>`)
     .join('')}</div>`;
 }
@@ -267,14 +272,19 @@ DASHBOARD.stand = (A) => {
     zu = (art) => zuFenster('sz', `${art}-${j}`),
     jetzt = q.y === DIESES,
     // Aktien, die im gezeigten Zeitraum im Depot waren
-    dabei = ids().filter((id) => !j || bestand(id, `${j}-01-01`) > 0 || K.some((k) => k.w === id && +k.d.slice(0, 4) === j)),
+    dabei = ids().filter(
+      (id) => !j || bestand(id, `${j}-01-01`) > 0 || K.some((k) => k.w === id && +k.d.slice(0, 4) === j),
+    ),
     geschaetzt = dabei.filter((id) => !tageskurse(holeWert(id)).length),
-    schenk = dabei.filter((id) => !herkunft(id) && K.some((k) => k.w === id && !(k.k > 0) && (!j || +k.d.slice(0, 4) === j))),
+    schenk = dabei.filter(
+      (id) => !herkunft(id) && K.some((k) => k.w === id && !(k.k > 0) && (!j || +k.d.slice(0, 4) === j)),
+    ),
     namen = (l) => esc(l.map((id) => holeWert(id).n).join(', ')),
     teil = (k, n, v, art) => [standFeld(k) + n, VE(v), '', zu(art)],
     hinweise = [
       'Tippe auf eine Zeile, um zu sehen, was dahintersteckt.',
-      q.G >= 0 && `Die Prozente unter der Kurve zeigen, woraus dein Depot ${jetzt ? 'heute besteht' : `Ende ${j} bestand`}.`,
+      q.G >= 0 &&
+        `Die Prozente unter der Kurve zeigen, woraus dein Depot ${jetzt ? 'heute besteht' : `Ende ${j} bestand`}.`,
       'Neues Geld ist, was du über Dividenden und Verkaufserlöse hinaus in Aktien gesteckt hast. Dividenden zählen netto und gelten als wieder angelegt, wie unter „Investiert“.',
       `Im Wert${q.gewinn < 0 ? 'verlust' : 'gewinn'} stecken auch Dollar und Pfund${Math.abs(q.steuer) >= kleinst() ? ', und die Steuern auf Verkäufe sind schon abgezogen' : ''}.`,
       q.neu < 0 && 'Ein Minus bei neuem Geld heißt: So viel aus Dividenden oder Verkäufen blieb übrig.',
@@ -288,7 +298,9 @@ DASHBOARD.stand = (A) => {
   return [
     kopf,
     `<section>${wahl('sj', 'Jahr', j, [['', 'Gesamt'], ...R.map((r) => [r.y, r.y])])}<h2 style="font-weight:500;font-size:16px;margin:16px 0 0">Depotwert ${jetzt ? 'heute' : `Ende ${j}`}</h2><div class="gross">${eur(q.ende, 0)}</div><p style="margin-top:6px">${
-      j ? `Anfang ${j} waren es ${Math.abs(q.ende - q.anfang) < kleinst() ? 'genauso viel' : `${eur(q.anfang, 0)}, also ${VE(q.ende - q.anfang)}${standPlus(q) == null ? '' : ` oder ${VZ(standPlus(q))}`}`}.` : `Seit deinem ersten Kauf im ${monatWort(ersterKauf(ids()))}.`
+      j
+        ? `Anfang ${j} waren es ${Math.abs(q.ende - q.anfang) < kleinst() ? 'genauso viel' : `${eur(q.anfang, 0)}, also ${VE(q.ende - q.anfang)}${standPlus(q) == null ? '' : ` oder ${VZ(standPlus(q))}`}`}.`
+        : `Seit deinem ersten Kauf im ${monatWort(ersterKauf(ids()))}.`
     }${!j && R.length > 1 ? ' Die Pfeile zeigen die Veränderung zum vorigen Jahresende. Tippe darauf, um zu sehen, woraus sie besteht.' : ''}</p>${standBild(A, R, j)}<div style="margin-top:14px">${bloecke(
       [
         j && [`Anfang ${j}`, eur(q.anfang, 0), '', q.anfang > 0 && zu('a')],
@@ -301,7 +313,12 @@ DASHBOARD.stand = (A) => {
         ['Käufe', eur(q.kauf, 0), '', zu('k')],
         ['Verkäufe', VE(-q.verkauf), '', q.verkauf > 0 && zu('v')],
         Math.abs(q.steuer) >= kleinst() && ['Steuern auf Verkäufe', VE(q.steuer), '', zu('s')],
-        ['Neues Geld und Dividenden', (q.neu + q.div < 0 ? '− ' : '') + eur(Math.abs(q.neu + q.div), 0), 'summe', zu('n')],
+        [
+          'Neues Geld und Dividenden',
+          (q.neu + q.div < 0 ? '− ' : '') + eur(Math.abs(q.neu + q.div), 0),
+          'summe',
+          zu('n'),
+        ],
       ],
     )}</div><p class="mu" style="margin-top:10px">${hinweise.filter(Boolean).join(' ')}</p></section>`,
     standLeiste(R, j),
@@ -309,7 +326,13 @@ DASHBOARD.stand = (A) => {
       ? `<section><h2>Was ${jetzt ? 'steckt heute' : `steckte Ende ${j}`} drin?</h2>${
           q.P.length
             ? balken(
-                q.P.map((p) => ({ id: p.id, n: p.w.n, z: `${stk(p)}, ${PZ(p.v / q.ende)}`, v: p.v, ziel: zuWert(p.id) })),
+                q.P.map((p) => ({
+                  id: p.id,
+                  n: p.w.n,
+                  z: `${stk(p)}, ${PZ(p.v / q.ende)}`,
+                  v: p.v,
+                  ziel: zuWert(p.id),
+                })),
                 (v) => eur(v, 0),
               )
             : `<p class="mu">Ende ${j} lag keine Aktie im Depot.</p>`
@@ -320,7 +343,10 @@ DASHBOARD.stand = (A) => {
 // Fenster hinter einem Pfeil: wie sich der Depotwert von einem Jahresende zum nächsten verändert hat und woraus das besteht
 FENSTER.sd = (x, { A }) => {
   const R = staende(A),
-    i = Math.max(0, R.findIndex((r) => r.y === +x)),
+    i = Math.max(
+      0,
+      R.findIndex((r) => r.y === +x),
+    ),
     q = R[i],
     plus = standPlus(q),
     diff = q.ende - q.anfang,
@@ -347,14 +373,20 @@ FENSTER.sd = (x, { A }) => {
           teil('n', 'Neues Geld', q.neu, 'n'),
           teil('d', 'Aus Dividenden', q.div, 'd'),
           teil(q.gewinn < 0 ? 'verlust' : 'gewinn', standWort(q.gewinn), q.gewinn, 'g'),
-          [`Zusammen${plus == null ? '' : `<br><span class="mu" style="font-size:14px;font-weight:400">${VZ(plus)}</span>`}`, VE(diff), 'summe'],
+          [
+            `Zusammen${plus == null ? '' : `<br><span class="mu" style="font-size:14px;font-weight:400">${VZ(plus)}</span>`}`,
+            VE(diff),
+            'summe',
+          ],
         ],
       ) +
       zwischen(`Woher kommt der ${standWort(q.gewinn)}?`) +
       standBalken(R, q.y, q.gewinn < 0) +
       `<p class="mu">${[
-        plus != null && `Die Prozente beziehen sich auf den Wert Ende ${q.y - 1}. Neues Geld zählt mit, deshalb ist das nicht deine Rendite.`,
-        Math.abs(q.steuer) >= kleinst() && `Vom Wertgewinn sind ${eur(q.steuer, 0)} Steuern auf Verkäufe abgezogen, bei den einzelnen Aktien nicht.`,
+        plus != null &&
+          `Die Prozente beziehen sich auf den Wert Ende ${q.y - 1}. Neues Geld zählt mit, deshalb ist das nicht deine Rendite.`,
+        Math.abs(q.steuer) >= kleinst() &&
+          `Vom Wertgewinn sind ${eur(q.steuer, 0)} Steuern auf Verkäufe abgezogen, bei den einzelnen Aktien nicht.`,
         q.neu < 0 && 'Ein Minus bei neuem Geld heißt: So viel aus Dividenden oder Verkäufen blieb übrig.',
       ]
         .filter(Boolean)
@@ -381,10 +413,12 @@ const standJahre = (l, j) =>
         .reverse()
         .map((y, i) => {
           const h = l.filter((k) => k.d.startsWith(y));
-          return `<details${i ? '' : ' open'}>${klapp(`${y}: ${eur(
-            h.reduce((a, k) => a + k.s * k.k, 0),
-            0,
-          )}`)}${standKaeufe(h)}</details>`;
+          return `<details${i ? '' : ' open'}>${klapp(
+            `${y}: ${eur(
+              h.reduce((a, k) => a + k.s * k.k, 0),
+              0,
+            )}`,
+          )}${standKaeufe(h)}</details>`;
         })
         .join('')}</div>`;
 // Fenster hinter den Zeilen unter der Kurve, x ist „Art-Jahr“, ohne Jahr geht es um die ganze Zeit.
@@ -445,15 +479,13 @@ FENSTER.sz = (x, { A }) => {
         wert: VE(q.neu),
         unter: 'Was du über Dividenden und Verkaufserlöse hinaus in Aktien gesteckt hast',
         inhalt:
-          bloecke(
-            [
-              ['Käufe', eur(q.kauf, 0), '', zu('k')],
-              ['Verkäufe', minus(q.verkauf), '', q.verkauf > 0 && zu('v')],
-              Math.abs(q.steuer) >= kleinst() && ['Steuern auf Verkäufe', VE(q.steuer), '', zu('s')],
-              ['Aus Dividenden', minus(q.div), '', q.div > 0 && zu('d')],
-              ['Neues Geld', VE(q.neu), 'summe'],
-            ],
-          ) +
+          bloecke([
+            ['Käufe', eur(q.kauf, 0), '', zu('k')],
+            ['Verkäufe', minus(q.verkauf), '', q.verkauf > 0 && zu('v')],
+            Math.abs(q.steuer) >= kleinst() && ['Steuern auf Verkäufe', VE(q.steuer), '', zu('s')],
+            ['Aus Dividenden', minus(q.div), '', q.div > 0 && zu('d')],
+            ['Neues Geld', VE(q.neu), 'summe'],
+          ]) +
           jeJahr('neu', (v) => VE(v)) +
           (q.neu < 0 ? '<p class="mu">Ein Minus heißt: So viel aus Dividenden oder Verkäufen blieb übrig.</p>' : ''),
       }),
@@ -520,7 +552,9 @@ FENSTER.sz = (x, { A }) => {
               (v) =>
                 `<button class="zeile" ${zuWert(v.id)}><span>${pkt(v.id)}${esc(holeWert(v.id).n)}<br><span class="mu">${kurzTag(v.d)}, ${v.gewinn < 0 ? 'Verlust' : 'Gewinn'} ${eur(Math.abs(v.gewinn), 0)}</span></span><b>${Math.abs(v.steuer) < kleinst() ? eur(0, 0) : VE(v.steuer).replace('+', '')}</b></button>`,
             )
-            .join('')}</div><p class="mu">Verluste und der Rest vom Pauschbetrag senken die Steuer, auch bei anderen Verkäufen im selben Jahr. Ein Minus heißt: So viel gab es zurück.</p>`,
+            .join(
+              '',
+            )}</div><p class="mu">Verluste und der Rest vom Pauschbetrag senken die Steuer, auch bei anderen Verkäufen im selben Jahr. Ein Minus heißt: So viel gab es zurück.</p>`,
         };
       },
     };
@@ -565,6 +599,8 @@ FENSTER.sg = (x, { A }) => {
           : [],
       ) +
       (l.length ? zwischen(`Käufe und Verkäufe ${j}`.trim()) + standKaeufe(l) : '') +
-      (kinder.length ? `<p class="mu">Mitgezählt: ${esc(kinder.map((k) => holeWert(k).n).join(', '))}, durch Abspaltung.</p>` : ''),
+      (kinder.length
+        ? `<p class="mu">Mitgezählt: ${esc(kinder.map((k) => holeWert(k).n).join(', '))}, durch Abspaltung.</p>`
+        : ''),
   };
 };

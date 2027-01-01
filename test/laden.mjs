@@ -16,6 +16,7 @@ export function app(heute = '2026-06-15') {
     Date: Fest,
     console,
     document: { querySelector: () => null, querySelectorAll: () => [] },
+    AbortSignal,
     localStorage: { getItem: () => null, setItem() {} },
     location: {},
     navigator: {},

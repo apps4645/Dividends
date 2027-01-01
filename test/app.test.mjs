@@ -1794,7 +1794,7 @@ test('Depotstand: Anfang und Ende jedes Jahres, dazwischen Käufe, Verkäufe und
   });
   assert.ok(Q[1].div > 0 && Q[1].steuer > 0);
   // an jedem Jahresende steht die Kurve bei denselben Teilen
-  const V = x('standVerlauf(alle(), TAG(\'2024-01-02\'), TAG(heute), 7).map(([t, ...r]) => [TAGNAME(t), ...r])');
+  const V = x("standVerlauf(alle(), TAG('2024-01-02'), TAG(heute), 7).map(([t, ...r]) => [TAGNAME(t), ...r])");
   for (const q of Q) {
     const [, v, neu, div] = V.find((p) => p[0] === (q.y === 2026 ? '2026-08-01' : `${q.y}-12-31`));
     nah(v, q.ende);
@@ -1809,22 +1809,38 @@ test('Depotstand: Anfang und Ende jedes Jahres, dazwischen Käufe, Verkäufe und
   // Pfeile von Jahresende zu Jahresende mit der Veränderung in Prozent, das erste Jahr hat keinen
   x("S.tab='dash';S.dash='stand';S.sj=''");
   const bild = x('V.dash(alle())');
-  assert.deepEqual([...bild.matchAll(/data-v="sd\|(\d+)"/g)].map((m) => m[1]), ['2025', '2026']);
+  assert.deepEqual(
+    [...bild.matchAll(/data-v="sd\|(\d+)"/g)].map((m) => m[1]),
+    ['2025', '2026'],
+  );
   assert.match(bild, /<text[^>]*>− 14\u00a0%<.*<text[^>]*>\+30\u00a0%</s);
   // das Fenster dahinter: Betrag, Teile und Gewinn je Aktie.
   const f = x("FENSTER.sd('2025', { A: alle() })");
   assert.match(f.wert, /^− 13,[78]\u00a0%$/);
-  assert.match(f.inhalt, /Ende 2024.*4\.000.*Ende 2025.*3\.450.*Veränderung.*− 550.*Neues Geld.*Aus Dividenden.*Wertgewinn.*Zusammen.*− 550/s);
-  const je = [...f.inhalt.matchAll(/<b>([+−] ?[\d.]+)\u00a0€<\/b>/g)].map((m) => +m[1].replace('− ', '-').replace('.', ''));
+  assert.match(
+    f.inhalt,
+    /Ende 2024.*4\.000.*Ende 2025.*3\.450.*Veränderung.*− 550.*Neues Geld.*Aus Dividenden.*Wertgewinn.*Zusammen.*− 550/s,
+  );
+  const je = [...f.inhalt.matchAll(/<b>([+−] ?[\d.]+)\u00a0€<\/b>/g)].map(
+    (m) => +m[1].replace('− ', '-').replace('.', ''),
+  );
   // gerundet auf ganze Euro
   assert.ok(je.length > 1 && Math.abs(je.reduce((a, b) => a + b, 0) - Q[1].gewinn - Q[1].steuer) < 1.5);
   assert.ok(x("FENSTER.sd('unsinn', { A: alle() })").inhalt.length > 0);
   // jede Zeile hat ihr Fenster, und die Liste darin ergibt die Zeile
   x("S.sj='2025'");
-  const zeilen = [...x('V.dash(alle())').matchAll(/<button class="zeile[^"]*" data-a="det" data-v="(sz\|[^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual([...new Set(zeilen)].sort(), ['a', 'd', 'e', 'g', 'k', 'n', 's', 'v'].map((k) => `sz|${k}-2025`));
+  const zeilen = [...x('V.dash(alle())').matchAll(/<button class="zeile[^"]*" data-a="det" data-v="(sz\|[^"]+)"/g)].map(
+    (m) => m[1],
+  );
+  assert.deepEqual(
+    [...new Set(zeilen)].sort(),
+    ['a', 'd', 'e', 'g', 'k', 'n', 's', 'v'].map((k) => `sz|${k}-2025`),
+  );
   const f2 = (k) => x(`FENSTER.sz('${k}-2025', { A: alle() })`),
-    betraege = (h) => [...h.matchAll(/<b>([+−]? ?[\d.,]+)\u00a0€<\/b>/g)].map((m) => +m[1].replace('− ', '-').replaceAll('.', '').replace(',', '.')),
+    betraege = (h) =>
+      [...h.matchAll(/<b>([+−]? ?[\d.,]+)\u00a0€<\/b>/g)].map(
+        (m) => +m[1].replace('− ', '-').replaceAll('.', '').replace(',', '.'),
+      ),
     zus = (h) => betraege(h).reduce((a, b) => a + b, 0);
   assert.match(f2('k').inhalt, /3\. Feb 2025, 10 Stück zu 50,00/);
   assert.equal(zus(f2('k').inhalt), 500);
@@ -1839,7 +1855,8 @@ test('Depotstand: Anfang und Ende jedes Jahres, dazwischen Käufe, Verkäufe und
   assert.equal(x("standJe(staende(alle()), 2025).find((q) => q.id === 'DE1').g"), 2500);
   assert.match(x("FENSTER.sg('2025-DE1', { A: alle() })").wert, /^\+2\.500/);
   // ohne Jahr geht es um die ganze Zeit, Unsinn führt zu keinem Fehler
-  for (const v of ['k-', 'd-', 'g-', 'n-', 's-', 'e-', 'a-', 'x-9999', '']) assert.ok(!/NaN|undefined/.test(JSON.stringify(x(`FENSTER.sz('${v}', { A: alle() })`))));
+  for (const v of ['k-', 'd-', 'g-', 'n-', 's-', 'e-', 'a-', 'x-9999', ''])
+    assert.ok(!/NaN|undefined/.test(JSON.stringify(x(`FENSTER.sz('${v}', { A: alle() })`))));
   // fehlt ein Kurs ganz, sagt die Ansicht das und rechnet die Aktie nicht mit
   x("S.tab='dash';S.dash='stand';S.sj='2025'");
   const h = x('V.dash(alle())');
@@ -2057,4 +2074,83 @@ test('Tageskurse: Feiertage, Währung am Tag, Abweichung vom Schlusskurs und kei
       '(()=>{const [i,w]=Object.entries(WERTE)[1];return Math.abs(standAm(kursreihe(i),TAG("2025-03-03"))-w.einzel[0][1])<1e-9&&w.je[2025]>0&&!("03-0" in w.je)})()',
     ),
   );
+});
+
+test('Fremdes HTML aus Airtable landet nirgends als echtes Element', () => {
+  const x = mitDepot('2026-08-01'),
+    d = structuredClone(DATEN),
+    boese = `"'><b class=boese>`;
+  for (const a of d.aktien)
+    for (const f of [
+      'Aktie',
+      'Branche',
+      'Angebotstext',
+      'Hinweis',
+      'Geschäft',
+      'Geschäftsmodell',
+      'Analyse',
+      'Größe',
+      'Gewinnart',
+      'WKN',
+    ])
+      a[f] = (a[f] || 'Text') + boese;
+  for (const z of d.div) z.Aktie += boese;
+  d.news = [
+    {
+      ISIN: 'DE1',
+      Meldungen: ['2026-07-31', 'Zahlen', 'Quelle', 'Titel', 'https://x.de/']
+        .map((t, i) => (i ? t + boese : t))
+        .join('\t'),
+    },
+  ];
+  d.such = [{ Suchbegriff: 'Wort' + boese, Status: 'offen', rid: 'rec1' }];
+  d.vgl = [{ Index: 'Index' + boese, ETF: 'ETF' + boese, Kurse: '2024-01-01: 1\n2026-07-31: 2' }];
+  x(`uebernimm(${JSON.stringify(d)});S.wert='DE1';S.bk=0`);
+  for (const tab of ['start', 'kalender', 'depot', 'analyse', 'ausblick', 'wert', 'bericht', 'news', 'suche'])
+    for (const netto of [false, true]) {
+      const h = x(`S.tab='${tab}';S.netto=${netto};S.ana='w';V['${tab}'](alle())`);
+      assert.ok(h.length > 50, tab);
+      assert.ok(!h.includes('<b class=boese'), tab);
+    }
+  assert.match(x("S.tab='depot';V.depot(alle())"), /boese/);
+});
+
+test('Die Schutzregeln der Seite erlauben nur diese eine Airtable-Base', () => {
+  const csp = lies('index.html').match(/Content-Security-Policy" content="([^"]+)/)[1],
+    basis = lies('js/daten.js').match(/BASIS = '(\w+)'/)[1];
+  assert.match(csp, /^default-src 'none'; script-src 'self';/);
+  assert.equal(csp.match(/connect-src ([^;]+)/)[1], `'self' https://api.airtable.com/v0/${basis}/`);
+});
+
+test('Speicher: Eingaben und Airtable-Daten getrennt, der alte gemeinsame Eintrag wird übernommen', () => {
+  const x = mitDepot('2026-08-01'),
+    sp = (k) => x(`SP['${k}']`);
+  x(`var SP={},GESCHRIEBEN=[],VOLL='';
+    localStorage.getItem=(k)=>SP[k]??null;
+    localStorage.setItem=(k,v)=>{if(k===VOLL)throw Error('voll');SP[k]=v;GESCHRIEBEN.push(k)}`);
+  x('merke();merke()');
+  assert.equal(x('GESCHRIEBEN.join()'), 'dividenden-v1,dividenden-daten,dividenden-v1');
+  assert.ok(!('DATEN' in JSON.parse(sp('dividenden-v1'))));
+  // alter Eintrag ohne eigenen Platz für die Daten
+  const alt = { ...JSON.parse(sp('dividenden-v1')), DATEN };
+  x("delete SP['dividenden-daten'];DATEN=null;WERTE={};abgelegt=null");
+  x(`datenLesen(${JSON.stringify(alt)}.DATEN)`);
+  assert.equal(x('WERTE.DE1.n'), 'Muster AG');
+  x('merke()');
+  assert.equal(JSON.parse(sp('dividenden-daten')).aktien.length, DATEN.aktien.length);
+  // beim nächsten Start kommen sie von dort und werden nicht gleich wieder geschrieben
+  x('DATEN=null;WERTE={};abgelegt=null;datenLesen();GESCHRIEBEN=[];merke()');
+  assert.equal(x('GESCHRIEBEN.join()'), 'dividenden-v1');
+  assert.equal(x('WERTE.DE1.n'), 'Muster AG');
+  // zu wenig Platz für die Daten: Die Eingaben sind trotzdem gesichert
+  x(`VOLL='dividenden-daten';uebernimm(${JSON.stringify(DATEN)});merke()`);
+  assert.match(x('speicher'), /^Deine Eingaben sind gespeichert/);
+});
+
+test('Eine Abfrage ohne Antwort zählt als fehlende Verbindung', () => {
+  const x = mitDepot('2026-08-01');
+  assert.ok(
+    x("ohneNetz(Object.assign(Error('x'),{name:'TimeoutError'}))&&ohneNetz(new TypeError('x'))&&!ohneNetz(Error('x'))"),
+  );
+  assert.equal(x("[0,1,2,3,4].map((t)=>abTag([[1,'a'],[3,'b']],t)).join()"), '0,0,1,1,2');
 });

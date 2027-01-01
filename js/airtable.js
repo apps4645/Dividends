@@ -9,15 +9,34 @@ const lies = () => {
     return {};
   }
 };
+// Die Daten aus Airtable, wie sie gerade auf dem Gerät liegen. Sie sind groß und werden nur neu geschrieben, wenn sie sich geändert haben.
+let abgelegt = null;
 const merke = () => {
   if (GELEERT) return;
   try {
-    localStorage.setItem(LS, JSON.stringify({ K, E, TOKEN, DATEN, OFFEN, TZEIT, VERLOREN, PLAN, SZ }));
+    // zuerst die Eingaben, die gibt es womöglich nur hier
+    localStorage.setItem(LS, JSON.stringify({ K, E, TOKEN, OFFEN, TZEIT, VERLOREN, PLAN, SZ }));
     speicher = '';
   } catch (e) {
     speicher = 'Das Speichern hat nicht geklappt. Deine Eingabe gilt nur, bis du die App schließt.';
+    return;
+  }
+  if (DATEN === abgelegt) return;
+  try {
+    localStorage.setItem(LSD, JSON.stringify(DATEN));
+    abgelegt = DATEN;
+  } catch (e) {
+    speicher = 'Deine Eingaben sind gespeichert, aber für Kurse und Dividenden reicht der Platz auf dem Gerät nicht.';
   }
 };
+// Bis Version 2.55 lagen die Daten beim Rest (alt), merke() trennt sie beim nächsten Speichern
+function datenLesen(alt) {
+  try {
+    const neu = JSON.parse(localStorage.getItem(LSD));
+    if (neu || alt) uebernimm(neu || alt);
+    if (neu) abgelegt = DATEN;
+  } catch (e) {}
+}
 let meldung = '';
 const AT = `https://api.airtable.com/v0/${BASIS}/`,
   TR = 'Transaktionen';
@@ -26,6 +45,8 @@ async function at(pfad, o = {}) {
     ...o,
     headers: { Authorization: 'Bearer ' + TOKEN, ...(o.body ? { 'Content-Type': 'application/json' } : {}) },
     cache: 'no-store',
+    // ohne Grenze hielte eine hängende Abfrage jeden weiteren Abgleich auf
+    signal: AbortSignal.timeout(30000),
   });
   if (!a.ok) {
     const e = Error(
@@ -44,6 +65,8 @@ async function at(pfad, o = {}) {
   }
   return a.json();
 }
+// keine Verbindung oder keine Antwort
+const ohneNetz = (e) => e instanceof TypeError || e.name === 'TimeoutError';
 async function saetze(n) {
   const l = [];
   let off = '';
@@ -277,12 +300,11 @@ async function einmal(voll) {
       : '';
     merke();
   } catch (e) {
-    meldung =
-      e instanceof TypeError
-        ? DATEN
-          ? 'Keine Verbindung. Du siehst den letzten Stand.'
-          : 'Keine Verbindung zu Airtable.'
-        : e.message;
+    meldung = ohneNetz(e)
+      ? DATEN
+        ? 'Keine Verbindung. Du siehst den letzten Stand.'
+        : 'Keine Verbindung zu Airtable.'
+      : e.message;
   }
   laden = 0;
   if (['wert', 'bericht'].includes(S.tab) && ![...ids(), ...gemerkt()].includes(S.wert)) S.tab = 'depot';
@@ -299,10 +321,7 @@ function verbinden() {
   TZEIT = d.TZEIT || 0;
   E = { ...E, ...d.E };
   TOKEN = d.TOKEN || '';
-  if (d.DATEN)
-    try {
-      uebernimm(d.DATEN);
-    } catch (e) {}
+  datenLesen(d.DATEN);
   bereit = true;
   zeig();
   navigator.storage?.persist?.().catch(() => {});

@@ -48,6 +48,8 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 
 ## Abgleich mit Airtable
 
+- Auf dem Gerät liegen zwei Einträge: `dividenden-v1` mit Eingaben, Einstellungen und Schlüssel und `dividenden-daten` mit den Tabellen aus Airtable. Der große zweite wird nur geschrieben, wenn neue Daten geladen wurden.
+- Die Schutzregeln in `index.html` (Content-Security-Policy) erlauben Abfragen nur an diese eine Airtable-Base. Bei einer anderen Base muss die Kennung dort und in `js/daten.js` geändert werden.
 - Kurse, Wechselkurse, Indizes und News lädt die App beim ersten Öffnen am Tag, Käufe höchstens alle 30 Minuten.
 - Dividenden kommen nur einmal pro Woche neu, weil sie vier der zehn Abfragen eines Tages kosten. „Daten aktualisieren“ in den Einstellungen lädt sofort alles.
 - Neue Beträge und Termine trägt eine geplante Aufgabe in Claude jeden Montag in „Dividenden“ ein. „Neue Dividenden suchen“ in den Einstellungen öffnet die Seite, auf der sie sich auch so starten lässt.

@@ -35,19 +35,14 @@ const kursTeile = (e) => {
 // bk: eingetragener Kurs der Bank, geht vor. Ohne EZB-Verlauf zählt der Schlusskurs vom Vortag, für künftige Zahlungen der heutige Kurs.
 function zahlKurs(pay, u, bk) {
   if (u === '€') return 1;
-  const t = TAG(pay),
-    vortag = (l) => l?.findLast((q) => q[0] < t),
-    b = pay <= heute && vortag(FX_BANK[u]?.l),
-    l = FX_ALT[u],
-    je =
-      bk > 0
-        ? bk
-        : b && t - b[0] <= 7
-          ? b[1] + FX_BANK[u].auf
-          : l?.length && t <= l.at(-1)[0]
-            ? (vortag(l) || l[0])[1]
-            : 0;
-  return je ? 1 / je / (u === 'Pence' ? 100 : 1) : FX[u];
+  const jeEuro = (k) => 1 / k / (u === 'Pence' ? 100 : 1),
+    t = TAG(pay),
+    vortag = (l) => l?.[abTag(l, t) - 1];
+  if (bk > 0) return jeEuro(bk);
+  const bank = pay <= heute && vortag(FX_BANK[u]?.l);
+  if (bank && t - bank[0] <= 7) return jeEuro(bank[1] + FX_BANK[u].auf);
+  const l = FX_ALT[u];
+  return l?.length && t <= l.at(-1)[0] ? jeEuro((vortag(l) || l[0])[1]) : FX[u];
 }
 function termine(id) {
   const w = holeWert(id);

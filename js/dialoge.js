@@ -153,7 +153,7 @@ async function pruefen() {
   };
   ausgabe('<p><span></span><span>Verbindung wird geprüft.</span></p>');
   const grund = (e) =>
-    e instanceof TypeError
+    ohneNetz(e)
       ? 'keine Verbindung zum Internet oder zu Airtable'
       : {
           401: 'Schlüssel ungültig',
@@ -179,7 +179,7 @@ async function pruefen() {
       if (n === TR) zeile = d.records.find((x) => x.fields.Aktie) || null;
     } catch (e) {
       add(false, `Tabelle „${n}“: ${grund(e)}`);
-      if (e instanceof TypeError || e.status === 401) {
+      if (ohneNetz(e) || e.status === 401) {
         stop = true;
         break;
       }

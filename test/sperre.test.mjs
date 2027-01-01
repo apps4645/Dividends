@@ -88,7 +88,7 @@ function geraet({ an = false, offen = 0, geht = true } = {}) {
   });
   vm.runInContext(lies('js/sperre.js'), c);
   vm.runInContext(
-    `const $ = (s) => document.querySelector(s), LS = 'dividenden-v1', heute = 'H'; let bereit = false, OFFEN = [], TAG_ = 'H';
+    `const $ = (s) => document.querySelector(s), LS = 'dividenden-v1', LSD = 'dividenden-daten', heute = 'H'; let bereit = false, OFFEN = [], TAG_ = 'H';
      const datumHeute = () => TAG_, lies = () => JSON.parse(localStorage.getItem(LS)) || {};
      const verbinden = () => { bereit = true; OFFEN = lies().OFFEN || []; zeig(); };
      function zeig() { if (ZU) return; $('#m').innerHTML = 'Beträge'; $('#n').innerHTML = 'Menü'; }`,

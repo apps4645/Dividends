@@ -213,6 +213,7 @@ function allesWeg() {
   GELEERT = true;
   try {
     localStorage.removeItem(LS);
+    localStorage.removeItem(LSD);
     localStorage.removeItem(SPERRE);
   } catch (e) {}
   location.reload();

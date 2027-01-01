@@ -3,7 +3,9 @@
 
 // Alle Aktien, Dividenden und Kurse kommen aus einer privaten Airtable-Base, Käufe und Verkäufe ebenso (Tabelle „Transaktionen“). Hier steht keine einzige Aktie.
 const BASIS = 'appM0aYNN0tbdqS6Y',
+  // Einträge im Speicher des Geräts: Eingaben und Einstellungen, getrennt davon die viel größeren Daten aus Airtable
   LS = 'dividenden-v1',
+  LSD = 'dividenden-daten',
   EINH = { USD: '$', EUR: '€', Pence: 'Pence' };
 // FX: Euro je Einheit heute, FX_ALT: Verlauf in Einheiten je Euro, FX_BANK: EZB-Kurse und Aufschlag der Bank für gezahlte Dividenden, VERWAIST: Dividenden ohne passende Aktie
 let FX_ALT = {},
@@ -49,8 +51,8 @@ function stufen(l) {
   l.stufe = l.length > 1 && (l.at(-1)[0] - l[0][0]) / (l.length - 1) < 3;
   return l;
 }
-// Stand eines Verlaufs [[Tag, Wert], …] an einem Tag, zwischen zwei Wochenwerten gleichmäßig verteilt. Vor dem Beginn gibt es keinen.
-function standAm(l, t) {
+// Stelle des ersten Eintrags ab diesem Tag in einem Verlauf [[Tag, Wert], …], die Länge, wenn keiner mehr kommt
+function abTag(l, t) {
   let u = 0,
     o = l.length;
   while (u < o) {
@@ -58,6 +60,11 @@ function standAm(l, t) {
     if (l[m][0] < t) u = m + 1;
     else o = m;
   }
+  return u;
+}
+// Stand eines Verlaufs [[Tag, Wert], …] an einem Tag, zwischen zwei Wochenwerten gleichmäßig verteilt. Vor dem Beginn gibt es keinen.
+function standAm(l, t) {
+  const u = abTag(l, t);
   if (u === l.length) return l.at(-1)[1];
   if (!u) return l[0][0] - t > 7 ? null : l[0][1];
   const [a, x] = l[u - 1],
@@ -273,7 +280,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.55';
+const VERSION = '2.56';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

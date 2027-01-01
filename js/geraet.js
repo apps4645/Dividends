@@ -154,7 +154,8 @@ let TIPP = null;
 function vollDoppelt(e) {
   const vorher = TIPP;
   TIPP = null;
-  if (ZU || !vollGeht() || e.pointerType === 'mouse' || e.target === $('#d') || e.target.closest?.(BELEGT)) return false;
+  if (ZU || !vollGeht() || e.pointerType === 'mouse' || e.target === $('#d') || e.target.closest?.(BELEGT))
+    return false;
   // „war“ gilt vor dem ersten Tippen, denn das allein kann das gewählte Vollbild schon zurückgeholt haben
   if (vorher && e.timeStamp - vorher.zeit < 400 && Math.hypot(e.clientX - vorher.x, e.clientY - vorher.y) < 40) {
     getSelection()?.removeAllRanges();
