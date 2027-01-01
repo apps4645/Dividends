@@ -205,7 +205,7 @@ test('Gesamtrendite enthält Depot und verkaufte Werte, auch alte Dividenden', (
     "WERTE.DE1.z.unshift(['2025-05-02','2025-05-05',10,'','€']);WERTE.DE1.z.unshift(['2023-05-02','2023-05-05',10,'','$']);K[0].d='2022-01-01'",
   );
   x("FX_ALT={$:verlauf('2023-05-01: 1.0\\n2023-05-05: 1.0813\\n2025-01-01: 1.2')}");
-  nah(x("ertrag('DE1','k').div"), 2000 + 1000 + 1000 / 1.0813);
+  nah(x("ertrag('DE1','k').div"), 2000 + 1000 + 1000 / 1.0);
 });
 
 test('Jahresendkurse: aus Airtable, im Dezember ersatzweise der Vorjahreskurs', () => {
@@ -367,7 +367,7 @@ test('Vergleich mit dem Index: gleiche Einzahlungen und Entnahmen', () => {
   assert.ok(x("S.ana='w';V.analyse(alle())").includes('Testindex'));
 });
 
-test('Wechselkurse: gezahlte Dividenden zum Kurs vom Zahltag, künftige zum heutigen', () => {
+test('Wechselkurse: gezahlte Dividenden zum Kurs vor dem Zahltag oder zu dem der Bank, künftige zum heutigen', () => {
   const x = app('2026-09-02'),
     d = structuredClone(DATEN);
   d.fx[0].Verlauf = '2025-09-01: 1.1\n2025-12-31: 1.6\n2026-09-01: 2\n2026-09-08: 1.25';
@@ -375,7 +375,26 @@ test('Wechselkurse: gezahlte Dividenden zum Kurs vom Zahltag, künftige zum heut
   d.aktien[1].Kurstag = '2026-09-01';
   d.aktien[1].Jahresendkurse = '2025: 160';
   x(`uebernimm(${JSON.stringify(d)})`);
-  nah(x("termine('XX2')[0].dps"), 12.5 / 2);
+  const [tag, p] = x("(([t]) => [t.pay, t.p])(termine('XX2'))"),
+    vor = new Date(Date.parse(tag) - 864e5).toISOString().slice(0, 10);
+  // am Zahltag springt der Kurs, es zählt der vom Tag davor
+  {
+    const e = structuredClone(d);
+    e.fx[0].Verlauf = `2025-09-01: 1.1\n${vor}: 2\n${tag}: 4\n2026-09-08: 1.25`;
+    x(`uebernimm(${JSON.stringify(e)})`);
+    nah(x("termine('XX2')[0].dps"), p / 2);
+    // der Kurs der Bank geht vor
+    e.div.find((z) => z.Zahltag === tag && z['Währung'] === 'USD').Bankkurs = 2.5;
+    x(`uebernimm(${JSON.stringify(e)})`);
+    nah(x("termine('XX2')[0].dps"), p / 2.5);
+  }
+  nah(x("zahlKurs('2026-09-01', 'Pence', 0.8)"), 1 / 80);
+  // Zahltag am Montag: es zählt der Kurs vom Freitag
+  x("FX_ALT={$:verlauf('2026-08-27: 3\\n2026-08-28: 2\\n2026-08-31: 5\\n2026-09-01: 7')}");
+  nah(x("zahlKurs('2026-08-31', '$')"), 1 / 2);
+  nah(x("zahlKurs('2026-09-02', '$')"), x('FX.$'));
+  nah(x("zahlKurs('2026-09-01', '€', 3)"), 1);
+  x(`uebernimm(${JSON.stringify(d)})`);
   nah(x("inEuro('2027-01-01','$')"), 1 / 1.25);
   nah(x("inEuro('2024-01-01','$')"), 1 / 1.1);
   nah(x("inEuro('2024-01-01','€')"), 1);

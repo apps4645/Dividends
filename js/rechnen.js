@@ -31,13 +31,22 @@ const kursTeile = (e) => {
     ab: abspaltungen(e.id).map((id) => ({ id, n: holeWert(id).n, kurs: bilanz([id], ohneDiv).kurs })),
   };
 };
+// Euro je Einheit für eine Zahlung: der Kurs der Bank (bk, Dollar oder Pfund je Euro), sonst der vom Werktag vor dem Zahltag, der lag in Stichproben näher an der Bank als der vom Zahltag
+function zahlKurs(pay, u, bk) {
+  if (u === '€') return 1;
+  const l = FX_ALT[u],
+    t = TAG(pay),
+    je = bk > 0 ? bk : l?.length && t <= l.at(-1)[0] ? (l.findLast((q) => q[0] < t) || l[0])[1] : 0;
+  // liegt der Zahltag nach dem letzten bekannten Kurs, gilt der heutige
+  return je ? 1 / je / (u === 'Pence' ? 100 : 1) : FX[u];
+}
 function termine(id) {
   const w = holeWert(id);
   if (!w) return [];
   if (w.z)
     return w.z
       .filter((z) => !(w.ab && E.ueb && z[1] >= w.ab))
-      .map(([ex, pay, p, s, u]) => ({ ex, pay, p, dps: p * inEuro(pay, u || w.u), s, u: u || w.u }));
+      .map(([ex, pay, p, s, u, bk]) => ({ ex, pay, p, dps: p * zahlKurs(pay, u || w.u, bk), s, u: u || w.u }));
   const r = [];
   for (let j = J0; j <= J1; j++)
     for (const m of w.mon) {

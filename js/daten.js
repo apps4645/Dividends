@@ -205,7 +205,7 @@ function uebernimm(d) {
     if (!w && z.Betrag > 0) verwaist++;
     if (!w || !istTag(z['Ex-Tag']) || !istTag(z.Zahltag) || !(z.Betrag > 0)) continue;
     const u = EINH[z['Währung']] || w.u;
-    w.z.push([z['Ex-Tag'], z.Zahltag, z.Betrag, z.Status === 'geschätzt' ? 's' : '', u]);
+    w.z.push([z['Ex-Tag'], z.Zahltag, z.Betrag, z.Status === 'geschätzt' ? 's' : '', u, +z.Bankkurs || 0]);
   }
   for (const w of Object.values(W)) w.z.sort((a, b) => (a[1] < b[1] ? -1 : 1));
   WERTE = W;
@@ -270,7 +270,7 @@ const dat = (s, l) => {
   return +c + '. ' + (l ? M[b - 1] + ' ' + a : M[b - 1].slice(0, 3));
 };
 const WORT = { paid: 'gezahlt', ann: 'angekündigt', est: 'geschätzt' };
-const VERSION = '2.53';
+const VERSION = '2.54';
 // Erstes und letztes Jahr zum Auswählen, uebernimm() passt sie an
 let J0 = 2024,
   J1 = 2028;

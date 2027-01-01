@@ -43,6 +43,7 @@ Die Skripte teilen sich einen gemeinsamen Bereich und werden in der Reihenfolge 
 - Verkaufte Aktien behalten in Airtable ihr `Symbol` mindestens zwölf Monate. Dann holt der Lauf ihren Vorjahreskurs weiter, und „Ein Jahr“ muss ihn nicht schätzen.
 - Die zeitgewichtete Rendite bewertet das Depot an jedem Kauftag, Verkaufstag, Ex-Tag und Jahresende mit den Schlusskursen aus dem Feld `Tageskurse`, umgerechnet mit dem Wechselkurs des Tages. Käufe und Verkäufe zählen zum echten Preis. Nur wo Tageskurse fehlen, wird geschätzt, und die App nennt diese Aktien.
 - `Tageskurse` füllt der abendliche Lauf für alle Aktien mit `Symbol`. Längst verkaufte brauchen nur `Symbol früher`, ihr Verlauf wird einmal geholt. Kurse vor einer Abspaltung bleiben so, wie sie damals waren.
+- Gezahlte Dividenden in Dollar oder Pfund rechnet die App mit dem Wechselkurs vom Werktag vor dem Zahltag um, künftige mit dem heutigen. Steht im Feld `Bankkurs` der Tabelle „Dividenden“ ein Kurs (Dollar oder Pfund je Euro), gilt dieser.
 - Gebühren zählen nur für die Steuer auf Verkäufe. Abgespaltene Aktien haben den Kaufpreis 0 und zählen bei der ursprünglichen Aktie.
 
 ## Abgleich mit Airtable
