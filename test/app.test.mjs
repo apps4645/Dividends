@@ -2115,6 +2115,27 @@ test('Fremdes HTML aus Airtable landet nirgends als echtes Element', () => {
   assert.match(x("S.tab='depot';V.depot(alle())"), /boese/);
 });
 
+test('Matrix: Ein Monat zeigt je Firma die Summe, größte zuerst, zusammen den Betrag der Kachel', () => {
+  const x = mitDepot('2026-08-01');
+  for (const netto of [false, true]) {
+    x(`S.netto=${netto}`);
+    const monate = x('[...new Set(alle().map((z) => z.pay.slice(0, 7)))]');
+    assert.ok(monate.length > 1);
+    for (const m of monate) {
+      const q = x(`monatFirmen(alle(),'${m}')`),
+        soll = x(`alle().filter((z) => z.pay.startsWith('${m}'))`);
+      nah(
+        q.v,
+        soll.reduce((a, z) => a + z.v, 0),
+      );
+      assert.equal(q.inhalt.match(/class="bz"/g).length, new Set(soll.map((z) => z.id)).size);
+      for (const id of new Set(soll.map((z) => z.id)))
+        assert.ok(q.inhalt.includes(x(`eur(${soll.filter((z) => z.id === id).reduce((a, z) => a + z.v, 0)})`)));
+    }
+  }
+  assert.match(x("monatFirmen(alle(),'1999-01').inhalt"), /keine Zahlungen/);
+});
+
 test('Die Schutzregeln der Seite erlauben nur diese eine Airtable-Base', () => {
   const csp = lies('index.html').match(/Content-Security-Policy" content="([^"]+)/)[1],
     basis = lies('js/daten.js').match(/BASIS = '(\w+)'/)[1];

@@ -251,6 +251,42 @@ const setzeZiel = (v) => {
 };
 
 // ---- Matrix: jeder Monat ein Feld ----
+// Ein Monat „2026-05“: Summe, Vergleich mit dem Vorjahr und je Firma ein Balken, die größte zuerst
+function monatFirmen(A, monat) {
+  const [y, m] = monat.split('-').map(Number),
+    l = imMonat(imJahr(A, y), m),
+    v = sum(l),
+    vor = sum(imMonat(imJahr(A, y - 1), m)),
+    je = {};
+  for (const z of l) (je[z.id] ??= []).push(z);
+  return {
+    titel: `${M[m - 1]} ${y}`,
+    v,
+    vergleich: vor > 0 && v > 0 ? `${VE(v - vor)} gegenüber ${M[m - 1]} ${y - 1}` : '',
+    inhalt: balken(
+      Object.entries(je)
+        .map(([id, Z]) => ({ id, n: holeWert(id).n, v: sum(Z), Z, ziel: zuWert(id) }))
+        .sort((a, b) => b.v - a.v)
+        .map((q) => ({
+          ...q,
+          z: [
+            `${PZ(q.v / (v || 1), 0)} davon`,
+            ...q.Z.map((z) => `${dat(z.pay)}, ${WORT[z.st]}, ${malText(z)}${S.netto ? ' brutto' : ''}`),
+          ].join('<br>'),
+        })),
+    ),
+  };
+}
+// Auf dem Handy steht ein angetippter Monat im Fenster, auf breiten Geräten neben der Matrix
+FENSTER.mt = (x, { A }) => {
+  const q = monatFirmen(A, x);
+  return {
+    titel: q.titel,
+    wert: eur(q.v),
+    unter: [bnWort(), q.vergleich].filter(Boolean).join(', '),
+    inhalt: q.inhalt,
+  };
+};
 function dashMatrix(A) {
   const Y = JAHRE()
       .filter((y) => y <= DIESES + 1 && sum(imJahr(A, y)) > 0)
@@ -266,10 +302,7 @@ function dashMatrix(A) {
     kurz = (v) => (v > 0 ? (tausend ? de(v / 1000, 1) : de(v, stellen(v))) : '–'),
     vorgabe = `${Y.includes(DIESES) ? DIESES : Y.at(-1)}-${heute.slice(5, 7)}`,
     an = Y.includes(+S.mx?.slice(0, 4)) ? S.mx : vorgabe,
-    [ay, am] = an.split('-').map(Number),
-    L = feld[Y.indexOf(ay)][am - 1],
-    v = sum(L),
-    vor = sum(imMonat(imJahr(A, ay - 1), am));
+    q = monatFirmen(A, an);
   const zelle = (l, y, i) => {
     const w = sum(l),
       tag = `${y}-${String(i + 1).padStart(2, '0')}`,
@@ -278,9 +311,15 @@ function dashMatrix(A) {
     return `<button class="t${ton}" data-a="mx" data-v="${tag}" aria-pressed="${tag === an}" aria-label="${M[i]} ${y}: ${eur(w, 0)}">${kurz(w)}</button>`;
   };
   return [
-    kopf(`Dividenden ${bnWort()}${tausend ? ' in Tausend Euro' : ' in Euro'}. Tippe auf einen Monat.`),
+    kopf(
+      `Dividenden ${bnWort()}${tausend ? ' in Tausend Euro' : ' in Euro'}. Tippe auf einen Monat und du siehst, welche Firma wie viel zahlt.`,
+    ),
     `<section><div class="matrix" style="grid-template-columns:32px repeat(${Y.length},minmax(0,1fr))"><span></span>${Y.map((y) => `<span class="k">${y}</span>`).join('')}${M.map((m, i) => `<span>${m.slice(0, 3)}</span>${Y.map((y, n) => zelle(feld[n][i], y, i)).join('')}`).join('')}<b>Jahr</b>${feld.map((f) => `<b class="k">${kurz(sum(f.flat()))}</b>`).join('')}</div>${Y.at(-1) > DIESES ? `<p class="mu" style="margin-top:8px">${Y.at(-1)} ist eine Prognose mit deinen heutigen Stückzahlen.</p>` : ''}</section>`,
-    `<section><div class="fl"><h2 style="margin:0">${M[am - 1]} ${ay}</h2><b style="font-size:22px">${eur(v, 0)}</b></div>${vor > 0 && v > 0 ? `<p class="mu" style="margin-bottom:8px">${VE(v - vor)} gegenüber ${M[am - 1]} ${ay - 1}</p>` : ''}${L.length ? L.map((z) => zz(z)).join('') : '<p class="mu">In diesem Monat gibt es keine Zahlung.</p>'}</section>`,
+    ...(LAGE.breit
+      ? [
+          `<section><div class="fl"><h2 style="margin:0">${q.titel}</h2><b style="font-size:22px">${eur(q.v, 0)}</b></div>${q.vergleich ? `<p class="mu" style="margin-bottom:8px">${q.vergleich}</p>` : ''}${q.inhalt}</section>`,
+        ]
+      : []),
   ];
 }
 

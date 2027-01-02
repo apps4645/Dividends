@@ -47,6 +47,15 @@ const AK = {
     S.ana = 'w';
     scrollTo(0, 0);
   },
+  // Monat in der Matrix: auf dem Handy als Fenster, sonst daneben
+  mx: (v) => {
+    S.mx = v;
+    if (LAGE.breit) return;
+    zeig();
+    WEG = [];
+    detail('mt|' + v);
+    return 1;
+  },
   km: (v) => {
     S.km = +v;
   },
@@ -288,7 +297,6 @@ for (const k of [
   'sj',
   'eq',
   'lk',
-  'mx',
   'kj',
   'sort',
 ])
